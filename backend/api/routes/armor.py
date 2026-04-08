@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from backend.api.routes.enums import ArmorSlot
+from database import get_db
+from models.armor import Armor
+
+router = APIRouter()
+
+# --- Response Schemas ---
+class ArmorResponse(BaseModel):
+    id: str = Field(..., description="The unique identifier of the armor")
+    name: str = Field(..., description="The name of the armor")
+    description: str = Field(..., description="A detailed description of the armor's appearance and properties")
+    d100_min: int = Field(..., description="The minimum d100 roll required to obtain this armor")
+    d100_max: int = Field(..., description="The maximum d100 roll required to obtain this armor")
+    slot: ArmorSlot = Field(..., description="The armor slot this piece of armor occupies (e.g., 'Head', 'Torso', 'Legs')")
+    as_type: str = Field(..., description="Is this armor or shield?")
+    as_value: int = Field(..., description="The armor/shield value provided by this piece of equipment")
+    gold_cost: int = Field(..., description="The gold cost of the armor if it were to be purchased from a merchant")
+    fix_cost: int = Field(..., description="The gold cost to fix the armor if it were damaged")
+    created_at: str = Field(..., description="The timestamp when the armor was created")
+
+    class Config:
+        from_attributes = True
+
+# --- Routes ---
+@router.get("/armor/{armor_id}", response_model=ArmorResponse)
+def get_armor(armor_id: str, db: Session = Depends(get_db)) -> ArmorResponse:
+    armor = db.query(Armor).filter(Armor.id == armor_id).first()
+    if not armor:
+        raise HTTPException(status_code=404, detail="Armor not found")
+    return ArmorResponse.from_orm(armor)    
+
+
