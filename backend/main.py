@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import init_db
-from api.routes import rolls
+from api.routes import rolls, adventurers, armor, boosts, curses, doors, enums, hero_path_config, inventory, items, monster, party, quest_log, weapons
 
 app = FastAPI(title="D100 API", version="0.1.0")
 
@@ -25,4 +25,22 @@ def health():
     return {"status": "ok", "game": "D100"}
 
 
+# Working verified routes only
 app.include_router(rolls.router, prefix="/api/rolls", tags=["rolls"])
+app.include_router(adventurers.router, prefix="/api/adventurers", tags=["adventurers"])
+app.include_router(armor.router, prefix="/api/armor", tags=["armor"])
+app.include_router(boosts.router, prefix="/api/boosts", tags=["boosts"])
+app.include_router(weapons.router, prefix="/api/weapons", tags=["weapons"])
+
+# Routes needed for character creation
+app.include_router(hero_path_config.router, prefix="/api/hero-paths", tags=["hero-paths"])
+
+# Incomplete / non-working routes - will be implemented later
+# app.include_router(curses.router, prefix="/api/curses", tags=["curses"])
+# app.include_router(doors.router, prefix="/api/doors", tags=["doors"])
+# app.include_router(enums.router, prefix="/api/enums", tags=["enums"])
+# app.include_router(inventory.router, prefix="/api/inventory", tags=["inventory"])
+# app.include_router(items.router, prefix="/api/items", tags=["items"])
+# app.include_router(monster.router, prefix="/api/monster", tags=["monster"])
+# app.include_router(party.router, prefix="/api/party", tags=["party"])
+# app.include_router(quest_log.router, prefix="/api/quest-log", tags=["quest-log"])

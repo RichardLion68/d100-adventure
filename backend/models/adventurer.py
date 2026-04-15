@@ -26,6 +26,15 @@ class Adventurer(Base):
     rolls = Column(JSON, default=[])
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    # Inventory counters
+    oil_count = Column(Integer, default=20)
+    food_count = Column(Integer, default=10)
+    picks_count = Column(Integer, default=15)
+    keys_count = Column(Integer, default=0)
+    levers_count = Column(Integer, default=0)
+    poison_count = Column(Integer, default=0)
+    disease_count = Column(Integer, default=0)
+
     # Core Characteristics
     strength: int = Column(Integer, nullable=False)
     dexterity: int = Column(Integer, nullable=False)
@@ -35,8 +44,6 @@ class Adventurer(Base):
     # Derived/Adjusted stats
     health_points: int = Column(Integer, nullable=False)
     health_points_adjusted: int = Column(Integer, nullable=False)
-    mana_points: int = Column(Integer, nullable=False)
-    mana_points_adjusted: int = Column(Integer, nullable=False) 
 
     # Experience tracks
     strength_experience_tracks: int = Column(Integer, nullable=False)

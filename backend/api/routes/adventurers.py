@@ -1,7 +1,7 @@
 from __future__ import annotations
 from enum import Enum
-from enums import PrimaryCharacteristic, HeroPath, Skill
-from hero_path_config import HeroPathModifiers
+from api.routes.enums import PrimaryCharacteristic, HeroPath, Skill
+from api.routes.hero_path_config import HeroPathModifiers
 
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
@@ -22,8 +22,6 @@ class CharacteristicScores(BaseModel):
     primary_characteristic: Optional[PrimaryCharacteristic] = Field(None, description="The adventurer's primary characteristic which grants additional bonuses")
     health_points: int = Field(..., ge=1, le=100, description="Primary health points")
     health_points_adjusted: int = Field(..., ge=1, le=100, description="Adjusted health points after modifiers")
-    mana_points: int = Field(..., ge=0, le=100, description="Primary mana points")
-    mana_points_adjusted: int = Field(..., ge=0, le=100, description="Adjusted mana points after modifiers")
     strength_experience_tracks: int = Field(..., ge=0, le=10, description="Experience tracks for strength")
     dexterity_experience_tracks: int = Field(..., ge=0, le=10, description="Experience tracks for dexterity")
     intelligence_experience_tracks: int = Field(..., ge=0, le=10, description="Experience tracks for intelligence")
@@ -50,7 +48,6 @@ class AdventurerCreate(BaseModel):
     hero_path: HeroPath = Field(..., description="The adventurer's hero path (e.g., 'Warrior', 'Sorcerer', 'Rogue')")
     characteristics: CharacteristicScores = Field(..., description="The adventurer's characteristic scores")
     skills: Optional[list[Skill]] = Field(default_factory=list, description="List of the adventurer's skills")
-    background: Optional[str] = Field(None, description="The adventurer's background story")
     oil_count: int = Field(..., ge=0, le=20, description="Number of oils the adventurer has")
     food_count: int = Field(..., ge=0, le=10, description="Number of food items the adventurer has")    
     picks_count: int = Field(..., ge=0, le=20, description="Number of picks the adventurer has")  
@@ -68,7 +65,6 @@ class AdventurerResponse(BaseModel):
     hero_path: HeroPath = Field(..., description="The adventurer's hero path (e.g., 'Warrior', 'Sorcerer', 'Rogue')")
     characteristics: CharacteristicScores = Field(..., description="The adventurer's characteristic scores")
     skills: Optional[list[Skill]] = Field(default_factory=list, description="List of the adventurer's skills")
-    background: Optional[str] = Field(None, description="The adventurer's background story")
     reputation: int = Field(..., description="The adventurer's reputation score")
     fate: int = Field(..., description="The adventurer's fate points")
     life: int = Field(..., description="The adventurer's life points")
@@ -76,6 +72,13 @@ class AdventurerResponse(BaseModel):
     guild: bool = Field(..., description="Whether the adventurer is a member of the guild")
     dual_wield: bool = Field(..., description="Whether the adventurer can dual wield weapons")
     gold: int = Field(..., description="The amount of gold the adventurer has")
+    oil_count: int = Field(..., ge=0, le=20, description="Number of oils the adventurer has")
+    food_count: int = Field(..., ge=0, le=10, description="Number of food items the adventurer has")
+    picks_count: int = Field(..., ge=0, le=20, description="Number of picks the adventurer has")
+    keys_count: int = Field(..., ge=0, le=10, description="Number of keys the adventurer has found in current dungeon")
+    levers_count: int = Field(..., ge=0, le=10, description="Number of levers the adventurer has pulled in current dungeon")
+    poison_count: int = Field(..., ge=0, le=10, description="Number of times the adventurer has been poisoned in current dungeon")
+    disease_count: int = Field(..., ge=0, le=10, description="Number of times the adventurer has been diseased in current dungeon")
     created_at: str = Field(..., description="The timestamp when the adventurer was created")
 
 
@@ -92,20 +95,18 @@ def apply_hero_path_modifiers(characteristics: CharacteristicScores, hero_path: 
         characteristics.intelligence += path_modifiers["characteristics"]["intelligence"]
     
     # Apply health and mana bonuses
-    characteristics.health_points += path_modifiers["starting_health_bonus"]
-    characteristics.health_points_adjusted += path_modifiers["starting_health_bonus"]
-    characteristics.mana_points += path_modifiers["starting_mana_bonus"]
-    characteristics.mana_points_adjusted += path_modifiers["starting_mana_bonus"]
+    characteristics.health_points += path_modifiers["starting_health"]
+    characteristics.health_points_adjusted += path_modifiers["starting_health"]
     
-    # Apply ability modifiers
-    for ability, enabled in path_modifiers["abilities"].items():
-        if hasattr(characteristics, ability):
-            setattr(characteristics, ability, enabled)
+     # Apply ability modifiers
+    #for ability, enabled in path_modifiers["abilities"].items():
+       # if hasattr(characteristics, ability):
+           # setattr(characteristics, ability, enabled) 
     
     return characteristics
 
 
-@router.post("/adventurers", response_model=AdventurerResponse)
+@router.post("", response_model=AdventurerResponse)
 def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(get_db)):
     """Create a new adventurer with HeroPath modifiers applied."""
     
@@ -128,8 +129,6 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         primary_characteristic=modified_characteristics.primary_characteristic,
         health_points=modified_characteristics.health_points,
         health_points_adjusted=modified_characteristics.health_points_adjusted,
-        mana_points=modified_characteristics.mana_points,
-        mana_points_adjusted=modified_characteristics.mana_points_adjusted,
         strength_experience_tracks=modified_characteristics.strength_experience_tracks,
         dexterity_experience_tracks=modified_characteristics.dexterity_experience_tracks,
         intelligence_experience_tracks=modified_characteristics.intelligence_experience_tracks,
@@ -138,6 +137,7 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         spell_caster_enabled=modified_characteristics.spell_caster_enabled,
         reputation=path_modifiers["starting_reputation"],
         fate=path_modifiers["starting_fate"],
+        life=path_modifiers["starting_life"],
         gold=path_modifiers["starting_gold"],
         oil_count=adventurer_data.oil_count,
         food_count=adventurer_data.food_count,
@@ -148,24 +148,35 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         disease_count=adventurer_data.disease_count,
     )
     
-    # Add path-specific skills
-    path_modifiers = HeroPathModifiers.get_path_modifiers(adventurer_data.hero_path)
-    for skill in path_modifiers["skills"]:
-        if skill not in adventurer_data.skills:
-            adventurer_data.skills.append(skill)
-    
-    # Add any additional skills from the request
-    for skill in adventurer_data.skills:
-        adventurer_skill = AdventurerSkill(
-            adventurer_id=adventurer.id,
-            skill=skill,
-            value=0  # Starting skill level
-        )
-        db.add(adventurer_skill)
-    
     db.add(adventurer)
     db.commit()
     db.refresh(adventurer)
+    
+    # Add path-specific skills with their starting values
+    path_modifiers = HeroPathModifiers.get_path_modifiers(adventurer_data.hero_path)
+    skill_values = {}
+    
+    # First add all path skills with their configured values
+    for skill, value in path_modifiers["skills"].items():
+        skill_values[skill] = value
+        if skill not in adventurer_data.skills:
+            adventurer_data.skills.append(skill)
+    
+    # Add any additional skills from the request with default value 0
+    for skill in adventurer_data.skills:
+        if skill not in skill_values:
+            skill_values[skill] = 0
+    
+    # Create all adventurer skills with their correct values
+    for skill, value in skill_values.items():
+        adventurer_skill = AdventurerSkill(
+            adventurer_id=adventurer.id,
+            skill=skill,
+            value=value
+        )
+        db.add(adventurer_skill)
+    
+    db.commit()
     
     # Convert to response format
     return AdventurerResponse(
@@ -177,7 +188,6 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         hero_path=adventurer.hero_path,
         characteristics=modified_characteristics,
         skills=adventurer_data.skills,
-        background=adventurer_data.background,
         reputation=adventurer.reputation,
         fate=adventurer.fate,
         life=adventurer.life,
@@ -185,21 +195,67 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         guild=adventurer.guild,
         dual_wield=adventurer.dual_wield,
         gold=adventurer.gold,
+        oil_count=adventurer.oil_count,
+        food_count=adventurer.food_count,
+        picks_count=adventurer.picks_count,
+        keys_count=adventurer.keys_count,
+        levers_count=adventurer.levers_count,
+        poison_count=adventurer.poison_count,
+        disease_count=adventurer.disease_count,
         created_at=adventurer.created_at.isoformat()
     )
 
 
-@router.get("/hero-paths", response_model=dict)
-def get_hero_paths():
-    """Get all available HeroPaths with their modifiers."""
-    return HeroPathModifiers.get_all_path_modifiers()
+@router.get("", response_model=list[AdventurerResponse])
+def get_all_adventurers(db: Session = Depends(get_db)):
+    """Get a list of all created adventurers."""
+    adventurers = db.query(Adventurer).all()
+    
+    response = []
+    for adventurer in adventurers:
+        # Get skills for this adventurer
+        skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
+        skill_list = [skill.skill for skill in skills]
+        
+        response.append(AdventurerResponse(
+            id=adventurer.id,
+            first_name=adventurer.first_name,
+            last_name=adventurer.last_name,
+            descriptor=adventurer.descriptor,
+            race=adventurer.race,
+            hero_path=adventurer.hero_path,
+            characteristics=CharacteristicScores(
+                strength=adventurer.strength,
+                dexterity=adventurer.dexterity,
+                intelligence=adventurer.intelligence,
+                primary_characteristic=adventurer.primary_characteristic,
+                health_points=adventurer.health_points,
+                health_points_adjusted=adventurer.health_points_adjusted,
+                strength_experience_tracks=adventurer.strength_experience_tracks,
+                dexterity_experience_tracks=adventurer.dexterity_experience_tracks,
+                intelligence_experience_tracks=adventurer.intelligence_experience_tracks,
+                mighty_blow_enabled=adventurer.mighty_blow_enabled,
+                perfect_aim_enabled=adventurer.perfect_aim_enabled,
+                spell_caster_enabled=adventurer.spell_caster_enabled
+            ),
+            skills=skill_list,
+            reputation=adventurer.reputation,
+            fate=adventurer.fate,
+            life=adventurer.life,
+            lawless_points=adventurer.lawless_points,
+            guild=adventurer.guild,
+            dual_wield=adventurer.dual_wield,
+            gold=adventurer.gold,
+            oil_count=adventurer.oil_count,
+            food_count=adventurer.food_count,
+            picks_count=adventurer.picks_count,
+            keys_count=adventurer.keys_count,
+            levers_count=adventurer.levers_count,
+            poison_count=adventurer.poison_count,
+            disease_count=adventurer.disease_count,
+            created_at=adventurer.created_at.isoformat()
+        ))
+    
+    return response
 
 
-@router.get("/hero-paths/{path_name}", response_model=dict)
-def get_hero_path_details(path_name: str):
-    """Get details for a specific HeroPath."""
-    try:
-        path = HeroPath(path_name)
-        return HeroPathModifiers.get_path_modifiers(path)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="HeroPath not found")

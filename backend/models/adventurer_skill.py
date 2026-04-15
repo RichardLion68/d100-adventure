@@ -11,3 +11,5 @@ class AdventurerSkill(Base):
     adventurer_id = Column(String, ForeignKey("adventurers.id"), nullable=False)
     skill = Column(SAEnum(Skill), nullable=False)
     value = Column(Integer, default=0)  # Represents the level or proficiency in the skill
+
+    adventurer = relationship("Adventurer", back_populates="skills")

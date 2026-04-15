@@ -1,5 +1,6 @@
 from enum import Enum
 from typing import Dict, List, Optional, TypedDict
+from fastapi import APIRouter, HTTPException
 
 from api.routes.enums import HeroPath, Skill
 
@@ -18,6 +19,8 @@ class PathModifiers(TypedDict):
     starting_health: int
     starting_reputation: int
     starting_life: int
+    starting_weapon: str
+    starting_armor: List[str]
     abilities: Dict[str, bool]
     description: str
 
@@ -36,40 +39,63 @@ class HeroPathModifiers:
         return HERO_PATH_CONFIG
 
 
+router = APIRouter()
+
+
+@router.get("", response_model=dict)
+def get_hero_paths():
+    """Get all available HeroPaths with their modifiers."""
+    return HeroPathModifiers.get_all_path_modifiers()
+
+
+@router.get("/{path_name}", response_model=dict)
+def get_hero_path_details(path_name: str):
+    """Get details for a specific HeroPath."""
+    try:
+        path = HeroPath(path_name)
+        return HeroPathModifiers.get_path_modifiers(path)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="HeroPath not found")
+
+
 # Configuration for all HeroPaths
 HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
     HeroPath.warrior: {
         "characteristics": {"strength": 10, "dexterity": -5, "intelligence": -5},
-        "skills": [Skill.strong, Skill.bravery],
+        "skills": {Skill.escape: 5, Skill.bravery: 5},
         "starting_gold": 50,
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
+        "starting_life": 3,
+        "starting_weapon": "Short Sword",
+        "starting_armor": ["Chainmail Shirt", "Kite Shield", "Leather Gloves"],
         "description": "A master of melee combat, excelling in strength and bravery."
     },
     
     HeroPath.sorcerer: {
         "characteristics": {"intelligence": 10, "strength": -5, "dexterity": -5},
-        "skills": [Skill.magic],
+        "skills": {Skill.magic: 5, Skill.lucky: 5},
         "starting_gold": 30,
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"spell_caster_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Quarterstaff",
+        "starting_armor": ["Leather Cloak", "Leather Boots", "Leather Gauntlets"],
         "description": "A wielder of arcane magic, focused on intelligence and spellcasting."
     },
     
     HeroPath.rogue: {
         "characteristics": {"dexterity": 10, "strength": -5, "intelligence": -5},
-        "skills": [Skill.agility, Skill.aware],
+        "skills": {Skill.locks: 5, Skill.traps: 5},
         "starting_gold": 40,
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"perfect_aim_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Short Bow",
+        "starting_armor": ["Studded Leather Brigandine", "Studded Leather Bracers", "Studded Leather Helmet"],
         "description": "A stealthy and agile fighter, skilled in agility and awareness."
     },
     
@@ -83,8 +109,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"mighty_blow_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Broadsword",
+        "starting_armor": ["Mail Shirt", "Heater Shield", "Studded Leather Gloves"],
         "description": "A noble warrior with balanced combat skills and high defense."
     },
     
@@ -99,7 +126,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_mana_bonus": 8,
         "starting_fate": 3,
         "starting_reputation": 10,
-        "abilities": {"mighty_blow_enabled": True, "spell_caster_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Long Sword",
+        "starting_armor": ["Plate Mail Breastplate", "Pavise Shield", "Plate Mail Greaves"],
         "description": "A holy warrior combining combat prowess with divine magic."
     },
     
@@ -113,8 +142,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"perfect_aim_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Morning Star",
+        "starting_armor": ["Studded Leather Gloves", "Studded Leather Bracers", "Studded Leather Cape"],
         "description": "A deadly shadow operative specializing in precision strikes and stealth."
     },
     
@@ -128,8 +158,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"perfect_aim_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Knife",
+        "starting_armor": ["Leather Boots", "Leather Gauntlets", "Leather Cloak"],
         "description": "A cunning trickster who relies on luck and agility to survive."
     },
     
@@ -143,8 +174,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"spell_caster_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Throwing Knife",
+        "starting_armor": ["Mail Shirt", "Mail Coif", "Mail Handwraps"],
         "description": "A dark magic practitioner who trades morality for power."
     },
     
@@ -158,8 +190,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"spell_caster_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Quarterstaff",
+        "starting_armor": ["Leather Tasset", "Leather Girdle", "Leather Cuirass"],
         "description": "A nature magic user who harmonizes with the wild."
     },
     
@@ -174,7 +207,8 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_health": 20,
         "starting_reputation": 1,
         "starting_life": 1,
-        "abilities": {"mighty_blow_enabled": True},
+        "starting_weapon": "Half Maul",
+        "starting_armor": ["Mail Sabatons", "Mail Cuisse", "Mail Sleeves"],
         "description": "A fierce warrior from the wilds with unmatched strength."
     },
     
@@ -188,8 +222,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"perfect_aim_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Bow",
+        "starting_armor": ["Leather Cap", "Leather Cloak", "Leather Arm Guards"],
         "description": "A skilled tracker and survivalist who masters the wilderness."
     },
     
@@ -203,8 +238,9 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_fate": 3,
         "starting_health": 20,
         "starting_reputation": 1,
-        "starting_life": 1,
-        "abilities": {"spell_caster_enabled": True},
+        "starting_life": 3,
+        "starting_weapon": "Quarterstaff",
+        "starting_armor": ["Studded Leather Bracers", "Studded Leather Gloves", "Studded Leather Brigandine"],
         "description": "A master of arcane arts with unparalleled magical potential."
     }
 }
