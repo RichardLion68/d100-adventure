@@ -1,9 +1,17 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
 from database import init_db
 from api.routes import rolls, adventurers, armor, boosts, curses, doors, enums, hero_path_config, inventory, items, monster, party, quest_log, weapons
 
-app = FastAPI(title="D100 API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    init_db()
+    yield
+    # Shutdown (nothing needed here currently)
+
+app = FastAPI(title="D100 API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -15,9 +23,6 @@ app.add_middleware(
 )
 
 
-@app.on_event("startup")
-async def startup():
-    init_db()
 
 
 @app.get("/health")

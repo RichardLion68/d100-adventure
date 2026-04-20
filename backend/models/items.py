@@ -11,3 +11,5 @@ class Items(Base):
     d100_max = Column(Integer, nullable=False)
     gold_value = Column(Integer, nullable=False)
     modifier_number = Column(Integer, nullable=False)
+    modified_area = Column(String, nullable=False)
+    damage_tracks = Column(Integer, nullable=False)

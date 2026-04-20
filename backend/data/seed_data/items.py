@@ -8,7 +8,9 @@ items_table = [
         "d100_min": 1,
         "d100_max": 2,
         "gold_value": 2,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Spices",
@@ -16,7 +18,9 @@ items_table = [
         "d100_min": 3,
         "d100_max": 4,
         "gold_value": 3,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Leather Bag",
@@ -24,7 +28,9 @@ items_table = [
         "d100_min": 5,
         "d100_max": 6,
         "gold_value": 4,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "A Tiny Whistle",
@@ -32,7 +38,9 @@ items_table = [
         "d100_min": 7,
         "d100_max": 8,
         "gold_value": 6,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Wooden Abacus",
@@ -40,7 +48,9 @@ items_table = [
         "d100_min": 9,
         "d100_max": 10,
         "gold_value": 7,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Worn Key",
@@ -48,15 +58,19 @@ items_table = [
         "d100_min": 11,
         "d100_max": 12,
         "gold_value": 8,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "keys_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Food",
-        "description": "A sealed pouch containing some dry rations, add 1 Food to the4 Supply.",
+        "description": "A sealed pouch containing some dry rations, add 1 Food to the Supply.",
         "d100_min": 13,
         "d100_max": 14,
         "gold_value": 10,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "food_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Tinderbox",
@@ -64,7 +78,9 @@ items_table = [
         "d100_min": 15,
         "d100_max": 16,
         "gold_value": 12,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Lantern Oil",
@@ -72,15 +88,19 @@ items_table = [
         "d100_min": 17,
         "d100_max": 18,
         "gold_value": 15,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "oil_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Lock Picks",
-        "description": "Held together by some yarn are some lock picks, add 3 Picks to the4 Supply.",
+        "description": "Held together by some yarn are some lock picks, add 3 Picks to the Supply.",
         "d100_min": 19,
         "d100_max": 20,
         "gold_value": 15,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "picks_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Rusty Key",
@@ -88,7 +108,9 @@ items_table = [
         "d100_min": 21,
         "d100_max": 22,
         "gold_value": 20,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "keys_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Food",
@@ -96,7 +118,9 @@ items_table = [
         "d100_min": 23,
         "d100_max": 24,
         "gold_value": 20,
-        "modifier_number": 2
+        "modifier_number": 2,
+        "modifield_area": "food_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Rope",
@@ -104,7 +128,9 @@ items_table = [
         "d100_min": 25,
         "d100_max": 26,
         "gold_value": 21,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Book of Ancient History",
@@ -112,7 +138,9 @@ items_table = [
         "d100_min": 27,
         "d100_max": 28,
         "gold_value": 23,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Silver Walking Stick",
@@ -120,7 +148,9 @@ items_table = [
         "d100_min": 29,
         "d100_max": 30,
         "gold_value": 29,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Iron Key",
@@ -128,7 +158,9 @@ items_table = [
         "d100_min": 31,
         "d100_max": 32,
         "gold_value": 30,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "keys_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Lantern Oil",
@@ -136,7 +168,9 @@ items_table = [
         "d100_min": 33,
         "d100_max": 34,
         "gold_value": 30,
-        "modifier_number": 2
+        "modifier_number": 2,
+        "modifield_area": "oil_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Silver Pipe",
@@ -144,7 +178,9 @@ items_table = [
         "d100_min": 35,
         "d100_max": 36,
         "gold_value": 34,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Money Pouch",
@@ -152,7 +188,9 @@ items_table = [
         "d100_min": 37,
         "d100_max": 38,
         "gold_value": 35,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Brew of Lesser Dmg",
@@ -160,7 +198,9 @@ items_table = [
         "d100_min": 39,
         "d100_max": 40,
         "gold_value": 35,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "damage_roll",
+        "damage_tracks": 0,
     },
     {
         "name": "Silver Plate",
@@ -168,7 +208,9 @@ items_table = [
         "d100_min": 41,
         "d100_max": 42,
         "gold_value": 38,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Lock Picks",
@@ -176,7 +218,9 @@ items_table = [
         "d100_min": 43,
         "d100_max": 44,
         "gold_value": 40,
-        "modifier_number": 8
+        "modifier_number": 8,
+        "modifield_area": "picks_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Bone Key",
@@ -184,7 +228,9 @@ items_table = [
         "d100_min": 45,
         "d100_max": 46,
         "gold_value": 42,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Lantern Oil",
@@ -192,7 +238,9 @@ items_table = [
         "d100_min": 47,
         "d100_max": 48,
         "gold_value": 45,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "oil_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Brew of Lesser Strength",
@@ -200,7 +248,9 @@ items_table = [
         "d100_min": 49,
         "d100_max": 50,
         "gold_value": 45,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "strength",
+        "damage_tracks": 0,
     },
     {
         "name": "Brew of Lesser Dexterity",
@@ -208,7 +258,9 @@ items_table = [
         "d100_min": 51,
         "d100_max": 52,
         "gold_value": 45,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "dexterity",
+        "damage_tracks": 0,
     },
     {
         "name": "Brew of Lesser Intelligence",
@@ -216,7 +268,9 @@ items_table = [
         "d100_min": 53,
         "d100_max": 54,
         "gold_value": 45,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "intelligence",
+        "damage_tracks": 0,
     },
     {
         "name": "Silver Candlestick",
@@ -224,15 +278,19 @@ items_table = [
         "d100_min": 55,
         "d100_max": 56,
         "gold_value": 49,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Silver Key",
-        "description": "A solid silver key, shade in 1 pip o the Key Track and add the key to the Adventure Sheet.",
+        "description": "A solid silver key, shade in 1 pip to the Key Track and add the key to the Adventure Sheet.",
         "d100_min": 57,
         "d100_max": 58,
         "gold_value": 50,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "keys_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Lock Picks",
@@ -240,7 +298,9 @@ items_table = [
         "d100_min": 59,
         "d100_max": 60,
         "gold_value": 50,
-        "modifier_number": 10
+        "modifier_number": 10,
+        "modifield_area": "picks_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Brew of Lesser Defense",
@@ -248,7 +308,9 @@ items_table = [
         "d100_min": 61,
         "d100_max": 62,
         "gold_value": 50,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "defense",
+        "damage_tracks": 0,
     },
     {
         "name": "Writing Set",
@@ -256,15 +318,19 @@ items_table = [
         "d100_min": 64,
         "d100_max": 64,
         "gold_value": 52,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Food",
-        "description": "In a small basket is some dried meat, add 3 Food to te4h Supply.",
+        "description": "In a small basket is some dried meat, add 3 Food to the Supply.",
         "d100_min": 65,
         "d100_max": 66,
         "gold_value": 60,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "food_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Money Pouch",
@@ -272,7 +338,9 @@ items_table = [
         "d100_min": 67,
         "d100_max": 68,
         "gold_value": 70,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Silver Mirror",
@@ -280,7 +348,9 @@ items_table = [
         "d100_min": 69,
         "d100_max": 70,
         "gold_value": 78,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Keys",
@@ -288,7 +358,9 @@ items_table = [
         "d100_min": 71,
         "d100_max": 72,
         "gold_value": 80,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "keys_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Food",
@@ -296,7 +368,9 @@ items_table = [
         "d100_min": 73,
         "d100_max": 74,
         "gold_value": 80,
-        "modifier_number": 4
+        "modifier_number": 4,
+        "modifield_area": "food_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Potion of Lesser Remove Poison",
@@ -304,7 +378,9 @@ items_table = [
         "d100_min": 75,
         "d100_max": 76,
         "gold_value": 80,
-        "modifier_number": -2
+        "modifier_number": -2,
+        "modifield_area": "poison_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Potion of Lesser Healing",
@@ -312,7 +388,9 @@ items_table = [
         "d100_min": 77,
         "d100_max": 78,
         "gold_value": 80,
-        "modifier_number": 4
+        "modifier_number": 4,
+        "modifield_area": "health_points",
+        "damage_tracks": 0,
     },
     {
         "name": "Silver Crucifix",
@@ -320,7 +398,9 @@ items_table = [
         "d100_min": 79,
         "d100_max": 80,
         "gold_value": 88,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Potion of Lesser Strength",
@@ -328,7 +408,9 @@ items_table = [
         "d100_min": 81,
         "d100_max": 82,
         "gold_value": 90,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "strength",
+        "damage_tracks": 0,
     },
     {
         "name": "Potion of Lesser Dexterity",
@@ -336,7 +418,9 @@ items_table = [
         "d100_min": 83,
         "d100_max": 84,
         "gold_value": 90,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "dexterity",
+        "damage_tracks": 0,
     },
     {
         "name": "Potion of Lesser Intelligence",
@@ -344,7 +428,9 @@ items_table = [
         "d100_min": 85,
         "d100_max": 86,
         "gold_value": 90,
-        "modifier_number": 3
+        "modifier_number": 3,
+        "modifield_area": "intelligence",
+        "damage_tracks": 0,
     },
     {
         "name": "Book of Skill",
@@ -352,7 +438,9 @@ items_table = [
         "d100_min": 87,
         "d100_max": 88,
         "gold_value": 0,
-        "modifier_number": 5
+        "modifier_number": 5,
+        "modifield_area": "skill_roll",
+        "damage_tracks": 0,
     },
     {
         "name": "Golden Key",
@@ -360,7 +448,9 @@ items_table = [
         "d100_min": 89,
         "d100_max": 90,
         "gold_value": 110,
-        "modifier_number": 1
+        "modifier_number": 1,
+        "modifield_area": "keys_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Potion of Lesser Cure Disease",
@@ -368,7 +458,9 @@ items_table = [
         "d100_min": 91,
         "d100_max": 92,
         "gold_value": 130,
-        "modifier_number": 2
+        "modifier_number": 2,
+        "modifield_area": "disease_count",
+        "damage_tracks": 0,
     },
     {
         "name": "Money Pouch",
@@ -376,7 +468,9 @@ items_table = [
         "d100_min": 93,
         "d100_max": 94,
         "gold_value": 140,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "gold",
+        "damage_tracks": 0,
     },
     {
         "name": "Bag of Gems",
@@ -384,7 +478,9 @@ items_table = [
         "d100_min": 95,
         "d100_max": 96,
         "gold_value": 290,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "",
+        "damage_tracks": 0,
     },
     {
         "name": "Skeleton Key",
@@ -392,7 +488,9 @@ items_table = [
         "d100_min": 97,
         "d100_max": 97,
         "gold_value": 300,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "skeleton_key",
+        "damage_tracks": 0,
     },
     {
         "name": "Potion of Lesser Fate",
@@ -400,7 +498,9 @@ items_table = [
         "d100_min": 98,
         "d100_max": 98,
         "gold_value": 400,
-        "modifier_number": 20
+        "modifier_number": 20,
+        "modifield_area": "table_roll",
+        "damage_tracks": 0,
     },
     {
         "name": "Treasure",
@@ -408,6 +508,17 @@ items_table = [
         "d100_min": 99,
         "d100_max": 100,
         "gold_value": 0,
-        "modifier_number": 0
+        "modifier_number": 0,
+        "modifield_area": "treasureA_tableß",
+        "damage_tracks": 0,
     }
 ]
+
+def seed_items():
+    db = SessionLocal()
+    try:
+        if db.query(Items).count() == 0:
+            db.add_all([Items(**entry) for entry in items_table])
+            db.commit()
+    finally:
+        db.close()

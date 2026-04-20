@@ -167,7 +167,7 @@
 
   &::before,
   &::after {
-    content: '';
+    content: "";
     position: absolute;
     top: -4.5px;
     border: 5px solid transparent;
@@ -180,5 +180,313 @@
   &::after {
     right: 0;
     border-right-color: var(--border);
+  }
+}
+
+/* Landing Page Styles */
+.landing-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4rem;
+  padding: 2rem;
+  background-color: var(--background);
+}
+
+.game-title {
+  font-size: 4rem;
+  font-weight: 700;
+  color: var(--text-h);
+  text-align: center;
+  margin: 0;
+}
+
+.button-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 320px;
+}
+
+.game-button {
+  padding: 1rem 2rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 2px solid var(--border);
+  background-color: var(--background);
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.game-button.primary {
+  background-color: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.game-button.primary:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.game-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.game-button:not(:disabled):hover {
+  border-color: var(--accent-border);
+}
+
+/* Character Display Styles */
+.character-display {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem;
+  background-color: var(--background);
+  color: var(--text);
+}
+
+.character-header {
+  text-align: center;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid var(--border);
+}
+
+.character-header h2 {
+  font-size: 2.5rem;
+  margin: 0 0 0.5rem 0;
+  color: var(--text-h);
+}
+
+.descriptor {
+  font-size: 1.2rem;
+  font-style: italic;
+  color: var(--text-secondary);
+  margin: 0 0 1rem 0;
+}
+
+.character-basics {
+  display: flex;
+  gap: 2rem;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+
+.race,
+.hero-path {
+  background-color: var(--accent-bg);
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  color: var(--accent);
+}
+
+.main-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.inventory-skills-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.inventory-card {
+  height: fit-content;
+}
+
+.stat-card {
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.5rem;
+}
+
+.stat-card h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  color: var(--text-h);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.stat-row.primary {
+  font-weight: 700;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+}
+
+.stat-label {
+  font-weight: 500;
+}
+
+.stat-value {
+  font-weight: 600;
+}
+
+.stat-xp {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.ability {
+  padding: 0.5rem;
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+}
+
+.ability.enabled {
+  background-color: rgba(46, 160, 67, 0.1);
+  color: #2ea043;
+}
+
+.ability.disabled {
+  background-color: rgba(139, 139, 139, 0.1);
+  color: #8b8b8b;
+}
+
+.skills-section {
+  margin-bottom: 2rem;
+}
+
+.skills-section h3 {
+  color: var(--text-h);
+  margin-bottom: 1rem;
+}
+
+.skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.skill-item {
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.skill-name {
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.skill-rank {
+  font-size: 0.9rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.equipment-section {
+  margin-top: 2rem;
+}
+
+.equipment-section h3 {
+  color: var(--text-h);
+  margin-bottom: 1rem;
+}
+
+.armor-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.armor-slot {
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  background-color: var(--background);
+  transition: all 0.2s ease;
+}
+
+.armor-slot.filled {
+  border-color: var(--accent-border);
+  background-color: rgba(68, 147, 248, 0.05);
+}
+
+.armor-slot.empty {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.slot-name {
+  font-weight: 600;
+  color: var(--text-h);
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.armor-name {
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.armor-details {
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.slot-empty {
+  font-style: italic;
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 0.5rem 0;
+}
+
+@media (max-width: 768px) {
+  .character-header h2 {
+    font-size: 2rem;
+  }
+
+  .character-basics {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .main-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .inventory-skills-row {
+    grid-template-columns: 1fr;
+  }
+
+  .armor-slots-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

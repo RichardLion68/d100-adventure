@@ -10,8 +10,6 @@ interface CharacteristicScores {
   primary_characteristic?: PrimaryCharacteristic;
   health_points: number;
   health_points_adjusted: number;
-  mana_points: number;
-  mana_points_adjusted: number;
   strength_experience_tracks: number;
   dexterity_experience_tracks: number;
   intelligence_experience_tracks: number;
@@ -52,7 +50,15 @@ interface PathModifiers {
   equipment: string[];
 }
 
-export default function CharacterCreator() {
+import type { Adventurer } from "./CharacterDisplay";
+
+interface CharacterCreatorProps {
+  onCharacterCreated?: (adventurer: Adventurer) => void;
+}
+
+export default function CharacterCreator({
+  onCharacterCreated,
+}: CharacterCreatorProps) {
   const [formData, setFormData] = useState<AdventurerCreate>({
     first_name: "",
     last_name: "",
@@ -65,8 +71,6 @@ export default function CharacterCreator() {
       intelligence: 0,
       health_points: 20,
       health_points_adjusted: 20,
-      mana_points: 0,
-      mana_points_adjusted: 0,
       strength_experience_tracks: 0,
       dexterity_experience_tracks: 0,
       intelligence_experience_tracks: 0,
@@ -110,10 +114,14 @@ export default function CharacterCreator() {
   // Create adventurer mutation
   const queryClient = useQueryClient();
   const { mutate: createAdventurer, isPending: creating } = useMutation({
-    mutationFn: (data: AdventurerCreate) => post("/adventurers", data),
-    onSuccess: () => {
+    mutationFn: (data: AdventurerCreate) =>
+      post<Adventurer>("/adventurers", data),
+    onSuccess: (createdAdventurer) => {
       queryClient.invalidateQueries({ queryKey: ["adventurers"] });
       alert("Character created successfully!");
+      if (onCharacterCreated) {
+        onCharacterCreated(createdAdventurer);
+      }
     },
     onError: (error) => {
       console.error("Failed to create character:", error);

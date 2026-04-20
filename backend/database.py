@@ -19,3 +19,14 @@ def get_db():
 def init_db():
     import models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    
+    # Seed initial data if tables are empty
+    from data.seed_data.armor import seed_armor
+    from data.seed_data.weapons import seed_weapons
+    from data.seed_data.items import seed_items
+    #from data.seed_data.boosts import seed_boosts
+    
+    seed_armor()
+    seed_weapons()
+    seed_items()
+    #seed_boosts()

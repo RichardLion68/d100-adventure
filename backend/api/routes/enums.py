@@ -60,3 +60,33 @@ class ArmorSlot(str, Enum):
         if roll not in mapping:
             raise ValueError(f"Invalid d10 roll for armor slot: {roll}. Must be between 1 and 10.")
         return mapping[roll]
+
+class DamagedBackpackSlot(str, Enum):
+    one = "One"
+    two = "Two"
+    three = "Three"
+    four = "Four"
+    five = "Five"
+    six = "Six"
+    seven = "Seven"
+    eight = "Eight"
+    nine = "Nine"
+    ten = "Ten"
+
+    @classmethod
+    def from_d10(cls, roll: int) -> "DamagedBackpackSlot":
+        mapping = {
+        1: cls.one,
+        2: cls.two,
+        3: cls.three,
+        4: cls.four,
+        5: cls.five,
+        6: cls.six,
+        7: cls.seven,
+        8: cls.eight,
+        9: cls.nine,
+        10: cls.ten,
+        }
+        if roll not in mapping:
+            raise ValueError(f"Invalid d10 roll for damaged backpack slot: {roll} must be between 1 and 10")
+        return mapping[roll]

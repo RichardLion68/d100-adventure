@@ -28,8 +28,8 @@ class Adventurer(Base):
 
     # Inventory counters
     oil_count = Column(Integer, default=20)
-    food_count = Column(Integer, default=10)
-    picks_count = Column(Integer, default=15)
+    food_count = Column(Integer, default=0)
+    picks_count = Column(Integer, default=0)
     keys_count = Column(Integer, default=0)
     levers_count = Column(Integer, default=0)
     poison_count = Column(Integer, default=0)
@@ -54,5 +54,17 @@ class Adventurer(Base):
     mighty_blow_enabled: bool = Column(Boolean, nullable=False)
     perfect_aim_enabled: bool = Column(Boolean, nullable=False)    
     spell_caster_enabled: bool = Column(Boolean, nullable=False)
+
+    # Armor Slots
+    armor_head = Column(String, nullable=True)
+    armor_back = Column(String, nullable=True)
+    armor_torso = Column(String, nullable=True)
+    armor_arms = Column(String, nullable=True)
+    armor_hands = Column(String, nullable=True)
+    armor_main_hand = Column(String, nullable=True)
+    armor_off_hand = Column(String, nullable=True)
+    armor_waist = Column(String, nullable=True)
+    armor_legs = Column(String, nullable=True)
+    armor_feet = Column(String, nullable=True)
 
     skills = relationship("AdventurerSkill", back_populates="adventurer", lazy="joined")

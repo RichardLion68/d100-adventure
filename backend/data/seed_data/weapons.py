@@ -564,3 +564,12 @@ weapons_table = [
         "fix_cost": 94
     }
 ]
+
+def seed_weapons():
+    db = SessionLocal()
+    try:
+        if db.query(Weapon).count() == 0:
+            db.add_all([Weapon(**entry) for entry in weapons_table])
+            db.commit()
+    finally:
+        db.close()

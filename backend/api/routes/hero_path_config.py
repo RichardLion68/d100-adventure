@@ -69,7 +69,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_reputation": 1,
         "starting_life": 3,
         "starting_weapon": "Short Sword",
-        "starting_armor": ["Chainmail Shirt", "Kite Shield", "Leather Gloves"],
+        "starting_armor": ["Mail Hauberk", "Kite Shield", "Leather Gauntlets"],
         "description": "A master of melee combat, excelling in strength and bravery."
     },
     
@@ -95,7 +95,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_reputation": 1,
         "starting_life": 3,
         "starting_weapon": "Short Bow",
-        "starting_armor": ["Studded Leather Brigandine", "Studded Leather Bracers", "Studded Leather Helmet"],
+        "starting_armor": ["Studded Leather Brigandine", "Studded Leather Bracers", "Studded Leather Helm"],
         "description": "A stealthy and agile fighter, skilled in agility and awareness."
     },
     
@@ -111,7 +111,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_reputation": 1,
         "starting_life": 3,
         "starting_weapon": "Broadsword",
-        "starting_armor": ["Mail Shirt", "Heater Shield", "Studded Leather Gloves"],
+        "starting_armor": ["Mail Hauberk", "Heather Shield", "Studded Leather Gloves"],
         "description": "A noble warrior with balanced combat skills and high defense."
     },
     
@@ -176,7 +176,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_reputation": 1,
         "starting_life": 3,
         "starting_weapon": "Throwing Knife",
-        "starting_armor": ["Mail Shirt", "Mail Coif", "Mail Handwraps"],
+        "starting_armor": ["Mail Hauberk", "Mail Coif", "Mail Handwraps"],
         "description": "A dark magic practitioner who trades morality for power."
     },
     
