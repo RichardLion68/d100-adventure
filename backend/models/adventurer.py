@@ -7,6 +7,7 @@ from database import Base
 import uuid
 from api.routes.enums import Skill, PrimaryCharacteristic, HeroPath
 from .equipped_item import EquippedItem
+from .belt_item import BeltItem
 
 class Adventurer(Base):
     __tablename__ = "adventurers"
@@ -70,3 +71,4 @@ class Adventurer(Base):
 
     equipped_items = relationship("EquippedItem", back_populates="adventurer", lazy="joined", cascade="all, delete-orphan", foreign_keys="EquippedItem.adventurer_id")
     skills = relationship("AdventurerSkill", back_populates="adventurer", lazy="joined")
+    belt_items = relationship("BeltItem", back_populates="adventurer", lazy="joined", cascade="all, delete-orphan")

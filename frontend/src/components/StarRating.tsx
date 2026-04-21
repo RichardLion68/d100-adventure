@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 
 interface StarRatingProps {
   /** Total number of stars to display */
@@ -19,6 +19,11 @@ export default function StarRating({
 }: StarRatingProps) {
   const clampedInitial = Math.min(Math.max(0, initialShaded), totalStars);
   const [shaded, setShaded] = useState(clampedInitial);
+
+  // Update shaded state when initialShaded prop changes (e.g., when loading a different adventurer)
+  useEffect(() => {
+    setShaded(clampedInitial);
+  }, [clampedInitial]);
 
   const shade = useCallback(() => {
     const newShaded = Math.min(shaded + 1, totalStars);

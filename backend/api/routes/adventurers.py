@@ -71,6 +71,7 @@ class ArmorResponse(BaseModel):
     as_type: str = Field(..., description="Type of armor (armor/shield)")
     as_value: int = Field(..., description="Armor/Shield protection value")
     gold_cost: int = Field(..., description="Gold cost of this armor")
+    damage_tracks: Optional[int] = Field(None, ge=0, le=6, description="Current damage tracks on this equipped item")
 
     class Config:
         from_attributes = True
@@ -79,6 +80,17 @@ class ArmorResponse(BaseModel):
 class SkillResponse(BaseModel):
     skill: Skill = Field(..., description="The skill name")
     rank: int = Field(..., description="The rank/proficiency level for this skill")
+    experience_tracks: int = Field(0, ge=0, le=10, description="Experience tracks for this skill")
+
+
+class BeltItemResponse(BaseModel):
+    id: str = Field(..., description="Unique identifier for the belt item")
+    slot: int = Field(..., ge=1, le=5, description="Belt slot number (1-5)")
+    item_name: str = Field(..., description="Name of the item in this belt slot")
+    d10_range: str = Field(..., description="D10 roll range to retrieve this item")
+
+    class Config:
+        from_attributes = True
 
 class AdventurerResponse(BaseModel):
     id: str = Field(..., description="The unique identifier of the adventurer")
@@ -127,8 +139,37 @@ class AdventurerResponse(BaseModel):
     armor_waist_damage_tracks: int = Field(0, ge=0, le=6, description="Damage tracks for waist armor")
     armor_legs_damage_tracks: int = Field(0, ge=0, le=6, description="Damage tracks for legs armor")
     armor_feet_damage_tracks: int = Field(0, ge=0, le=6, description="Damage tracks for feet armor")
-    
+
+    # Belt items
+    belt_items: list[BeltItemResponse] = Field(default_factory=list, description="Items stored in belt slots")
+
     created_at: str = Field(..., description="The timestamp when the adventurer was created")
+
+
+def get_belt_items_response(adventurer_id: str, db: Session) -> list[BeltItemResponse]:
+    """Helper function to format belt items with d10 ranges."""
+    from models.belt_item import BeltItem
+
+    belt_items = db.query(BeltItem).filter(BeltItem.adventurer_id == adventurer_id).order_by(BeltItem.slot).all()
+
+    response = []
+    d10_ranges = {
+        1: "1-2",
+        2: "3-4",
+        3: "5-6",
+        4: "7-8",
+        5: "9-10"
+    }
+
+    for item in belt_items:
+        response.append(BeltItemResponse(
+            id=item.id,
+            slot=item.slot,
+            item_name=item.item_name,
+            d10_range=d10_ranges.get(item.slot, "")
+        ))
+
+    return response
 
 
 def get_equipped_item_response(equipped_item_id: Optional[str], db: Session) -> Optional[ArmorResponse]:
@@ -148,7 +189,16 @@ def get_equipped_item_response(equipped_item_id: Optional[str], db: Session) -> 
     if equipped_item.armor_template_id:
         armor_item = db.query(Armor).filter(Armor.id == equipped_item.armor_template_id).first()
         if armor_item:
-            return ArmorResponse.model_validate(armor_item)
+            return ArmorResponse(
+                id=armor_item.id,
+                name=armor_item.name,
+                description=armor_item.description,
+                slot=armor_item.slot,
+                as_type=armor_item.as_type,
+                as_value=armor_item.as_value,
+                gold_cost=armor_item.gold_cost,
+                damage_tracks=equipped_item.damage_tracks
+            )
 
     # Check if it's a weapon
     if equipped_item.weapon_template_id:
@@ -161,7 +211,8 @@ def get_equipped_item_response(equipped_item_id: Optional[str], db: Session) -> 
                 slot="Main Hand",
                 as_type="weapon",
                 as_value=weapon_item.damage_modifier,
-                gold_cost=weapon_item.gold_cost
+                gold_cost=weapon_item.gold_cost,
+                damage_tracks=equipped_item.damage_tracks
             )
 
     return None
@@ -291,8 +342,23 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
                 except ValueError:
                     pass
 
+    # Add starting belt items
+    if "starting_belt_items" in path_modifiers:
+        from models.belt_item import BeltItem
+        belt_slot = 1
+        for item_name in path_modifiers["starting_belt_items"]:
+            if belt_slot <= 5:
+                belt_item = BeltItem(
+                    adventurer_id=adventurer.id,
+                    slot=belt_slot,
+                    item_name=item_name
+                )
+                db.add(belt_item)
+                belt_slot += 1
+        db.commit()
+
     db.commit()
-    
+
     # Add path-specific skills with their starting values
     path_modifiers = HeroPathModifiers.get_path_modifiers(adventurer_data.hero_path)
     skill_values = {}
@@ -324,7 +390,7 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
     
     # Get created skills with their values
     skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
-    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
+    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value, experience_tracks=skill.experience_tracks) for skill in skills]
 
     # Get equipped items with damage tracks
     from models.equipped_item import EquippedItem
@@ -374,6 +440,7 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
         armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
         armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
+        belt_items=get_belt_items_response(adventurer.id, db),
         created_at=adventurer.created_at.isoformat()
     )
 
@@ -389,7 +456,7 @@ def get_all_adventurers(db: Session = Depends(get_db)):
     for adventurer in adventurers:
         # Get skills for this adventurer
         skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
-        skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
+        skill_list = [SkillResponse(skill=skill.skill, rank=skill.value, experience_tracks=skill.experience_tracks) for skill in skills]
 
         # Get equipped items with damage tracks
         equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
@@ -450,6 +517,7 @@ def get_all_adventurers(db: Session = Depends(get_db)):
             armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
             armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
             armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
+            belt_items=get_belt_items_response(adventurer.id, db),
             created_at=adventurer.created_at.isoformat()
         ))
 
@@ -468,7 +536,7 @@ def get_adventurer(adventurer_id: str, db: Session = Depends(get_db)):
 
     # Get skills for this adventurer
     skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
-    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
+    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value, experience_tracks=skill.experience_tracks) for skill in skills]
 
     # Get equipped items with damage tracks
     equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
@@ -529,6 +597,7 @@ def get_adventurer(adventurer_id: str, db: Session = Depends(get_db)):
         armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
         armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
         armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
+        belt_items=get_belt_items_response(adventurer.id, db),
         created_at=adventurer.created_at.isoformat()
     )
 
@@ -561,6 +630,9 @@ class AdventurerUpdate(BaseModel):
     armor_waist_damage_tracks: Optional[int] = Field(None, ge=0, le=6)
     armor_legs_damage_tracks: Optional[int] = Field(None, ge=0, le=6)
     armor_feet_damage_tracks: Optional[int] = Field(None, ge=0, le=6)
+
+    # Skills with experience tracks
+    skills: Optional[list[dict]] = Field(None, description="List of skills with experience_tracks to update")
 
     model_config = {
         "extra": "ignore"
@@ -659,12 +731,26 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
             if equipped_item:
                 equipped_item.damage_tracks = damage_tracks
 
+    # Update skill experience tracks if provided
+    if adventurer_data.skills is not None:
+        for skill_update in adventurer_data.skills:
+            skill_name = skill_update.get('skill')
+            experience_tracks = skill_update.get('experience_tracks', 0)
+
+            if skill_name:
+                adventurer_skill = db.query(AdventurerSkill).filter(
+                    AdventurerSkill.adventurer_id == adventurer.id,
+                    AdventurerSkill.skill == skill_name
+                ).first()
+                if adventurer_skill:
+                    adventurer_skill.experience_tracks = experience_tracks
+
     db.commit()
     db.refresh(adventurer)
 
     # Get updated skills
     skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
-    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
+    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value, experience_tracks=skill.experience_tracks) for skill in skills]
 
     # Get equipped items with damage tracks
     equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
@@ -725,7 +811,60 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
         armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
         armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
         armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
+        belt_items=get_belt_items_response(adventurer.id, db),
         created_at=adventurer.created_at.isoformat()
     )
 
 
+
+
+class BeltItemCreate(BaseModel):
+    slot: int = Field(..., ge=1, le=5, description="Belt slot number (1-5)")
+    item_name: str = Field(..., description="Name of the item to add to the belt")
+
+
+@router.post("/{adventurer_id}/belt-items", response_model=BeltItemResponse)
+def add_belt_item(adventurer_id: str, item_data: BeltItemCreate, db: Session = Depends(get_db)):
+    """Add an item to an adventurer's belt slot."""
+    from models.belt_item import BeltItem
+
+    adventurer = db.query(Adventurer).filter(Adventurer.id == adventurer_id).first()
+    if not adventurer:
+        raise HTTPException(status_code=404, detail="Adventurer not found")
+
+    belt_item = BeltItem(
+        adventurer_id=adventurer_id,
+        slot=item_data.slot,
+        item_name=item_data.item_name
+    )
+    db.add(belt_item)
+    db.commit()
+    db.refresh(belt_item)
+
+    d10_ranges = {1: "1-2", 2: "3-4", 3: "5-6", 4: "7-8", 5: "9-10"}
+
+    return BeltItemResponse(
+        id=belt_item.id,
+        slot=belt_item.slot,
+        item_name=belt_item.item_name,
+        d10_range=d10_ranges.get(belt_item.slot, "")
+    )
+
+
+@router.delete("/{adventurer_id}/belt-items/{item_id}")
+def remove_belt_item(adventurer_id: str, item_id: str, db: Session = Depends(get_db)):
+    """Remove an item from an adventurer's belt."""
+    from models.belt_item import BeltItem
+
+    belt_item = db.query(BeltItem).filter(
+        BeltItem.id == item_id,
+        BeltItem.adventurer_id == adventurer_id
+    ).first()
+
+    if not belt_item:
+        raise HTTPException(status_code=404, detail="Belt item not found")
+
+    db.delete(belt_item)
+    db.commit()
+
+    return {"message": "Belt item removed successfully"}

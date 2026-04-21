@@ -21,6 +21,7 @@ export interface Armor {
   as_type: string;
   as_value: number;
   damage_modifier?: number;
+  damage_tracks?: number;
   gold_cost: number;
   fix_cost: number;
 }
@@ -39,7 +40,20 @@ interface AdventurerEquipment {
 }
 
 interface EquipmentSectionProps {
-  adventurer: AdventurerEquipment;
+  adventurer: AdventurerEquipment & {
+    armor_head_damage_tracks?: number;
+    armor_back_damage_tracks?: number;
+    armor_torso_damage_tracks?: number;
+    armor_arms_damage_tracks?: number;
+    armor_hands_damage_tracks?: number;
+    armor_main_hand_damage_tracks?: number;
+    armor_off_hand_damage_tracks?: number;
+    armor_waist_damage_tracks?: number;
+    armor_legs_damage_tracks?: number;
+    armor_feet_damage_tracks?: number;
+  };
+  damageTracksState?: Record<string, number>;
+  onDamageTracksChange?: (slotName: string, value: number) => void;
 }
 
 const ARMOR_SLOTS: ArmorSlot[] = [
@@ -60,15 +74,22 @@ const DMG_MOD_VALUES = ["+3", "+2", "+1", "-", "-", "-", "-", "BC", "-1", "-1"];
 
 export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
   adventurer,
+  damageTracksState = {},
+  onDamageTracksChange,
 }) => {
   const getArmorForSlot = (slot: ArmorSlot): Armor | undefined => {
     // Convert slot name to snake_case field name matching backend response
     const fieldName = `armor_${slot.toLowerCase().replace(" ", "_")}`;
-    const armor = adventurer[fieldName as keyof AdventurerEquipment] as
+    const armor = adventurer[fieldName as keyof (AdventurerEquipment & Record<string, unknown>)] as
       | Armor
       | undefined;
 
     return armor;
+  };
+
+  const getDamageTracksForSlot = (slot: ArmorSlot): number => {
+    const fieldName = `armor_${slot.toLowerCase().replace(" ", "_")}_damage_tracks`;
+    return damageTracksState[fieldName] ?? 0;
   };
 
   return (
@@ -127,7 +148,14 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                       : ""}
                 </td>
                 <td>
-                  <StarRating totalStars={5} initialShaded={0} />
+                  <StarRating
+                    totalStars={6}
+                    initialShaded={getDamageTracksForSlot(slot)}
+                    onChange={(value) => {
+                      const fieldName = `armor_${slot.toLowerCase().replace(" ", "_")}_damage_tracks`;
+                      onDamageTracksChange?.(fieldName, value);
+                    }}
+                  />
                 </td>
               </tr>
             );

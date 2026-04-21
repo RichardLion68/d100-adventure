@@ -21,6 +21,7 @@ class PathModifiers(TypedDict, total=False):
     starting_life: int
     starting_weapon: str
     starting_armor: List[str]
+    starting_belt_items: List[str]
     abilities: Dict[str, bool]
     description: str
 
@@ -70,6 +71,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Short Sword",
         "starting_armor": ["Mail Hauberk", "Kite Shield", "Leather Gauntlets"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A master of melee combat, excelling in strength and bravery."
     },
     
@@ -83,6 +85,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Quarterstaff",
         "starting_armor": ["Leather Cloak", "Leather Boots", "Leather Gauntlets"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A wielder of arcane magic, focused on intelligence and spellcasting."
     },
     
@@ -96,6 +99,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Short Bow",
         "starting_armor": ["Studded Leather Brigandine", "Studded Leather Bracers", "Studded Leather Helm"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A stealthy and agile fighter, skilled in agility and awareness."
     },
     

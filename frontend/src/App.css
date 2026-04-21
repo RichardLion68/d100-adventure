@@ -551,7 +551,46 @@
   background-color: rgba(68, 147, 248, 0.05);
 }
 
+.skills-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+.skills-table th,
+.skills-table td {
+  border: 1px solid var(--border);
+  padding: 0.75rem 0.5rem;
+  text-align: center;
+}
+
+.skills-table th {
+  background-color: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.skills-table tbody tr:nth-child(even) {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+.skills-table tbody tr:hover {
+  background-color: rgba(68, 147, 248, 0.05);
+}
+
+.skills-inventory-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-top: 2rem;
+}
+
 @media (max-width: 768px) {
+  .skills-inventory-row {
+    grid-template-columns: 1fr;
+  }
+
   .character-header h2 {
     font-size: 2rem;
   }
@@ -576,6 +615,368 @@
   .armor-slots-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.belt-section {
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.belt-section h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  color: var(--accent);
+}
+
+.belt-section h4 {
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+  color: var(--text-primary);
+}
+
+.belt-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+.belt-table th,
+.belt-table td {
+  border: 1px solid var(--border);
+  padding: 0.75rem 0.5rem;
+  text-align: center;
+}
+
+.belt-table th {
+  background-color: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.belt-table tbody tr:nth-child(even) {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+.belt-table tbody tr:hover {
+  background-color: rgba(68, 147, 248, 0.05);
+}
+
+.belt-form {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: center;
+}
+
+.belt-form select,
+.belt-form input {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.belt-form select {
+  flex: 0 0 auto;
+}
+
+.belt-form input {
+  flex: 1;
+}
+
+.belt-form button {
+  padding: 0.5rem 1rem;
+  background-color: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.belt-form button:hover:not(:disabled) {
+  opacity: 0.8;
+}
+
+.belt-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.remove-btn {
+  padding: 0.4rem 0.8rem;
+  background-color: #e74c3c;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.remove-btn:hover {
+  background-color: #c0392b;
+}
+
+.character-sheet-header {
+  margin-bottom: 2rem;
+  font-family: Arial, sans-serif;
+}
+
+.sheet-top-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 1rem;
+}
+
+.sheet-field {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.sheet-field label {
+  font-weight: bold;
+  font-size: 0.9rem;
+  min-width: 100px;
+}
+
+.sheet-field span {
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+
+.sheet-vitals-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+.sheet-vital {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.sheet-vital label {
+  font-weight: bold;
+  font-size: 0.85rem;
+  min-width: 120px;
+}
+
+.sheet-vital span {
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.sheet-characteristics {
+  padding: 0.75rem;
+}
+
+.characteristics-table {
+  width: 100%;
+}
+
+.characteristics-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.characteristics-table thead {
+  border-bottom: 2px solid var(--text-primary);
+}
+
+.characteristics-table th {
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: bold;
+  border-right: 1px solid var(--border);
+  background-color: rgba(0, 0, 0, 0.02);
+}
+
+.characteristics-table th:last-child {
+  border-right: none;
+}
+
+.health-header {
+  width: 80px;
+}
+
+.xp-header {
+  width: 180px;
+}
+
+.abilities-header {
+  width: 250px;
+}
+
+.characteristics-table tbody tr {
+  border-bottom: 1px solid var(--border);
+}
+
+.characteristics-table td {
+  padding: 0.75rem;
+  border-right: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.characteristics-table td:last-child {
+  border-right: none;
+}
+
+.char-name {
+  font-weight: bold;
+  width: 150px;
+  white-space: nowrap;
+}
+
+.char-value {
+  text-align: center;
+  font-weight: bold;
+  width: 50px;
+}
+
+.health-col {
+  text-align: center;
+  width: 80px;
+  font-weight: 600;
+}
+
+.health-col.primary {
+  background-color: rgba(68, 147, 248, 0.05);
+}
+
+.health-col.adjusted {
+  background-color: rgba(200, 200, 200, 0.1);
+}
+
+.xp-col {
+  width: 180px;
+}
+
+.ability-col {
+  padding: 0.5rem !important;
+  width: 250px;
+}
+
+.ability-col label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: bold;
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+.ability-col input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.ability-desc {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  display: block;
+  margin-top: 0.25rem;
+  line-height: 1.3;
+}
+
+.action-bar {
+  margin-bottom: 2rem;
+  display: flex;
+  gap: 1rem;
+}
+
+.game-hub {
+  min-height: 100vh;
+  padding: 1rem;
+}
+
+.hub-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 2rem;
+  border-bottom: 2px solid var(--border);
+}
+
+.hub-tab {
+  padding: 1rem 2rem;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
+}
+
+.hub-tab:hover {
+  color: var(--accent);
+  background-color: rgba(68, 147, 248, 0.05);
+}
+
+.hub-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.hub-content {
+  background-color: transparent;
+  padding: 1rem 0;
+}
+
+.tab-placeholder {
+  padding: 2rem;
+}
+
+.tab-placeholder h2 {
+  margin-bottom: 1rem;
+  color: var(--accent);
+}
+
+.tab-placeholder p {
+  color: var(--text-secondary);
+  margin-bottom: 2rem;
+}
+
+.placeholder-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 2rem;
+}
+
+.placeholder-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.5rem;
+  background-color: rgba(0, 0, 0, 0.02);
+  transition: all 0.3s ease;
+}
+
+.placeholder-card:hover {
+  border-color: var(--accent);
+  background-color: rgba(68, 147, 248, 0.05);
+  box-shadow: 0 2px 8px rgba(68, 147, 248, 0.1);
+}
+
+.placeholder-card h3 {
+  margin: 0 0 0.5rem 0;
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+
+.placeholder-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
 }
 
 /* Modal Styles */

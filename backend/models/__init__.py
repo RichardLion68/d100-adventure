@@ -5,6 +5,8 @@ from .boosts import Boost
 from .items import Items
 from .roll import Roll
 from .weapons import Weapon
+from .equipped_item import EquippedItem
+from .belt_item import BeltItem
 
 __all__ = [
     "Adventurer",
@@ -13,5 +15,7 @@ __all__ = [
     "Boost",
     "Items",
     "Roll",
-    "Weapon"
+    "Weapon",
+    "EquippedItem",
+    "BeltItem"
 ]
