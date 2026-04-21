@@ -6,6 +6,7 @@ from sqlalchemy.sql import func
 from database import Base
 import uuid
 from api.routes.enums import Skill, PrimaryCharacteristic, HeroPath
+from .equipped_item import EquippedItem
 
 class Adventurer(Base):
     __tablename__ = "adventurers"
@@ -52,31 +53,20 @@ class Adventurer(Base):
 
     # Abilities
     mighty_blow_enabled: bool = Column(Boolean, nullable=False)
-    perfect_aim_enabled: bool = Column(Boolean, nullable=False)    
+    perfect_aim_enabled: bool = Column(Boolean, nullable=False)
     spell_caster_enabled: bool = Column(Boolean, nullable=False)
 
-    # Armor Slots
-    armor_head = Column(String, nullable=True)
-    armor_back = Column(String, nullable=True)
-    armor_torso = Column(String, nullable=True)
-    armor_arms = Column(String, nullable=True)
-    armor_hands = Column(String, nullable=True)
-    armor_main_hand = Column(String, nullable=True)
-    armor_off_hand = Column(String, nullable=True)
-    armor_waist = Column(String, nullable=True)
-    armor_legs = Column(String, nullable=True)
-    armor_feet = Column(String, nullable=True)
+    # Armor Slots (foreign keys to EquippedItem)
+    armor_head_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_back_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_torso_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_arms_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_hands_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_main_hand_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_off_hand_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_waist_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_legs_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
+    armor_feet_id: str = Column(String, ForeignKey("equipped_items.id"), nullable=True)
 
-    # Damage Tracks (Max 6 for Armor, Shields, Weapons)
-    armor_head_damage_tracks = Column(Integer, default=0)
-    armor_back_damage_tracks = Column(Integer, default=0)
-    armor_torso_damage_tracks = Column(Integer, default=0)
-    armor_arms_damage_tracks = Column(Integer, default=0)
-    armor_hands_damage_tracks = Column(Integer, default=0)
-    armor_main_hand_damage_tracks = Column(Integer, default=0)
-    armor_off_hand_damage_tracks = Column(Integer, default=0)
-    armor_waist_damage_tracks = Column(Integer, default=0)
-    armor_legs_damage_tracks = Column(Integer, default=0)
-    armor_feet_damage_tracks = Column(Integer, default=0)
-
+    equipped_items = relationship("EquippedItem", back_populates="adventurer", lazy="joined", cascade="all, delete-orphan", foreign_keys="EquippedItem.adventurer_id")
     skills = relationship("AdventurerSkill", back_populates="adventurer", lazy="joined")

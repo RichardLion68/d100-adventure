@@ -49,3 +49,7 @@ app.include_router(hero_path_config.router, prefix="/api/hero-paths", tags=["her
 # app.include_router(monster.router, prefix="/api/monster", tags=["monster"])
 # app.include_router(party.router, prefix="/api/party", tags=["party"])
 # app.include_router(quest_log.router, prefix="/api/quest-log", tags=["quest-log"])
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

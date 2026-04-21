@@ -11,7 +11,7 @@ class CharacteristicBonuses(TypedDict, total=False):
     intelligence: int
 
 
-class PathModifiers(TypedDict):
+class PathModifiers(TypedDict, total=False):
     characteristics: CharacteristicBonuses
     skills: Dict[Skill, int]
     starting_gold: int

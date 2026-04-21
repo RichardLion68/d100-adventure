@@ -131,35 +131,39 @@ class AdventurerResponse(BaseModel):
     created_at: str = Field(..., description="The timestamp when the adventurer was created")
 
 
-def get_armor_by_name(name: Optional[str], db: Session) -> Optional[ArmorResponse]:
-    """Helper function to get armor or weapon object by name."""
-    if not name:
+def get_equipped_item_response(equipped_item_id: Optional[str], db: Session) -> Optional[ArmorResponse]:
+    """Helper function to get armor or weapon object from an EquippedItem ID."""
+    if not equipped_item_id:
         return None
-    
+
+    from models.equipped_item import EquippedItem
     from models.armor import Armor
     from models.weapons import Weapon
-    
-    # First check if it's armor
-    armor_item = db.query(Armor).filter(Armor.name == name).first()
-    
-    if armor_item:
-        return ArmorResponse.model_validate(armor_item)
-    
-    # Then check if it's a weapon
-    weapon_item = db.query(Weapon).filter(Weapon.name == name).first()
-    
-    if weapon_item:
-        # Convert weapon to ArmorResponse format for frontend compatibility
-        return ArmorResponse(
-            id=weapon_item.id,
-            name=weapon_item.name,
-            description=weapon_item.description,
-            slot="Main Hand",
-            as_type="weapon",
-            as_value=weapon_item.damage_modifier,
-            gold_cost=weapon_item.gold_cost
-        )
-    
+
+    equipped_item = db.query(EquippedItem).filter(EquippedItem.id == equipped_item_id).first()
+    if not equipped_item:
+        return None
+
+    # Check if it's armor
+    if equipped_item.armor_template_id:
+        armor_item = db.query(Armor).filter(Armor.id == equipped_item.armor_template_id).first()
+        if armor_item:
+            return ArmorResponse.model_validate(armor_item)
+
+    # Check if it's a weapon
+    if equipped_item.weapon_template_id:
+        weapon_item = db.query(Weapon).filter(Weapon.id == equipped_item.weapon_template_id).first()
+        if weapon_item:
+            return ArmorResponse(
+                id=weapon_item.id,
+                name=weapon_item.name,
+                description=weapon_item.description,
+                slot="Main Hand",
+                as_type="weapon",
+                as_value=weapon_item.damage_modifier,
+                gold_cost=weapon_item.gold_cost
+            )
+
     return None
 
 
@@ -168,9 +172,9 @@ def apply_hero_path_modifiers(characteristics: CharacteristicScores, hero_path: 
     path_modifiers = HeroPathModifiers.get_path_modifiers(hero_path)
     
     # Apply characteristic bonuses with safe access
-    characteristics.strength += path_modifiers["characteristics"].get("strength", 0)
-    characteristics.dexterity += path_modifiers["characteristics"].get("dexterity", 0)
-    characteristics.intelligence += path_modifiers["characteristics"].get("intelligence", 0)
+    characteristics.strength = (characteristics.strength or 0) + path_modifiers["characteristics"].get("strength", 0)
+    characteristics.dexterity = (characteristics.dexterity or 0) + path_modifiers["characteristics"].get("dexterity", 0)
+    characteristics.intelligence = (characteristics.intelligence or 0) + path_modifiers["characteristics"].get("intelligence", 0)
     
     # Apply health points (set base health instead of adding)
     characteristics.health_points = path_modifiers.get("starting_health", 20)
@@ -187,57 +191,32 @@ def apply_hero_path_modifiers(characteristics: CharacteristicScores, hero_path: 
 @router.post("", response_model=AdventurerResponse)
 def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(get_db)):
     """Create a new adventurer with HeroPath modifiers applied."""
-    
+
     # Apply HeroPath modifiers to characteristics
     modified_characteristics = apply_hero_path_modifiers(adventurer_data.characteristics, adventurer_data.hero_path)
-    
+
     # Get path modifiers for starting resources
     path_modifiers = HeroPathModifiers.get_path_modifiers(adventurer_data.hero_path)
-    
+
     from models.armor import Armor
-    
-    # Map ArmorSlot enum values to database field names
+    from models.weapons import Weapon
+    from models.equipped_item import EquippedItem
+
+    # Map ArmorSlot enum values to armor slot field names
     slot_field_mapping = {
-        ArmorSlot.head: "armor_head",
-        ArmorSlot.back: "armor_back",
-        ArmorSlot.torso: "armor_torso",
-        ArmorSlot.arms: "armor_arms",
-        ArmorSlot.hands: "armor_hands",
-        ArmorSlot.main_hand: "armor_main_hand",
-        ArmorSlot.off_hand: "armor_off_hand",
-        ArmorSlot.waist: "armor_waist",
-        ArmorSlot.legs: "armor_legs",
-        ArmorSlot.feet: "armor_feet",
+        ArmorSlot.head: "armor_head_id",
+        ArmorSlot.back: "armor_back_id",
+        ArmorSlot.torso: "armor_torso_id",
+        ArmorSlot.arms: "armor_arms_id",
+        ArmorSlot.hands: "armor_hands_id",
+        ArmorSlot.main_hand: "armor_main_hand_id",
+        ArmorSlot.off_hand: "armor_off_hand_id",
+        ArmorSlot.waist: "armor_waist_id",
+        ArmorSlot.legs: "armor_legs_id",
+        ArmorSlot.feet: "armor_feet_id",
     }
-    
-    # Initialize armor slots
-    armor_slots = {
-        "armor_head": None,
-        "armor_back": None,
-        "armor_torso": None,
-        "armor_arms": None,
-        "armor_hands": None,
-        "armor_main_hand": None,
-        "armor_off_hand": None,
-        "armor_waist": None,
-        "armor_legs": None,
-        "armor_feet": None,
-    }
-    
-    # Assign starting weapon to main hand
-    if "starting_weapon" in path_modifiers:
-        armor_slots["armor_main_hand"] = path_modifiers["starting_weapon"]
-    
-    # Map starting armor items using actual Armor database slot values
-    if "starting_armor" in path_modifiers:
-        for armor_name in path_modifiers["starting_armor"]:
-            # Look up armor in database by exact name
-            armor_item = db.query(Armor).filter(Armor.name == armor_name).first()
-            if armor_item and armor_item.slot in slot_field_mapping:
-                slot_field = slot_field_mapping[armor_item.slot]
-                armor_slots[slot_field] = armor_name
-    
-    # Create adventurer instance
+
+    # Create adventurer instance first (without armor slots)
     adventurer = Adventurer(
         first_name=adventurer_data.first_name,
         last_name=adventurer_data.last_name,
@@ -267,12 +246,52 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         levers_count=adventurer_data.levers_count,
         poison_count=adventurer_data.poison_count,
         disease_count=adventurer_data.disease_count,
-        **armor_slots
     )
-    
+
     db.add(adventurer)
     db.commit()
     db.refresh(adventurer)
+
+    # Create EquippedItem records for starting equipment and link them to armor slots
+    # Assign starting weapon to main hand
+    if "starting_weapon" in path_modifiers:
+        weapon_name = path_modifiers["starting_weapon"]
+        weapon_item = db.query(Weapon).filter(Weapon.name == weapon_name).first()
+        if weapon_item:
+            equipped = EquippedItem(
+                adventurer_id=adventurer.id,
+                weapon_template_id=weapon_item.id,
+                slot=ArmorSlot.main_hand,
+                damage_tracks=0
+            )
+            db.add(equipped)
+            db.commit()
+            db.refresh(equipped)
+            adventurer.armor_main_hand_id = equipped.id
+
+    # Map starting armor items
+    if "starting_armor" in path_modifiers:
+        for armor_name in path_modifiers["starting_armor"]:
+            armor_item = db.query(Armor).filter(Armor.name == armor_name).first()
+            if armor_item:
+                try:
+                    armor_slot = ArmorSlot(armor_item.slot)
+                    if armor_slot in slot_field_mapping:
+                        equipped = EquippedItem(
+                            adventurer_id=adventurer.id,
+                            armor_template_id=armor_item.id,
+                            slot=armor_slot,
+                            damage_tracks=0
+                        )
+                        db.add(equipped)
+                        db.commit()
+                        db.refresh(equipped)
+                        slot_field = slot_field_mapping[armor_slot]
+                        setattr(adventurer, slot_field, equipped.id)
+                except ValueError:
+                    pass
+
+    db.commit()
     
     # Add path-specific skills with their starting values
     path_modifiers = HeroPathModifiers.get_path_modifiers(adventurer_data.hero_path)
@@ -307,6 +326,10 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
     skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
     skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
 
+    # Get equipped items with damage tracks
+    from models.equipped_item import EquippedItem
+    equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
+
     # Convert to response format
     return AdventurerResponse(
         id=adventurer.id,
@@ -331,16 +354,26 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         levers_count=adventurer.levers_count,
         poison_count=adventurer.poison_count,
         disease_count=adventurer.disease_count,
-        armor_head=get_armor_by_name(adventurer.armor_head, db),
-        armor_back=get_armor_by_name(adventurer.armor_back, db),
-        armor_torso=get_armor_by_name(adventurer.armor_torso, db),
-        armor_arms=get_armor_by_name(adventurer.armor_arms, db),
-        armor_hands=get_armor_by_name(adventurer.armor_hands, db),
-        armor_main_hand=get_armor_by_name(adventurer.armor_main_hand, db),
-        armor_off_hand=get_armor_by_name(adventurer.armor_off_hand, db),
-        armor_waist=get_armor_by_name(adventurer.armor_waist, db),
-        armor_legs=get_armor_by_name(adventurer.armor_legs, db),
-        armor_feet=get_armor_by_name(adventurer.armor_feet, db),
+        armor_head=get_equipped_item_response(adventurer.armor_head_id, db),
+        armor_back=get_equipped_item_response(adventurer.armor_back_id, db),
+        armor_torso=get_equipped_item_response(adventurer.armor_torso_id, db),
+        armor_arms=get_equipped_item_response(adventurer.armor_arms_id, db),
+        armor_hands=get_equipped_item_response(adventurer.armor_hands_id, db),
+        armor_main_hand=get_equipped_item_response(adventurer.armor_main_hand_id, db),
+        armor_off_hand=get_equipped_item_response(adventurer.armor_off_hand_id, db),
+        armor_waist=get_equipped_item_response(adventurer.armor_waist_id, db),
+        armor_legs=get_equipped_item_response(adventurer.armor_legs_id, db),
+        armor_feet=get_equipped_item_response(adventurer.armor_feet_id, db),
+        armor_head_damage_tracks=equipped_items.get(ArmorSlot.head, EquippedItem()).damage_tracks or 0,
+        armor_back_damage_tracks=equipped_items.get(ArmorSlot.back, EquippedItem()).damage_tracks or 0,
+        armor_torso_damage_tracks=equipped_items.get(ArmorSlot.torso, EquippedItem()).damage_tracks or 0,
+        armor_arms_damage_tracks=equipped_items.get(ArmorSlot.arms, EquippedItem()).damage_tracks or 0,
+        armor_hands_damage_tracks=equipped_items.get(ArmorSlot.hands, EquippedItem()).damage_tracks or 0,
+        armor_main_hand_damage_tracks=equipped_items.get(ArmorSlot.main_hand, EquippedItem()).damage_tracks or 0,
+        armor_off_hand_damage_tracks=equipped_items.get(ArmorSlot.off_hand, EquippedItem()).damage_tracks or 0,
+        armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
+        armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
+        armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
         created_at=adventurer.created_at.isoformat()
     )
 
@@ -348,14 +381,19 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
 @router.get("", response_model=list[AdventurerResponse])
 def get_all_adventurers(db: Session = Depends(get_db)):
     """Get a list of all created adventurers."""
+    from models.equipped_item import EquippedItem
+
     adventurers = db.query(Adventurer).all()
-    
+
     response = []
     for adventurer in adventurers:
         # Get skills for this adventurer
         skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
         skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
-        
+
+        # Get equipped items with damage tracks
+        equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
+
         response.append(AdventurerResponse(
             id=adventurer.id,
             first_name=adventurer.first_name,
@@ -392,34 +430,49 @@ def get_all_adventurers(db: Session = Depends(get_db)):
             levers_count=adventurer.levers_count,
             poison_count=adventurer.poison_count,
             disease_count=adventurer.disease_count,
-            armor_head=get_armor_by_name(adventurer.armor_head, db),
-            armor_back=get_armor_by_name(adventurer.armor_back, db),
-            armor_torso=get_armor_by_name(adventurer.armor_torso, db),
-            armor_arms=get_armor_by_name(adventurer.armor_arms, db),
-            armor_hands=get_armor_by_name(adventurer.armor_hands, db),
-            armor_main_hand=get_armor_by_name(adventurer.armor_main_hand, db),
-            armor_off_hand=get_armor_by_name(adventurer.armor_off_hand, db),
-            armor_waist=get_armor_by_name(adventurer.armor_waist, db),
-            armor_legs=get_armor_by_name(adventurer.armor_legs, db),
-            armor_feet=get_armor_by_name(adventurer.armor_feet, db),
+            armor_head=get_equipped_item_response(adventurer.armor_head_id, db),
+            armor_back=get_equipped_item_response(adventurer.armor_back_id, db),
+            armor_torso=get_equipped_item_response(adventurer.armor_torso_id, db),
+            armor_arms=get_equipped_item_response(adventurer.armor_arms_id, db),
+            armor_hands=get_equipped_item_response(adventurer.armor_hands_id, db),
+            armor_main_hand=get_equipped_item_response(adventurer.armor_main_hand_id, db),
+            armor_off_hand=get_equipped_item_response(adventurer.armor_off_hand_id, db),
+            armor_waist=get_equipped_item_response(adventurer.armor_waist_id, db),
+            armor_legs=get_equipped_item_response(adventurer.armor_legs_id, db),
+            armor_feet=get_equipped_item_response(adventurer.armor_feet_id, db),
+            armor_head_damage_tracks=equipped_items.get(ArmorSlot.head, EquippedItem()).damage_tracks or 0,
+            armor_back_damage_tracks=equipped_items.get(ArmorSlot.back, EquippedItem()).damage_tracks or 0,
+            armor_torso_damage_tracks=equipped_items.get(ArmorSlot.torso, EquippedItem()).damage_tracks or 0,
+            armor_arms_damage_tracks=equipped_items.get(ArmorSlot.arms, EquippedItem()).damage_tracks or 0,
+            armor_hands_damage_tracks=equipped_items.get(ArmorSlot.hands, EquippedItem()).damage_tracks or 0,
+            armor_main_hand_damage_tracks=equipped_items.get(ArmorSlot.main_hand, EquippedItem()).damage_tracks or 0,
+            armor_off_hand_damage_tracks=equipped_items.get(ArmorSlot.off_hand, EquippedItem()).damage_tracks or 0,
+            armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
+            armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
+            armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
             created_at=adventurer.created_at.isoformat()
         ))
-    
+
     return response
 
 
 @router.get("/{adventurer_id}", response_model=AdventurerResponse)
 def get_adventurer(adventurer_id: str, db: Session = Depends(get_db)):
     """Get a single adventurer by ID."""
+    from models.equipped_item import EquippedItem
+
     adventurer = db.query(Adventurer).filter(Adventurer.id == adventurer_id).first()
-    
+
     if not adventurer:
         raise HTTPException(status_code=404, detail="Adventurer not found")
-    
+
     # Get skills for this adventurer
     skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
     skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
-    
+
+    # Get equipped items with damage tracks
+    equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
+
     return AdventurerResponse(
         id=adventurer.id,
         first_name=adventurer.first_name,
@@ -456,16 +509,26 @@ def get_adventurer(adventurer_id: str, db: Session = Depends(get_db)):
         levers_count=adventurer.levers_count,
         poison_count=adventurer.poison_count,
         disease_count=adventurer.disease_count,
-        armor_head=get_armor_by_name(adventurer.armor_head, db),
-        armor_back=get_armor_by_name(adventurer.armor_back, db),
-        armor_torso=get_armor_by_name(adventurer.armor_torso, db),
-        armor_arms=get_armor_by_name(adventurer.armor_arms, db),
-        armor_hands=get_armor_by_name(adventurer.armor_hands, db),
-        armor_main_hand=get_armor_by_name(adventurer.armor_main_hand, db),
-        armor_off_hand=get_armor_by_name(adventurer.armor_off_hand, db),
-        armor_waist=get_armor_by_name(adventurer.armor_waist, db),
-        armor_legs=get_armor_by_name(adventurer.armor_legs, db),
-        armor_feet=get_armor_by_name(adventurer.armor_feet, db),
+        armor_head=get_equipped_item_response(adventurer.armor_head_id, db),
+        armor_back=get_equipped_item_response(adventurer.armor_back_id, db),
+        armor_torso=get_equipped_item_response(adventurer.armor_torso_id, db),
+        armor_arms=get_equipped_item_response(adventurer.armor_arms_id, db),
+        armor_hands=get_equipped_item_response(adventurer.armor_hands_id, db),
+        armor_main_hand=get_equipped_item_response(adventurer.armor_main_hand_id, db),
+        armor_off_hand=get_equipped_item_response(adventurer.armor_off_hand_id, db),
+        armor_waist=get_equipped_item_response(adventurer.armor_waist_id, db),
+        armor_legs=get_equipped_item_response(adventurer.armor_legs_id, db),
+        armor_feet=get_equipped_item_response(adventurer.armor_feet_id, db),
+        armor_head_damage_tracks=equipped_items.get(ArmorSlot.head, EquippedItem()).damage_tracks or 0,
+        armor_back_damage_tracks=equipped_items.get(ArmorSlot.back, EquippedItem()).damage_tracks or 0,
+        armor_torso_damage_tracks=equipped_items.get(ArmorSlot.torso, EquippedItem()).damage_tracks or 0,
+        armor_arms_damage_tracks=equipped_items.get(ArmorSlot.arms, EquippedItem()).damage_tracks or 0,
+        armor_hands_damage_tracks=equipped_items.get(ArmorSlot.hands, EquippedItem()).damage_tracks or 0,
+        armor_main_hand_damage_tracks=equipped_items.get(ArmorSlot.main_hand, EquippedItem()).damage_tracks or 0,
+        armor_off_hand_damage_tracks=equipped_items.get(ArmorSlot.off_hand, EquippedItem()).damage_tracks or 0,
+        armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
+        armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
+        armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
         created_at=adventurer.created_at.isoformat()
     )
 
@@ -507,11 +570,13 @@ class AdventurerUpdate(BaseModel):
 @router.put("/{adventurer_id}", response_model=AdventurerResponse)
 def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db: Session = Depends(get_db)):
     """Update an existing adventurer."""
+    from models.equipped_item import EquippedItem
+
     adventurer = db.query(Adventurer).filter(Adventurer.id == adventurer_id).first()
-    
+
     if not adventurer:
         raise HTTPException(status_code=404, detail="Adventurer not found")
-    
+
     # Update characteristics only if they are provided
     if adventurer_data.characteristics is not None:
         if adventurer_data.characteristics.strength is not None:
@@ -526,7 +591,7 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
             adventurer.health_points = adventurer_data.characteristics.health_points
         if adventurer_data.characteristics.health_points_adjusted is not None:
             adventurer.health_points_adjusted = adventurer_data.characteristics.health_points_adjusted
-        
+
         # Sync star ratings to experience tracks (only if provided)
         if adventurer_data.characteristics.strength_experience_tracks is not None:
             adventurer.strength_experience_tracks = adventurer_data.characteristics.strength_experience_tracks
@@ -540,7 +605,7 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
             adventurer.perfect_aim_enabled = adventurer_data.characteristics.perfect_aim_enabled
         if adventurer_data.characteristics.spell_caster_enabled is not None:
             adventurer.spell_caster_enabled = adventurer_data.characteristics.spell_caster_enabled
-    
+
     # Update other fields if provided
     if adventurer_data.reputation is not None:
         adventurer.reputation = adventurer_data.reputation
@@ -570,36 +635,40 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
         adventurer.poison_count = adventurer_data.poison_count
     if adventurer_data.disease_count is not None:
         adventurer.disease_count = adventurer_data.disease_count
-    
-    # Update equipment damage tracks if provided
-    if adventurer_data.armor_head_damage_tracks is not None:
-        adventurer.armor_head_damage_tracks = adventurer_data.armor_head_damage_tracks
-    if adventurer_data.armor_back_damage_tracks is not None:
-        adventurer.armor_back_damage_tracks = adventurer_data.armor_back_damage_tracks
-    if adventurer_data.armor_torso_damage_tracks is not None:
-        adventurer.armor_torso_damage_tracks = adventurer_data.armor_torso_damage_tracks
-    if adventurer_data.armor_arms_damage_tracks is not None:
-        adventurer.armor_arms_damage_tracks = adventurer_data.armor_arms_damage_tracks
-    if adventurer_data.armor_hands_damage_tracks is not None:
-        adventurer.armor_hands_damage_tracks = adventurer_data.armor_hands_damage_tracks
-    if adventurer_data.armor_main_hand_damage_tracks is not None:
-        adventurer.armor_main_hand_damage_tracks = adventurer_data.armor_main_hand_damage_tracks
-    if adventurer_data.armor_off_hand_damage_tracks is not None:
-        adventurer.armor_off_hand_damage_tracks = adventurer_data.armor_off_hand_damage_tracks
-    if adventurer_data.armor_waist_damage_tracks is not None:
-        adventurer.armor_waist_damage_tracks = adventurer_data.armor_waist_damage_tracks
-    if adventurer_data.armor_legs_damage_tracks is not None:
-        adventurer.armor_legs_damage_tracks = adventurer_data.armor_legs_damage_tracks
-    if adventurer_data.armor_feet_damage_tracks is not None:
-        adventurer.armor_feet_damage_tracks = adventurer_data.armor_feet_damage_tracks
-    
+
+    # Update equipment damage tracks via EquippedItem records
+    slot_damage_mapping = {
+        ArmorSlot.head: adventurer_data.armor_head_damage_tracks,
+        ArmorSlot.back: adventurer_data.armor_back_damage_tracks,
+        ArmorSlot.torso: adventurer_data.armor_torso_damage_tracks,
+        ArmorSlot.arms: adventurer_data.armor_arms_damage_tracks,
+        ArmorSlot.hands: adventurer_data.armor_hands_damage_tracks,
+        ArmorSlot.main_hand: adventurer_data.armor_main_hand_damage_tracks,
+        ArmorSlot.off_hand: adventurer_data.armor_off_hand_damage_tracks,
+        ArmorSlot.waist: adventurer_data.armor_waist_damage_tracks,
+        ArmorSlot.legs: adventurer_data.armor_legs_damage_tracks,
+        ArmorSlot.feet: adventurer_data.armor_feet_damage_tracks,
+    }
+
+    for slot, damage_tracks in slot_damage_mapping.items():
+        if damage_tracks is not None:
+            equipped_item = db.query(EquippedItem).filter(
+                EquippedItem.adventurer_id == adventurer.id,
+                EquippedItem.slot == slot
+            ).first()
+            if equipped_item:
+                equipped_item.damage_tracks = damage_tracks
+
     db.commit()
     db.refresh(adventurer)
-    
+
     # Get updated skills
     skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
     skill_list = [SkillResponse(skill=skill.skill, rank=skill.value) for skill in skills]
-    
+
+    # Get equipped items with damage tracks
+    equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
+
     return AdventurerResponse(
         id=adventurer.id,
         first_name=adventurer.first_name,
@@ -636,16 +705,26 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
         levers_count=adventurer.levers_count,
         poison_count=adventurer.poison_count,
         disease_count=adventurer.disease_count,
-        armor_head=get_armor_by_name(adventurer.armor_head, db),
-        armor_back=get_armor_by_name(adventurer.armor_back, db),
-        armor_torso=get_armor_by_name(adventurer.armor_torso, db),
-        armor_arms=get_armor_by_name(adventurer.armor_arms, db),
-        armor_hands=get_armor_by_name(adventurer.armor_hands, db),
-        armor_main_hand=get_armor_by_name(adventurer.armor_main_hand, db),
-        armor_off_hand=get_armor_by_name(adventurer.armor_off_hand, db),
-        armor_waist=get_armor_by_name(adventurer.armor_waist, db),
-        armor_legs=get_armor_by_name(adventurer.armor_legs, db),
-        armor_feet=get_armor_by_name(adventurer.armor_feet, db),
+        armor_head=get_equipped_item_response(adventurer.armor_head_id, db),
+        armor_back=get_equipped_item_response(adventurer.armor_back_id, db),
+        armor_torso=get_equipped_item_response(adventurer.armor_torso_id, db),
+        armor_arms=get_equipped_item_response(adventurer.armor_arms_id, db),
+        armor_hands=get_equipped_item_response(adventurer.armor_hands_id, db),
+        armor_main_hand=get_equipped_item_response(adventurer.armor_main_hand_id, db),
+        armor_off_hand=get_equipped_item_response(adventurer.armor_off_hand_id, db),
+        armor_waist=get_equipped_item_response(adventurer.armor_waist_id, db),
+        armor_legs=get_equipped_item_response(adventurer.armor_legs_id, db),
+        armor_feet=get_equipped_item_response(adventurer.armor_feet_id, db),
+        armor_head_damage_tracks=equipped_items.get(ArmorSlot.head, EquippedItem()).damage_tracks or 0,
+        armor_back_damage_tracks=equipped_items.get(ArmorSlot.back, EquippedItem()).damage_tracks or 0,
+        armor_torso_damage_tracks=equipped_items.get(ArmorSlot.torso, EquippedItem()).damage_tracks or 0,
+        armor_arms_damage_tracks=equipped_items.get(ArmorSlot.arms, EquippedItem()).damage_tracks or 0,
+        armor_hands_damage_tracks=equipped_items.get(ArmorSlot.hands, EquippedItem()).damage_tracks or 0,
+        armor_main_hand_damage_tracks=equipped_items.get(ArmorSlot.main_hand, EquippedItem()).damage_tracks or 0,
+        armor_off_hand_damage_tracks=equipped_items.get(ArmorSlot.off_hand, EquippedItem()).damage_tracks or 0,
+        armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
+        armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
+        armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
         created_at=adventurer.created_at.isoformat()
     )
 
