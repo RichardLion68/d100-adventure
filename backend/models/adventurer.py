@@ -67,4 +67,16 @@ class Adventurer(Base):
     armor_legs = Column(String, nullable=True)
     armor_feet = Column(String, nullable=True)
 
+    # Damage Tracks (Max 6 for Armor, Shields, Weapons)
+    armor_head_damage_tracks = Column(Integer, default=0)
+    armor_back_damage_tracks = Column(Integer, default=0)
+    armor_torso_damage_tracks = Column(Integer, default=0)
+    armor_arms_damage_tracks = Column(Integer, default=0)
+    armor_hands_damage_tracks = Column(Integer, default=0)
+    armor_main_hand_damage_tracks = Column(Integer, default=0)
+    armor_off_hand_damage_tracks = Column(Integer, default=0)
+    armor_waist_damage_tracks = Column(Integer, default=0)
+    armor_legs_damage_tracks = Column(Integer, default=0)
+    armor_feet_damage_tracks = Column(Integer, default=0)
+
     skills = relationship("AdventurerSkill", back_populates="adventurer", lazy="joined")

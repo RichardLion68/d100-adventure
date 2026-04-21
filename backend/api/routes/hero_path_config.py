@@ -122,8 +122,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
             Skill.magic: 5
         },
         "starting_gold": 50,
-        "starting_health_bonus": 12,
-        "starting_mana_bonus": 8,
+        "starting_health": 20,
         "starting_fate": 3,
         "starting_reputation": 10,
         "starting_life": 3,

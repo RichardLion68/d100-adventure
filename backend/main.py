@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from database import init_db
-from api.routes import rolls, adventurers, armor, boosts, curses, doors, enums, hero_path_config, inventory, items, monster, party, quest_log, weapons
+from api.routes import rolls, adventurers, armor, boosts, hero_path_config, weapons
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

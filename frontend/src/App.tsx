@@ -1,23 +1,104 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import CharacterCreator from "./components/CharacterCreator";
 import AdventurersTable from "./components/AdventurersTable";
 import { CharacterDisplay } from "./components/CharacterDisplay";
 import type { Adventurer } from "./components/CharacterDisplay";
+import { get } from "./api/client";
 import "./App.css";
 
 const queryClient = new QueryClient();
 
 type Screen = "landing" | "characterCreator" | "characterDisplay";
 
+// Load Game Modal Component (moved outside App to prevent recreation on render)
+const LoadGameModal = ({
+  onSelect,
+  onClose,
+}: {
+  onSelect: (adventurer: Adventurer) => void;
+  onClose: () => void;
+}) => {
+  const {
+    data: adventurers,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ["adventurers"],
+    queryFn: () => get<Adventurer[]>("/adventurers"),
+  });
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>Select Adventurer</h2>
+          <button className="modal-close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+
+        {isLoading && <div className="modal-body">Loading adventurers...</div>}
+
+        {error && (
+          <div className="modal-body error">Failed to load adventurers</div>
+        )}
+
+        {!adventurers || adventurers.length === 0 ? (
+          <div className="modal-body">No adventurers created yet</div>
+        ) : (
+          <div className="modal-body">
+            <ul className="adventurer-list">
+              {adventurers.map((adventurer) => (
+                <li
+                  key={adventurer.id}
+                  className="adventurer-item"
+                  onClick={() => onSelect(adventurer)}
+                >
+                  <div className="adventurer-name">
+                    {adventurer.first_name} {adventurer.last_name || ""}
+                  </div>
+                  <div className="adventurer-details">
+                    {adventurer.race} • {adventurer.hero_path} •{" "}
+                    {adventurer.gold} Gold
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 function App() {
   const [currentScreen, setCurrentScreen] = useState<Screen>("landing");
   const [selectedAdventurer, setSelectedAdventurer] =
     useState<Adventurer | null>(null);
+  const [showLoadModal, setShowLoadModal] = useState(false);
 
   const handleCharacterCreated = (adventurer: Adventurer) => {
     setSelectedAdventurer(adventurer);
     setCurrentScreen("characterDisplay");
+  };
+
+  const handleAdventurerSelected = async (adventurer: Adventurer) => {
+    // Fetch full individual adventurer record from database
+    try {
+      const fullAdventurer = await get<Adventurer>(
+        `/adventurers/${adventurer.id}`,
+      );
+      setSelectedAdventurer(fullAdventurer);
+      setShowLoadModal(false);
+      setCurrentScreen("characterDisplay");
+    } catch (error) {
+      console.error("Failed to load adventurer:", error);
+    }
   };
 
   if (currentScreen === "characterCreator") {
@@ -48,7 +129,10 @@ function App() {
           >
             New Game
           </button>
-          <button className="game-button" disabled>
+          <button
+            className="game-button"
+            onClick={() => setShowLoadModal(true)}
+          >
             Load Game
           </button>
           <button className="game-button" disabled>
@@ -56,6 +140,13 @@ function App() {
           </button>
         </div>
       </div>
+
+      {showLoadModal && (
+        <LoadGameModal
+          onSelect={handleAdventurerSelected}
+          onClose={() => setShowLoadModal(false)}
+        />
+      )}
     </QueryClientProvider>
   );
 }

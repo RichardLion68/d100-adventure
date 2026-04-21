@@ -9,7 +9,7 @@ items_table = [
         "d100_max": 2,
         "gold_value": 2,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -19,7 +19,7 @@ items_table = [
         "d100_max": 4,
         "gold_value": 3,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -29,7 +29,7 @@ items_table = [
         "d100_max": 6,
         "gold_value": 4,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -39,7 +39,7 @@ items_table = [
         "d100_max": 8,
         "gold_value": 6,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -49,7 +49,7 @@ items_table = [
         "d100_max": 10,
         "gold_value": 7,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -59,7 +59,7 @@ items_table = [
         "d100_max": 12,
         "gold_value": 8,
         "modifier_number": 1,
-        "modifield_area": "keys_count",
+        "modified_area": "keys_count",
         "damage_tracks": 0,
     },
     {
@@ -69,7 +69,7 @@ items_table = [
         "d100_max": 14,
         "gold_value": 10,
         "modifier_number": 1,
-        "modifield_area": "food_count",
+        "modified_area": "food_count",
         "damage_tracks": 0,
     },
     {
@@ -79,7 +79,7 @@ items_table = [
         "d100_max": 16,
         "gold_value": 12,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -89,7 +89,7 @@ items_table = [
         "d100_max": 18,
         "gold_value": 15,
         "modifier_number": 1,
-        "modifield_area": "oil_count",
+        "modified_area": "oil_count",
         "damage_tracks": 0,
     },
     {
@@ -99,7 +99,7 @@ items_table = [
         "d100_max": 20,
         "gold_value": 15,
         "modifier_number": 3,
-        "modifield_area": "picks_count",
+        "modified_area": "picks_count",
         "damage_tracks": 0,
     },
     {
@@ -109,7 +109,7 @@ items_table = [
         "d100_max": 22,
         "gold_value": 20,
         "modifier_number": 1,
-        "modifield_area": "keys_count",
+        "modified_area": "keys_count",
         "damage_tracks": 0,
     },
     {
@@ -119,7 +119,7 @@ items_table = [
         "d100_max": 24,
         "gold_value": 20,
         "modifier_number": 2,
-        "modifield_area": "food_count",
+        "modified_area": "food_count",
         "damage_tracks": 0,
     },
     {
@@ -129,7 +129,7 @@ items_table = [
         "d100_max": 26,
         "gold_value": 21,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -139,7 +139,7 @@ items_table = [
         "d100_max": 28,
         "gold_value": 23,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -149,7 +149,7 @@ items_table = [
         "d100_max": 30,
         "gold_value": 29,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -159,7 +159,7 @@ items_table = [
         "d100_max": 32,
         "gold_value": 30,
         "modifier_number": 1,
-        "modifield_area": "keys_count",
+        "modified_area": "keys_count",
         "damage_tracks": 0,
     },
     {
@@ -169,7 +169,7 @@ items_table = [
         "d100_max": 34,
         "gold_value": 30,
         "modifier_number": 2,
-        "modifield_area": "oil_count",
+        "modified_area": "oil_count",
         "damage_tracks": 0,
     },
     {
@@ -179,7 +179,7 @@ items_table = [
         "d100_max": 36,
         "gold_value": 34,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -189,7 +189,7 @@ items_table = [
         "d100_max": 38,
         "gold_value": 35,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -199,7 +199,7 @@ items_table = [
         "d100_max": 40,
         "gold_value": 35,
         "modifier_number": 1,
-        "modifield_area": "damage_roll",
+        "modified_area": "damage_roll",
         "damage_tracks": 0,
     },
     {
@@ -209,7 +209,7 @@ items_table = [
         "d100_max": 42,
         "gold_value": 38,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -219,7 +219,7 @@ items_table = [
         "d100_max": 44,
         "gold_value": 40,
         "modifier_number": 8,
-        "modifield_area": "picks_count",
+        "modified_area": "picks_count",
         "damage_tracks": 0,
     },
     {
@@ -229,7 +229,7 @@ items_table = [
         "d100_max": 46,
         "gold_value": 42,
         "modifier_number": 1,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -239,7 +239,7 @@ items_table = [
         "d100_max": 48,
         "gold_value": 45,
         "modifier_number": 3,
-        "modifield_area": "oil_count",
+        "modified_area": "oil_count",
         "damage_tracks": 0,
     },
     {
@@ -249,7 +249,7 @@ items_table = [
         "d100_max": 50,
         "gold_value": 45,
         "modifier_number": 3,
-        "modifield_area": "strength",
+        "modified_area": "strength",
         "damage_tracks": 0,
     },
     {
@@ -259,7 +259,7 @@ items_table = [
         "d100_max": 52,
         "gold_value": 45,
         "modifier_number": 3,
-        "modifield_area": "dexterity",
+        "modified_area": "dexterity",
         "damage_tracks": 0,
     },
     {
@@ -269,7 +269,7 @@ items_table = [
         "d100_max": 54,
         "gold_value": 45,
         "modifier_number": 3,
-        "modifield_area": "intelligence",
+        "modified_area": "intelligence",
         "damage_tracks": 0,
     },
     {
@@ -279,7 +279,7 @@ items_table = [
         "d100_max": 56,
         "gold_value": 49,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -289,7 +289,7 @@ items_table = [
         "d100_max": 58,
         "gold_value": 50,
         "modifier_number": 1,
-        "modifield_area": "keys_count",
+        "modified_area": "keys_count",
         "damage_tracks": 0,
     },
     {
@@ -299,7 +299,7 @@ items_table = [
         "d100_max": 60,
         "gold_value": 50,
         "modifier_number": 10,
-        "modifield_area": "picks_count",
+        "modified_area": "picks_count",
         "damage_tracks": 0,
     },
     {
@@ -309,7 +309,7 @@ items_table = [
         "d100_max": 62,
         "gold_value": 50,
         "modifier_number": 1,
-        "modifield_area": "defense",
+        "modified_area": "defense",
         "damage_tracks": 0,
     },
     {
@@ -319,7 +319,7 @@ items_table = [
         "d100_max": 64,
         "gold_value": 52,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -329,7 +329,7 @@ items_table = [
         "d100_max": 66,
         "gold_value": 60,
         "modifier_number": 3,
-        "modifield_area": "food_count",
+        "modified_area": "food_count",
         "damage_tracks": 0,
     },
     {
@@ -339,7 +339,7 @@ items_table = [
         "d100_max": 68,
         "gold_value": 70,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -349,7 +349,7 @@ items_table = [
         "d100_max": 70,
         "gold_value": 78,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -359,7 +359,7 @@ items_table = [
         "d100_max": 72,
         "gold_value": 80,
         "modifier_number": 3,
-        "modifield_area": "keys_count",
+        "modified_area": "keys_count",
         "damage_tracks": 0,
     },
     {
@@ -369,7 +369,7 @@ items_table = [
         "d100_max": 74,
         "gold_value": 80,
         "modifier_number": 4,
-        "modifield_area": "food_count",
+        "modified_area": "food_count",
         "damage_tracks": 0,
     },
     {
@@ -379,7 +379,7 @@ items_table = [
         "d100_max": 76,
         "gold_value": 80,
         "modifier_number": -2,
-        "modifield_area": "poison_count",
+        "modified_area": "poison_count",
         "damage_tracks": 0,
     },
     {
@@ -389,7 +389,7 @@ items_table = [
         "d100_max": 78,
         "gold_value": 80,
         "modifier_number": 4,
-        "modifield_area": "health_points",
+        "modified_area": "health_points",
         "damage_tracks": 0,
     },
     {
@@ -399,7 +399,7 @@ items_table = [
         "d100_max": 80,
         "gold_value": 88,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -409,7 +409,7 @@ items_table = [
         "d100_max": 82,
         "gold_value": 90,
         "modifier_number": 3,
-        "modifield_area": "strength",
+        "modified_area": "strength",
         "damage_tracks": 0,
     },
     {
@@ -419,7 +419,7 @@ items_table = [
         "d100_max": 84,
         "gold_value": 90,
         "modifier_number": 3,
-        "modifield_area": "dexterity",
+        "modified_area": "dexterity",
         "damage_tracks": 0,
     },
     {
@@ -429,7 +429,7 @@ items_table = [
         "d100_max": 86,
         "gold_value": 90,
         "modifier_number": 3,
-        "modifield_area": "intelligence",
+        "modified_area": "intelligence",
         "damage_tracks": 0,
     },
     {
@@ -439,7 +439,7 @@ items_table = [
         "d100_max": 88,
         "gold_value": 0,
         "modifier_number": 5,
-        "modifield_area": "skill_roll",
+        "modified_area": "skill_roll",
         "damage_tracks": 0,
     },
     {
@@ -449,7 +449,7 @@ items_table = [
         "d100_max": 90,
         "gold_value": 110,
         "modifier_number": 1,
-        "modifield_area": "keys_count",
+        "modified_area": "keys_count",
         "damage_tracks": 0,
     },
     {
@@ -459,7 +459,7 @@ items_table = [
         "d100_max": 92,
         "gold_value": 130,
         "modifier_number": 2,
-        "modifield_area": "disease_count",
+        "modified_area": "disease_count",
         "damage_tracks": 0,
     },
     {
@@ -469,7 +469,7 @@ items_table = [
         "d100_max": 94,
         "gold_value": 140,
         "modifier_number": 0,
-        "modifield_area": "gold",
+        "modified_area": "gold",
         "damage_tracks": 0,
     },
     {
@@ -479,7 +479,7 @@ items_table = [
         "d100_max": 96,
         "gold_value": 290,
         "modifier_number": 0,
-        "modifield_area": "",
+        "modified_area": "",
         "damage_tracks": 0,
     },
     {
@@ -489,7 +489,7 @@ items_table = [
         "d100_max": 97,
         "gold_value": 300,
         "modifier_number": 0,
-        "modifield_area": "skeleton_key",
+        "modified_area": "skeleton_key",
         "damage_tracks": 0,
     },
     {
@@ -499,7 +499,7 @@ items_table = [
         "d100_max": 98,
         "gold_value": 400,
         "modifier_number": 20,
-        "modifield_area": "table_roll",
+        "modified_area": "table_roll",
         "damage_tracks": 0,
     },
     {
@@ -509,7 +509,7 @@ items_table = [
         "d100_max": 100,
         "gold_value": 0,
         "modifier_number": 0,
-        "modifield_area": "treasureA_tableß",
+        "modified_area": "treasureA_table",
         "damage_tracks": 0,
     }
 ]
