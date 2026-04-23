@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CharacterDisplay } from "./CharacterDisplay";
+import { GamePlayPage } from "./GamePlayPage";
 import { get } from "../api/client";
 
 interface Adventurer {
@@ -51,10 +52,10 @@ interface GameHubProps {
   adventurer: Adventurer;
 }
 
-type TabType = "adventurer" | "combat" | "dungeon" | "calendar" | "quests";
+type TabType = "gameplay" | "adventurer" | "combat" | "dungeon" | "calendar" | "quests";
 
 export const GameHub: React.FC<GameHubProps> = ({ adventurer: initialAdventurer }) => {
-  const [activeTab, setActiveTab] = useState<TabType>("adventurer");
+  const [activeTab, setActiveTab] = useState<TabType>("gameplay");
   const [currentAdventurer, setCurrentAdventurer] = useState<Adventurer>(initialAdventurer);
 
   // Fetch fresh adventurer data when switching to the adventurer tab
@@ -73,6 +74,7 @@ export const GameHub: React.FC<GameHubProps> = ({ adventurer: initialAdventurer 
   }, [refreshedAdventurer, activeTab]);
 
   const tabs: { id: TabType; label: string }[] = [
+    { id: "gameplay", label: "Game Play" },
     { id: "adventurer", label: "Adventurer" },
     { id: "combat", label: "Combat Track" },
     { id: "dungeon", label: "Dungeon" },
@@ -95,6 +97,8 @@ export const GameHub: React.FC<GameHubProps> = ({ adventurer: initialAdventurer 
       </div>
 
       <div className="hub-content">
+        {activeTab === "gameplay" && <GamePlayPage adventurer={currentAdventurer} />}
+
         {activeTab === "adventurer" && <CharacterDisplay adventurer={currentAdventurer} />}
 
         {activeTab === "combat" && (

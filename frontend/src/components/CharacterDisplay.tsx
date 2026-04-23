@@ -10,6 +10,7 @@ import type { Armor } from "./EquipmentSection";
 export interface AdventurerSkill {
   skill: string;
   rank: number;
+  experience_tracks?: number;
 }
 
 export interface Adventurer {
@@ -149,32 +150,24 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
   // Initialize damage tracks, skill experience, and characteristic experience from adventurer data
   useEffect(() => {
     setDamageTracksState({
-      armor_head_damage_tracks:
-        (adventurer as any).armor_head_damage_tracks ?? 0,
-      armor_back_damage_tracks:
-        (adventurer as any).armor_back_damage_tracks ?? 0,
-      armor_torso_damage_tracks:
-        (adventurer as any).armor_torso_damage_tracks ?? 0,
-      armor_arms_damage_tracks:
-        (adventurer as any).armor_arms_damage_tracks ?? 0,
-      armor_hands_damage_tracks:
-        (adventurer as any).armor_hands_damage_tracks ?? 0,
+      armor_head_damage_tracks: adventurer.armor_head_damage_tracks ?? 0,
+      armor_back_damage_tracks: adventurer.armor_back_damage_tracks ?? 0,
+      armor_torso_damage_tracks: adventurer.armor_torso_damage_tracks ?? 0,
+      armor_arms_damage_tracks: adventurer.armor_arms_damage_tracks ?? 0,
+      armor_hands_damage_tracks: adventurer.armor_hands_damage_tracks ?? 0,
       armor_main_hand_damage_tracks:
-        (adventurer as any).armor_main_hand_damage_tracks ?? 0,
+        adventurer.armor_main_hand_damage_tracks ?? 0,
       armor_off_hand_damage_tracks:
-        (adventurer as any).armor_off_hand_damage_tracks ?? 0,
-      armor_waist_damage_tracks:
-        (adventurer as any).armor_waist_damage_tracks ?? 0,
-      armor_legs_damage_tracks:
-        (adventurer as any).armor_legs_damage_tracks ?? 0,
-      armor_feet_damage_tracks:
-        (adventurer as any).armor_feet_damage_tracks ?? 0,
+        adventurer.armor_off_hand_damage_tracks ?? 0,
+      armor_waist_damage_tracks: adventurer.armor_waist_damage_tracks ?? 0,
+      armor_legs_damage_tracks: adventurer.armor_legs_damage_tracks ?? 0,
+      armor_feet_damage_tracks: adventurer.armor_feet_damage_tracks ?? 0,
     });
 
     // Initialize skill experience tracks from skills
     const skillExperienceMap: Record<string, number> = {};
     adventurer.skills?.forEach((skill) => {
-      skillExperienceMap[skill.skill] = (skill as any).experience_tracks ?? 0;
+      skillExperienceMap[skill.skill] = skill.experience_tracks ?? 0;
     });
     setSkillExperienceTracks(skillExperienceMap);
 

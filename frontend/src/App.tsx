@@ -6,7 +6,6 @@ import {
 import { useState } from "react";
 import CharacterCreator from "./components/CharacterCreator";
 import AdventurersTable from "./components/AdventurersTable";
-import { CharacterDisplay } from "./components/CharacterDisplay";
 import { GameHub } from "./components/GameHub";
 import type { Adventurer } from "./components/CharacterDisplay";
 import { get } from "./api/client";

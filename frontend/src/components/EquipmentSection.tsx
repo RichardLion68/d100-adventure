@@ -79,10 +79,9 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
 }) => {
   const getArmorForSlot = (slot: ArmorSlot): Armor | undefined => {
     // Convert slot name to snake_case field name matching backend response
-    const fieldName = `armor_${slot.toLowerCase().replace(" ", "_")}`;
-    const armor = adventurer[fieldName as keyof (AdventurerEquipment & Record<string, unknown>)] as
-      | Armor
-      | undefined;
+    const fieldName =
+      `armor_${slot.toLowerCase().replace(" ", "_")}` as keyof AdventurerEquipment;
+    const armor = adventurer[fieldName];
 
     return armor;
   };
