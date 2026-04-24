@@ -7,6 +7,7 @@ interface DiceRollerPanelProps {
   adventurerId: string;
   fate: number;
   onFateUpdated: () => void;
+  onRollComplete?: (result: number, dieType: DieType) => void;
 }
 
 interface RollState {
@@ -48,6 +49,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   adventurerId,
   fate,
   onFateUpdated,
+  onRollComplete,
 }) => {
   const [selectedDie, setSelectedDie] = useState<DieType>("d100");
   const [rollState, setRollState] = useState<RollState>({
@@ -133,6 +135,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
             isRolling: false,
             rollHistory: [historyEntry, ...prev.rollHistory].slice(0, 10),
           }));
+          onRollComplete?.(result, "d100");
         } else {
           setRollState((prev) => {
             const result = computeD100(
@@ -148,6 +151,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
                 reRollDigit === "ones" ? finalOnes : (prev.onesDigit ?? 0),
               timestamp: Date.now(),
             };
+            onRollComplete?.(result, "d100");
             return {
               ...prev,
               tensDigit: reRollDigit === "tens" ? finalTens : prev.tensDigit,

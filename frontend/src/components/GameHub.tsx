@@ -1,52 +1,9 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CharacterDisplay } from "./CharacterDisplay";
 import { GamePlayPage } from "./GamePlayPage";
 import { get } from "../api/client";
-
-interface Adventurer {
-  id: string;
-  first_name: string;
-  last_name?: string;
-  descriptor?: string;
-  race: string;
-  characteristics: {
-    strength: number;
-    dexterity: number;
-    intelligence: number;
-    primary_characteristic: "strength" | "dexterity" | "intelligence";
-    health_points: number;
-    health_points_adjusted: number;
-    strength_experience_tracks: number;
-    dexterity_experience_tracks: number;
-    intelligence_experience_tracks: number;
-    mighty_blow_enabled: boolean;
-    perfect_aim_enabled: boolean;
-    spell_caster_enabled: boolean;
-  };
-  hero_path: string;
-  reputation: number;
-  fate: number;
-  life: number;
-  lawless_points: number;
-  guild: boolean;
-  dual_wield: boolean;
-  gold: number;
-  strength: number;
-  dexterity: number;
-  intelligence: number;
-  oil_count: number;
-  food_count: number;
-  picks_count: number;
-  keys_count: number;
-  levers_count: number;
-  poison_count: number;
-  disease_count: number;
-  skills: any[];
-  armor: any[];
-  belt_items: any[];
-  created_at: string;
-}
+import type { Adventurer } from "./CharacterDisplay";
 
 interface GameHubProps {
   adventurer: Adventurer;
@@ -73,15 +30,14 @@ export const GameHub: React.FC<GameHubProps> = ({
     queryKey: ["adventurer", currentAdventurer.id, activeTab],
     queryFn: () => get<Adventurer>(`/adventurers/${currentAdventurer.id}`),
     enabled: activeTab === "adventurer",
-    staleTime: 0, // Always refetch when enabled
+    staleTime: 0,
   });
 
-  // Update adventurer data when fresh data is fetched
-  useEffect(() => {
-    if (refreshedAdventurer && activeTab === "adventurer") {
-      setCurrentAdventurer(refreshedAdventurer);
-    }
-  }, [refreshedAdventurer, activeTab]);
+  // On the adventurer tab, prefer fresh query data; otherwise use tracked state
+  const displayedAdventurer =
+    activeTab === "adventurer" && refreshedAdventurer
+      ? refreshedAdventurer
+      : currentAdventurer;
 
   const refreshAdventurer = useCallback(async () => {
     const refreshed = await get<Adventurer>(
@@ -116,14 +72,14 @@ export const GameHub: React.FC<GameHubProps> = ({
       <div className="hub-content">
         {activeTab === "gameplay" && (
           <GamePlayPage
-            adventurer={currentAdventurer}
+            adventurer={displayedAdventurer}
             onAdventurerUpdate={refreshAdventurer}
           />
         )}
 
         {activeTab === "adventurer" && (
           <CharacterDisplay
-            adventurer={currentAdventurer}
+            adventurer={displayedAdventurer}
             onRefresh={async () => {
               await queryClient.invalidateQueries({
                 queryKey: ["adventurer", currentAdventurer.id],

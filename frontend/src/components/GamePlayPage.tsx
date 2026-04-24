@@ -1,12 +1,25 @@
-import React from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { PartyPanel } from "./gameplay/PartyPanel";
-import { QuickCharacteristics } from "./gameplay/QuickCharacteristics";
 import { QuickEquipment } from "./gameplay/QuickEquipment";
 import { QuickBeltSlots } from "./gameplay/QuickBeltSlots";
 import { QuickSkills } from "./gameplay/QuickSkills";
 import { QuickInventory } from "./gameplay/QuickInventory";
 import { CollapsiblePanel } from "./CollapsiblePanel";
 import { DiceRollerPanel } from "./gameplay/DiceRollerPanel";
+import { get } from "../api/client";
+import type { Armor } from "./EquipmentSection";
+import type { DieType } from "./gameplay/DiceRollerPanel";
+
+export interface DragItem extends Armor {
+  itemType: "armor" | "weapon";
+}
+
+interface ActionLogEntry {
+  id: string;
+  timestamp: Date;
+  message: string;
+  type: "equip" | "roll" | "error" | "info";
+}
 
 interface Adventurer {
   id: string;
@@ -78,21 +91,133 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   adventurer,
   onAdventurerUpdate,
 }) => {
+  const [lastD100Roll, setLastD100Roll] = useState<number | null>(null);
+  const [rolledArmor, setRolledArmor] = useState<Armor | null>(null);
+  const [armorError, setArmorError] = useState<string | null>(null);
+  const [isFetchingArmor, setIsFetchingArmor] = useState(false);
+  const [draggedItem, setDraggedItem] = useState<DragItem | null>(null);
+  const storageKey = `actionLog-${adventurer.id}`;
+
+  const [actionLog, setActionLog] = useState<ActionLogEntry[]>(() => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored) as ActionLogEntry[];
+        return parsed.map((entry) => ({
+          ...entry,
+          timestamp: new Date(entry.timestamp),
+        }));
+      }
+    } catch {
+      // ignore parse errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(actionLog));
+    } catch {
+      // ignore storage errors
+    }
+  }, [actionLog, storageKey]);
+
+  const addActionLogEntry = useCallback(
+    (message: string, type: ActionLogEntry["type"] = "info") => {
+      const entry: ActionLogEntry = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        timestamp: new Date(),
+        message,
+        type,
+      };
+      setActionLog((prev) => [entry, ...prev].slice(0, 50));
+    },
+    [],
+  );
+
+  const handleClearLogs = useCallback(() => {
+    setActionLog([]);
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // ignore storage errors
+    }
+  }, [storageKey]);
+
+  const handleRollComplete = useCallback(
+    (result: number, dieType: DieType) => {
+      if (dieType === "d100") {
+        setLastD100Roll(result);
+        setRolledArmor(null);
+        setArmorError(null);
+        addActionLogEntry(`Rolled d100: ${result}`, "roll");
+      }
+    },
+    [addActionLogEntry],
+  );
+
+  const handleGetArmor = useCallback(async () => {
+    if (lastD100Roll === null) return;
+    setIsFetchingArmor(true);
+    setArmorError(null);
+    try {
+      const armor = await get<Armor>(`/armor/roll/${lastD100Roll}`);
+      setRolledArmor(armor);
+      addActionLogEntry(
+        `Found ${armor.name} (${armor.slot}) — drag to equip`,
+        "info",
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      const msg = apiErr.detail ?? apiErr.message ?? "Failed to fetch armor";
+      setArmorError(msg);
+      setRolledArmor(null);
+      addActionLogEntry(msg, "error");
+    } finally {
+      setIsFetchingArmor(false);
+    }
+  }, [lastD100Roll, addActionLogEntry]);
+
+  const handleEquip = useCallback(
+    (itemName: string, slotLabel: string, itemType?: string) => {
+      const typeLabel = itemType === "weapon" ? "weapon" : "armor";
+      addActionLogEntry(
+        `Moved ${typeLabel}: '${itemName}' to the slot: '${slotLabel}'.`,
+        "equip",
+      );
+      setRolledArmor(null);
+      onAdventurerUpdate();
+    },
+    [addActionLogEntry, onAdventurerUpdate],
+  );
+
+  const handleDragStart = useCallback((e: React.DragEvent, armor: Armor) => {
+    const item: DragItem = {
+      ...armor,
+      itemType: armor.as_type === "weapon" ? "weapon" : "armor",
+    };
+    setDraggedItem(item);
+    e.dataTransfer.setData("application/json", JSON.stringify(item));
+    e.dataTransfer.effectAllowed = "move";
+  }, []);
+
+  const handleDragEnd = useCallback(() => {
+    setDraggedItem(null);
+  }, []);
+
+  const hasRecentRoll = lastD100Roll !== null;
+
   return (
     <div className="gameplay-page">
       <div className="gameplay-sidebar">
         <PartyPanel adventurer={adventurer} />
 
-        <CollapsiblePanel title="Characteristics">
-          <QuickCharacteristics
-            strength={adventurer.characteristics.strength}
-            dexterity={adventurer.characteristics.dexterity}
-            intelligence={adventurer.characteristics.intelligence}
-          />
-        </CollapsiblePanel>
-
         <CollapsiblePanel title="Equipment">
-          <QuickEquipment adventurer={adventurer} />
+          <QuickEquipment
+            adventurer={adventurer}
+            draggedItem={draggedItem}
+            onEquip={handleEquip}
+          />
         </CollapsiblePanel>
 
         <CollapsiblePanel title="Belt Slots">
@@ -109,9 +234,205 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       </div>
 
       <div className="gameplay-middle">
-        <h2>Action Log</h2>
-        <div className="action-log-placeholder">
-          <p>Results of actions will appear here.</p>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "0.5rem",
+          }}
+        >
+          <h2 style={{ margin: 0 }}>Action Log</h2>
+          <button
+            className="game-button"
+            onClick={handleClearLogs}
+            disabled={actionLog.length === 0}
+            title="Clear all action logs"
+          >
+            Clear Logs
+          </button>
+        </div>
+        <div
+          className="action-log-container"
+          style={{
+            maxHeight: "240px",
+            overflowY: "auto",
+            border: "1px solid var(--border-light)",
+            borderRadius: "8px",
+            padding: "0.75rem",
+            background: "var(--surface)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.5rem",
+          }}
+        >
+          {actionLog.length === 0 ? (
+            <p
+              style={{
+                margin: 0,
+                color: "var(--text-secondary)",
+                fontSize: "0.9rem",
+                fontStyle: "italic",
+              }}
+            >
+              Results of actions will appear here.
+            </p>
+          ) : (
+            actionLog.map((entry) => {
+              const typeColors: Record<string, string> = {
+                equip: "var(--dex-color)",
+                roll: "var(--accent)",
+                error: "var(--health)",
+                info: "var(--text-secondary)",
+              };
+              return (
+                <div
+                  key={entry.id}
+                  style={{
+                    fontSize: "0.85rem",
+                    padding: "0.4rem 0.6rem",
+                    borderRadius: "6px",
+                    background: "var(--surface-raised)",
+                    borderLeft: `3px solid ${typeColors[entry.type] ?? "var(--border)"}`,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "2px",
+                  }}
+                >
+                  <span style={{ color: "var(--text-h)", fontWeight: 600 }}>
+                    {entry.message}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "0.7rem",
+                      color: "var(--text-secondary)",
+                      fontFamily: "var(--mono)",
+                    }}
+                  >
+                    {entry.timestamp.toLocaleTimeString()}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div
+          className="armor-roll-section"
+          style={{ marginTop: "1.5rem", textAlign: "center" }}
+        >
+          <button
+            className="game-button primary"
+            onClick={handleGetArmor}
+            disabled={!hasRecentRoll || isFetchingArmor}
+            title={
+              hasRecentRoll
+                ? `Get armor for d100 roll ${lastD100Roll}`
+                : "Roll d100 first to enable"
+            }
+          >
+            {isFetchingArmor ? "Fetching..." : "Get Armor"}
+          </button>
+
+          {armorError && (
+            <div className="dice-error" style={{ marginTop: "0.75rem" }}>
+              {armorError}
+            </div>
+          )}
+
+          {rolledArmor && (
+            <div
+              className="armor-result-card"
+              draggable
+              onDragStart={(e) => handleDragStart(e, rolledArmor)}
+              onDragEnd={handleDragEnd}
+              style={{
+                marginTop: "1rem",
+                padding: "1rem",
+                border: "1px solid var(--border)",
+                borderRadius: "8px",
+                backgroundColor: "rgba(0,0,0,0.02)",
+                textAlign: "left",
+                cursor: "grab",
+                transition: "box-shadow 0.2s ease, transform 0.2s ease",
+              }}
+              onMouseDown={(e) => {
+                const target = e.currentTarget;
+                target.style.transform = "scale(0.98)";
+                target.style.boxShadow = "var(--shadow-lg)";
+              }}
+              onMouseUp={(e) => {
+                const target = e.currentTarget;
+                target.style.transform = "";
+                target.style.boxShadow = "";
+              }}
+              onMouseLeave={(e) => {
+                const target = e.currentTarget;
+                target.style.transform = "";
+                target.style.boxShadow = "";
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  marginBottom: "0.5rem",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "0.7rem",
+                    padding: "2px 8px",
+                    borderRadius: "4px",
+                    background: "var(--accent-bg)",
+                    color: "var(--accent)",
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.5px",
+                  }}
+                >
+                  Drag to equip
+                </span>
+              </div>
+              <h3 style={{ margin: "0 0 0.5rem 0", color: "var(--accent)" }}>
+                {rolledArmor.name}
+              </h3>
+              <p
+                style={{
+                  margin: "0 0 0.75rem 0",
+                  fontSize: "0.9rem",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                {rolledArmor.description}
+              </p>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "0.5rem",
+                  fontSize: "0.85rem",
+                }}
+              >
+                <div>
+                  <strong>Slot:</strong> {rolledArmor.slot}
+                </div>
+                <div>
+                  <strong>Type:</strong> {rolledArmor.as_type}
+                </div>
+                <div>
+                  <strong>Value:</strong> {rolledArmor.as_value}
+                </div>
+                <div>
+                  <strong>Gold Cost:</strong> {rolledArmor.gold_cost}
+                </div>
+                <div>
+                  <strong>Fix Cost:</strong> {rolledArmor.fix_cost}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -120,6 +441,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           adventurerId={adventurer.id}
           fate={adventurer.fate}
           onFateUpdated={onAdventurerUpdate}
+          onRollComplete={handleRollComplete}
         />
       </div>
     </div>

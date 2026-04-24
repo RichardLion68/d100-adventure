@@ -639,6 +639,16 @@ class AdventurerUpdate(BaseModel):
     }
 
 
+class EquipRequest(BaseModel):
+    armor_id: Optional[int] = Field(None, description="ID of armor to equip")
+    weapon_id: Optional[int] = Field(None, description="ID of weapon to equip")
+    slot: str = Field(..., description="Target equipment slot (e.g. 'Legs', 'Off Hand', 'Main Hand')")
+
+    model_config = {
+        "extra": "ignore"
+    }
+
+
 @router.put("/{adventurer_id}", response_model=AdventurerResponse)
 def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db: Session = Depends(get_db)):
     """Update an existing adventurer."""
@@ -833,6 +843,167 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
     )
 
 
+@router.post("/{adventurer_id}/equip", response_model=AdventurerResponse)
+def equip_item(adventurer_id: str, equip_data: EquipRequest, db: Session = Depends(get_db)):
+    """Equip an armor piece or weapon to a specific slot."""
+    from models.equipped_item import EquippedItem
+    from models.armor import Armor
+    from models.weapons import Weapon
+
+    adventurer = db.query(Adventurer).filter(Adventurer.id == adventurer_id).first()
+    if not adventurer:
+        raise HTTPException(status_code=404, detail="Adventurer not found")
+
+    # Validate target slot
+    try:
+        target_slot = ArmorSlot(equip_data.slot)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid slot: {equip_data.slot}")
+
+    slot_field_mapping = {
+        ArmorSlot.head: "armor_head_id",
+        ArmorSlot.back: "armor_back_id",
+        ArmorSlot.torso: "armor_torso_id",
+        ArmorSlot.arms: "armor_arms_id",
+        ArmorSlot.hands: "armor_hands_id",
+        ArmorSlot.main_hand: "armor_main_hand_id",
+        ArmorSlot.off_hand: "armor_off_hand_id",
+        ArmorSlot.waist: "armor_waist_id",
+        ArmorSlot.legs: "armor_legs_id",
+        ArmorSlot.feet: "armor_feet_id",
+    }
+
+    slot_field = slot_field_mapping[target_slot]
+
+    # Remove existing item from the slot if present
+    old_equipped_id = getattr(adventurer, slot_field)
+    if old_equipped_id:
+        old_item = db.query(EquippedItem).filter(EquippedItem.id == old_equipped_id).first()
+        if old_item:
+            db.delete(old_item)
+
+    if equip_data.armor_id is not None:
+        armor = db.query(Armor).filter(Armor.id == equip_data.armor_id).first()
+        if not armor:
+            raise HTTPException(status_code=404, detail="Armor not found")
+
+        # Slot must match armor's designated slot
+        if armor.slot.value != equip_data.slot:
+            raise HTTPException(
+                status_code=400,
+                detail=f"This armor belongs to the {armor.slot.value} slot, not {equip_data.slot}"
+            )
+
+        # Shield restriction: shields can only go to Off Hand
+        if armor.as_type == "shield" and equip_data.slot != "Off Hand":
+            raise HTTPException(status_code=400, detail="Shields can only be equipped in the Off Hand slot")
+
+        equipped = EquippedItem(
+            adventurer_id=adventurer_id,
+            armor_template_id=armor.id,
+            slot=target_slot,
+            damage_tracks=0
+        )
+
+    elif equip_data.weapon_id is not None:
+        weapon = db.query(Weapon).filter(Weapon.id == equip_data.weapon_id).first()
+        if not weapon:
+            raise HTTPException(status_code=404, detail="Weapon not found")
+
+        # Weapons can only go to main hand or off hand
+        if target_slot not in (ArmorSlot.main_hand, ArmorSlot.off_hand):
+            raise HTTPException(status_code=400, detail="Weapons can only be equipped in Main Hand or Off Hand")
+
+        # Two-handed weapon restriction
+        if not weapon.one_handed:
+            if target_slot != ArmorSlot.main_hand:
+                raise HTTPException(status_code=400, detail="Two-handed weapons can only be equipped in the Main Hand slot")
+            if adventurer.armor_off_hand_id:
+                raise HTTPException(status_code=400, detail="Two-handed weapons require the Off Hand slot to be empty")
+
+        equipped = EquippedItem(
+            adventurer_id=adventurer_id,
+            weapon_template_id=weapon.id,
+            slot=target_slot,
+            damage_tracks=0
+        )
+    else:
+        raise HTTPException(status_code=400, detail="Must provide armor_id or weapon_id")
+
+    db.add(equipped)
+    db.commit()
+    db.refresh(equipped)
+
+    # Update adventurer slot reference
+    setattr(adventurer, slot_field, equipped.id)
+    db.commit()
+    db.refresh(adventurer)
+
+    # Build response
+    skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
+    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value, experience_tracks=skill.experience_tracks) for skill in skills]
+
+    equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
+
+    return AdventurerResponse(
+        id=adventurer.id,
+        first_name=adventurer.first_name,
+        last_name=adventurer.last_name,
+        descriptor=adventurer.descriptor,
+        race=adventurer.race,
+        hero_path=adventurer.hero_path,
+        characteristics=CharacteristicScores(
+            strength=adventurer.strength,
+            dexterity=adventurer.dexterity,
+            intelligence=adventurer.intelligence,
+            primary_characteristic=adventurer.primary_characteristic,
+            health_points=adventurer.health_points,
+            health_points_adjusted=adventurer.health_points_adjusted,
+            strength_experience_tracks=adventurer.strength_experience_tracks,
+            dexterity_experience_tracks=adventurer.dexterity_experience_tracks,
+            intelligence_experience_tracks=adventurer.intelligence_experience_tracks,
+            mighty_blow_enabled=adventurer.mighty_blow_enabled,
+            perfect_aim_enabled=adventurer.perfect_aim_enabled,
+            spell_caster_enabled=adventurer.spell_caster_enabled
+        ),
+        skills=skill_list,
+        reputation=adventurer.reputation,
+        fate=adventurer.fate,
+        life=adventurer.life,
+        lawless_points=adventurer.lawless_points,
+        guild=adventurer.guild,
+        dual_wield=adventurer.dual_wield,
+        gold=adventurer.gold,
+        oil_count=adventurer.oil_count,
+        food_count=adventurer.food_count,
+        picks_count=adventurer.picks_count,
+        keys_count=adventurer.keys_count,
+        levers_count=adventurer.levers_count,
+        poison_count=adventurer.poison_count,
+        disease_count=adventurer.disease_count,
+        armor_head=get_equipped_item_response(adventurer.armor_head_id, db),
+        armor_back=get_equipped_item_response(adventurer.armor_back_id, db),
+        armor_torso=get_equipped_item_response(adventurer.armor_torso_id, db),
+        armor_arms=get_equipped_item_response(adventurer.armor_arms_id, db),
+        armor_hands=get_equipped_item_response(adventurer.armor_hands_id, db),
+        armor_main_hand=get_equipped_item_response(adventurer.armor_main_hand_id, db),
+        armor_off_hand=get_equipped_item_response(adventurer.armor_off_hand_id, db),
+        armor_waist=get_equipped_item_response(adventurer.armor_waist_id, db),
+        armor_legs=get_equipped_item_response(adventurer.armor_legs_id, db),
+        armor_feet=get_equipped_item_response(adventurer.armor_feet_id, db),
+        armor_head_damage_tracks=equipped_items.get(ArmorSlot.head, EquippedItem()).damage_tracks or 0,
+        armor_back_damage_tracks=equipped_items.get(ArmorSlot.back, EquippedItem()).damage_tracks or 0,
+        armor_torso_damage_tracks=equipped_items.get(ArmorSlot.torso, EquippedItem()).damage_tracks or 0,
+        armor_arms_damage_tracks=equipped_items.get(ArmorSlot.arms, EquippedItem()).damage_tracks or 0,
+        armor_hands_damage_tracks=equipped_items.get(ArmorSlot.hands, EquippedItem()).damage_tracks or 0,
+        armor_main_hand_damage_tracks=equipped_items.get(ArmorSlot.main_hand, EquippedItem()).damage_tracks or 0,
+        armor_off_hand_damage_tracks=equipped_items.get(ArmorSlot.off_hand, EquippedItem()).damage_tracks or 0,
+        armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
+        armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
+        armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
+        belt_items=get_belt_items_response(adventurer.id, db),
+        created_at=adventurer.created_at.isoformat()
+    )
 
 
 class BeltItemCreate(BaseModel):

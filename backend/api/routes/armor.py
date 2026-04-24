@@ -29,6 +29,17 @@ class ArmorResponse(BaseModel):
         from_attributes = True
 
 # --- Routes ---
+@router.get("/roll/{roll}", response_model=ArmorResponse)
+def get_armor_by_roll(roll: int, db: Session = Depends(get_db)) -> ArmorResponse:
+    """Get armor by d100 roll. Returns the armor where d100_min <= roll <= d100_max."""
+    if roll < 1 or roll > 100:
+        raise HTTPException(status_code=400, detail="Roll must be between 1 and 100")
+    
+    armor = db.query(Armor).filter(Armor.d100_min <= roll, Armor.d100_max >= roll).first()
+    if not armor:
+        raise HTTPException(status_code=404, detail="No armor found for that roll")
+    return ArmorResponse.from_orm(armor)
+
 @router.get("/{armor_id}", response_model=ArmorResponse)
 def get_armor(armor_id: int, db: Session = Depends(get_db)) -> ArmorResponse:
     armor = db.query(Armor).filter(Armor.id == armor_id).first()

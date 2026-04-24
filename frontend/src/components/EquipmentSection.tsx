@@ -24,6 +24,7 @@ export interface Armor {
   damage_tracks?: number;
   gold_cost: number;
   fix_cost: number;
+  hands?: "one" | "two";
 }
 
 interface AdventurerEquipment {
