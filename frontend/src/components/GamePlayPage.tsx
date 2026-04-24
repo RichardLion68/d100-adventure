@@ -6,11 +6,30 @@ import { QuickBeltSlots } from "./gameplay/QuickBeltSlots";
 import { QuickSkills } from "./gameplay/QuickSkills";
 import { QuickInventory } from "./gameplay/QuickInventory";
 import { CollapsiblePanel } from "./CollapsiblePanel";
+import { DiceRollerPanel } from "./gameplay/DiceRollerPanel";
 
 interface Adventurer {
   id: string;
   first_name: string;
   last_name?: string;
+  descriptor?: string;
+  race: string;
+  hero_path: string;
+  reputation: number;
+  fate: number;
+  life: number;
+  lawless_points: number;
+  guild: boolean;
+  dual_wield: boolean;
+  gold: number;
+  characteristics: {
+    strength: number;
+    dexterity: number;
+    intelligence: number;
+    primary_characteristic: "strength" | "dexterity" | "intelligence";
+    health_points: number;
+    health_points_adjusted: number;
+  };
   strength: number;
   dexterity: number;
   intelligence: number;
@@ -52,9 +71,13 @@ interface Adventurer {
 
 interface GamePlayPageProps {
   adventurer: Adventurer;
+  onAdventurerUpdate: () => void;
 }
 
-export const GamePlayPage: React.FC<GamePlayPageProps> = ({ adventurer }) => {
+export const GamePlayPage: React.FC<GamePlayPageProps> = ({
+  adventurer,
+  onAdventurerUpdate,
+}) => {
   return (
     <div className="gameplay-page">
       <div className="gameplay-sidebar">
@@ -62,9 +85,9 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({ adventurer }) => {
 
         <CollapsiblePanel title="Characteristics">
           <QuickCharacteristics
-            strength={adventurer.strength}
-            dexterity={adventurer.dexterity}
-            intelligence={adventurer.intelligence}
+            strength={adventurer.characteristics.strength}
+            dexterity={adventurer.characteristics.dexterity}
+            intelligence={adventurer.characteristics.intelligence}
           />
         </CollapsiblePanel>
 
@@ -85,9 +108,19 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({ adventurer }) => {
         </CollapsiblePanel>
       </div>
 
-      <div className="gameplay-main">
-        <h1>Game Play</h1>
-        <p>Main game play area coming soon...</p>
+      <div className="gameplay-middle">
+        <h2>Action Log</h2>
+        <div className="action-log-placeholder">
+          <p>Results of actions will appear here.</p>
+        </div>
+      </div>
+
+      <div className="gameplay-dice">
+        <DiceRollerPanel
+          adventurerId={adventurer.id}
+          fate={adventurer.fate}
+          onFateUpdated={onAdventurerUpdate}
+        />
       </div>
     </div>
   );

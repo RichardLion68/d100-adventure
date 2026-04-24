@@ -276,12 +276,25 @@
 
 @keyframes slideIn {
   from {
-    transform: translateX(-100%);
+    transform: translateX(100%);
     opacity: 0;
   }
   to {
     transform: translateX(0);
     opacity: 1;
+  }
+}
+
+/* Responsive Character Display */
+@media (max-width: 1024px) {
+  .character-display {
+    padding: 16px !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .character-display {
+    padding: 12px !important;
   }
 }
 
@@ -981,10 +994,10 @@
 
 .gameplay-page {
   display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 2rem;
+  grid-template-columns: minmax(280px, 1fr) 2fr minmax(300px, 1fr);
+  gap: 1.5rem;
   min-height: 100vh;
-  padding: 0;
+  padding: 1rem;
 }
 
 .gameplay-sidebar {
@@ -993,12 +1006,21 @@
   gap: 1rem;
   padding: 1rem;
   overflow-y: auto;
-  max-height: 100vh;
+  max-height: calc(100vh - 2rem);
   border-right: 1px solid var(--border);
 }
 
-.gameplay-main {
+.gameplay-middle {
   padding: 2rem;
+  border-right: 1px solid var(--border);
+}
+
+.gameplay-middle h2 {
+  margin: 0 0 16px;
+}
+
+.gameplay-dice {
+  padding: 2rem 1rem 2rem 0;
 }
 
 .gameplay-panel {
@@ -1089,8 +1111,6 @@
 /* Equipment Panel */
 .equipment-panel {
   flex-shrink: 0;
-  max-height: 400px;
-  overflow-y: auto;
 }
 
 .equipment-list {
@@ -1166,16 +1186,10 @@
 
 /* Skills Panel */
 .skills-panel {
-  flex: 1;
-  min-height: 200px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .skills-list {
-  overflow-y: auto;
-  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -1256,8 +1270,13 @@
     gap: 1rem;
   }
 
-  .gameplay-main {
-    grid-column: 1;
+  .gameplay-middle {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .gameplay-dice {
+    padding: 2rem;
   }
 }
 
@@ -1391,6 +1410,10 @@
 
 .collapsible-panel.collapsed .panel-content {
   display: none;
+}
+
+.collapsible-panel:not(.collapsed) .panel-content {
+  display: block;
 }
 
 .collapsible-panel.collapsed {

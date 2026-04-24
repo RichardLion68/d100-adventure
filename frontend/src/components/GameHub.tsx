@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useState, useEffect, useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CharacterDisplay } from "./CharacterDisplay";
 import { GamePlayPage } from "./GamePlayPage";
 import { get } from "../api/client";
@@ -52,11 +52,21 @@ interface GameHubProps {
   adventurer: Adventurer;
 }
 
-type TabType = "gameplay" | "adventurer" | "combat" | "dungeon" | "calendar" | "quests";
+type TabType =
+  | "gameplay"
+  | "adventurer"
+  | "combat"
+  | "dungeon"
+  | "calendar"
+  | "quests";
 
-export const GameHub: React.FC<GameHubProps> = ({ adventurer: initialAdventurer }) => {
+export const GameHub: React.FC<GameHubProps> = ({
+  adventurer: initialAdventurer,
+}) => {
   const [activeTab, setActiveTab] = useState<TabType>("gameplay");
-  const [currentAdventurer, setCurrentAdventurer] = useState<Adventurer>(initialAdventurer);
+  const [currentAdventurer, setCurrentAdventurer] =
+    useState<Adventurer>(initialAdventurer);
+  const queryClient = useQueryClient();
 
   // Fetch fresh adventurer data when switching to the adventurer tab
   const { data: refreshedAdventurer } = useQuery({
@@ -72,6 +82,13 @@ export const GameHub: React.FC<GameHubProps> = ({ adventurer: initialAdventurer 
       setCurrentAdventurer(refreshedAdventurer);
     }
   }, [refreshedAdventurer, activeTab]);
+
+  const refreshAdventurer = useCallback(async () => {
+    const refreshed = await get<Adventurer>(
+      `/adventurers/${currentAdventurer.id}`,
+    );
+    setCurrentAdventurer(refreshed);
+  }, [currentAdventurer.id]);
 
   const tabs: { id: TabType; label: string }[] = [
     { id: "gameplay", label: "Game Play" },
@@ -97,9 +114,23 @@ export const GameHub: React.FC<GameHubProps> = ({ adventurer: initialAdventurer 
       </div>
 
       <div className="hub-content">
-        {activeTab === "gameplay" && <GamePlayPage adventurer={currentAdventurer} />}
+        {activeTab === "gameplay" && (
+          <GamePlayPage
+            adventurer={currentAdventurer}
+            onAdventurerUpdate={refreshAdventurer}
+          />
+        )}
 
-        {activeTab === "adventurer" && <CharacterDisplay adventurer={currentAdventurer} />}
+        {activeTab === "adventurer" && (
+          <CharacterDisplay
+            adventurer={currentAdventurer}
+            onRefresh={async () => {
+              await queryClient.invalidateQueries({
+                queryKey: ["adventurer", currentAdventurer.id],
+              });
+            }}
+          />
+        )}
 
         {activeTab === "combat" && (
           <div className="tab-placeholder">

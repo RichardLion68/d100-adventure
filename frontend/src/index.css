@@ -1,22 +1,51 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
+  /* D&D Beyond inspired palette */
+  --text: #4a4a4a;
+  --text-h: #1a1a1a;
+  --text-secondary: #6b7280;
+  --bg: #f5f3ef;
+  --surface: #ffffff;
+  --surface-raised: #faf9f7;
+  --border: #d1ccc4;
+  --border-light: #e5e2dc;
   --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* RPG Accent colors */
+  --accent: #c41e3a;
+  --accent-bg: rgba(196, 30, 58, 0.08);
+  --accent-border: rgba(196, 30, 58, 0.35);
+  --accent-hover: #a01830;
+
+  /* Stat colors */
+  --str-color: #c41e3a;
+  --str-bg: rgba(196, 30, 58, 0.08);
+  --dex-color: #2e7d32;
+  --dex-bg: rgba(46, 125, 50, 0.08);
+  --int-color: #1565c0;
+  --int-bg: rgba(21, 101, 192, 0.08);
+
+  /* Utility colors */
+  --gold: #b8860b;
+  --gold-light: #daa520;
+  --health: #c41e3a;
+  --health-bg: rgba(196, 30, 58, 0.1);
+  --fate: #7c4dff;
+  --fate-bg: rgba(124, 77, 255, 0.1);
+  --life: #00acc1;
+  --life-bg: rgba(0, 172, 193, 0.1);
+  --reputation: #ff8f00;
+  --reputation-bg: rgba(255, 143, 0, 0.1);
+
+  --social-bg: rgba(244, 243, 236, 0.5);
+  --shadow: rgba(0, 0, 0, 0.08) 0 4px 12px, rgba(0, 0, 0, 0.04) 0 1px 3px;
+  --shadow-lg: rgba(0, 0, 0, 0.1) 0 10px 30px, rgba(0, 0, 0, 0.06) 0 4px 8px;
+
+  --sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --heading: "Cinzel", "Georgia", serif;
   --mono: ui-monospace, Consolas, monospace;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
+  font: 16px/150% var(--sans);
+  letter-spacing: 0.15px;
   color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
@@ -26,71 +55,422 @@
   -moz-osx-font-smoothing: grayscale;
 
   @media (max-width: 1024px) {
-    font-size: 16px;
+    font-size: 15px;
   }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
+    --text: #c9c5be;
+    --text-h: #f0ece4;
+    --text-secondary: #9ca3af;
+    --bg: #1a1814;
+    --surface: #24211c;
+    --surface-raised: #2a2620;
+    --border: #3d3830;
+    --border-light: #4a443a;
+    --code-bg: #2a2620;
+    --accent: #e85d75;
+    --accent-bg: rgba(232, 93, 117, 0.12);
+    --accent-border: rgba(232, 93, 117, 0.4);
+    --accent-hover: #f07085;
+    --str-color: #e85d75;
+    --str-bg: rgba(232, 93, 117, 0.12);
+    --dex-color: #66bb6a;
+    --dex-bg: rgba(102, 187, 106, 0.12);
+    --int-color: #42a5f5;
+    --int-bg: rgba(66, 165, 245, 0.12);
+    --gold: #ffd700;
+    --gold-light: #ffec8b;
+    --health: #e85d75;
+    --health-bg: rgba(232, 93, 117, 0.15);
+    --fate: #b388ff;
+    --fate-bg: rgba(179, 136, 255, 0.15);
+    --life: #26c6da;
+    --life-bg: rgba(38, 198, 218, 0.15);
+    --reputation: #ffb74d;
+    --reputation-bg: rgba(255, 183, 77, 0.15);
     --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+    --shadow: rgba(0, 0, 0, 0.3) 0 4px 12px, rgba(0, 0, 0, 0.2) 0 1px 3px;
+    --shadow-lg: rgba(0, 0, 0, 0.4) 0 10px 30px, rgba(0, 0, 0, 0.25) 0 4px 8px;
   }
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
+  width: 100%;
+  max-width: 1400px;
   margin: 0 auto;
-  text-align: center;
+  text-align: left;
   border-inline: 1px solid var(--border);
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  background: var(--surface);
 }
 
 body {
   margin: 0;
+  background: var(--bg);
+}
+
+/* ── Dice Roller Panel ── */
+.dice-roller-panel {
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+
+.dice-selector {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  justify-content: center;
+}
+
+.dice-tab {
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: 2px solid var(--border-light);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-family: var(--heading);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.dice-tab:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dice-tab.active {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dice-tab:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Dice display */
+.dice-display {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 140px;
+  margin-bottom: 16px;
+}
+
+.d100-display {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.single-die-display {
+  display: flex;
+  justify-content: center;
+}
+
+/* Die face */
+.die-face {
+  width: 90px;
+  height: 90px;
+  background: linear-gradient(145deg, var(--surface-raised), var(--surface));
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: var(--shadow);
+  transition: all 0.2s ease;
+  cursor: default;
+}
+
+.die-face.large {
+  width: 110px;
+  height: 110px;
+}
+
+.die-face.re-rollable {
+  cursor: pointer;
+  border-color: var(--fate);
+}
+
+.die-face.re-rollable:hover {
+  box-shadow:
+    0 0 0 3px var(--fate-bg),
+    var(--shadow-lg);
+  transform: translateY(-2px);
+}
+
+.die-face.re-rolling {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px var(--accent-bg),
+    var(--shadow-lg);
+}
+
+.die-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.die-number {
+  font-size: 2.2rem;
+  font-weight: 700;
+  color: var(--text-h);
+  font-family: var(--mono);
+  line-height: 1;
+}
+
+.die-face.large .die-number {
+  font-size: 2.8rem;
+}
+
+.die-number.spinning {
+  color: var(--accent);
+}
+
+.re-roll-hint {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 0.85rem;
+  color: var(--fate);
+  opacity: 0.7;
+}
+
+/* d100 result summary */
+.d100-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  padding: 8px 16px;
+  background: var(--accent-bg);
+  border: 2px solid var(--accent-border);
+  border-radius: 12px;
+}
+
+.result-number {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--accent);
+  font-family: var(--mono);
+  line-height: 1;
+}
+
+.result-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-top: 4px;
+}
+
+/* Fate info */
+.fate-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.fate-badge {
+  background: var(--fate-bg);
+  color: var(--fate);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid var(--fate);
+  opacity: 0.4;
+}
+
+.re-roll-info {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+/* Error message */
+.dice-error {
+  text-align: center;
+  color: var(--health);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  padding: 8px;
+  background: var(--health-bg);
+  border-radius: 8px;
+}
+
+/* Roll button */
+.roll-button {
+  display: block;
+  width: 100%;
+  padding: 12px 24px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-family: var(--heading);
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  box-shadow: var(--shadow);
+}
+
+.roll-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-lg);
+  filter: brightness(1.1);
+}
+
+.roll-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Roll history */
+.roll-history {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-light);
+}
+
+.roll-history h4 {
+  margin: 0 0 10px;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--surface-raised);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.history-die {
+  font-weight: 700;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.history-result {
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+/* Collapsible panel used in gameplay */
+.collapsible-panel {
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.collapsible-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--surface-raised);
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-h);
+}
+
+.collapsible-header:hover {
+  background: var(--code-bg);
+}
+
+.collapsible-content {
+  padding: 12px;
 }
 
 h1,
-h2 {
+h2,
+h3,
+h4 {
   font-family: var(--heading);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-h);
 }
 
 h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
+  font-size: 48px;
+  letter-spacing: -0.5px;
+  margin: 24px 0;
   @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+    font-size: 32px;
+    margin: 16px 0;
   }
 }
+
 h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
+  font-size: 22px;
+  line-height: 130%;
+  letter-spacing: 0;
   margin: 0 0 8px;
   @media (max-width: 1024px) {
-    font-size: 20px;
+    font-size: 18px;
   }
 }
+
+h3 {
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 0 0 12px;
+}
+
 p {
   margin: 0;
 }
@@ -104,7 +484,7 @@ code,
 }
 
 code {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);

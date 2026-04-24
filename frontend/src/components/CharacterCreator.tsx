@@ -100,9 +100,6 @@ export default function CharacterCreator({
   const [tertiaryCharacteristic, setTertiaryCharacteristic] = useState<
     "strength" | "dexterity" | "intelligence" | null
   >(null);
-  const [selectedSkillBonuses, setSelectedSkillBonuses] = useState<string[]>(
-    [],
-  );
   const [step, setStep] = useState(1);
 
   // Fetch hero path modifiers
@@ -191,31 +188,9 @@ export default function CharacterCreator({
     }));
   };
 
-  const handleSkillBonusToggle = (skill: string) => {
-    if (selectedSkillBonuses.includes(skill)) {
-      setSelectedSkillBonuses((prev) => prev.filter((s) => s !== skill));
-    } else if (selectedSkillBonuses.length < 2) {
-      setSelectedSkillBonuses((prev) => [...prev, skill]);
-    }
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     createAdventurer(formData);
-  };
-
-  const getSpecialAbility = () => {
-    if (formData.characteristics.mighty_blow_enabled) return "Mighty Blow";
-    if (formData.characteristics.perfect_aim_enabled) return "Perfect Aim";
-    if (formData.characteristics.spell_caster_enabled) return "Spell Caster";
-    return "None";
-  };
-
-  const getHealthPoints = () => {
-    let base = 20;
-    if (currentPathModifiers)
-      base += currentPathModifiers.starting_health_bonus;
-    return base;
   };
 
   if (loadingModifiers) {
@@ -226,18 +201,6 @@ export default function CharacterCreator({
     );
   }
 
-  const allSkills: Skill[] = [
-    "Agility",
-    "Aware",
-    "Bravery",
-    "Dodge",
-    "Escape",
-    "Locks",
-    "Lucky",
-    "Magic",
-    "Strong",
-    "Traps",
-  ];
   const heroPathValues: HeroPath[] = [
     "Warrior",
     "Sorcerer",

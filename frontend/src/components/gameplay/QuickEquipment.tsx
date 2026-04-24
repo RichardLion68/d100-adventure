@@ -23,7 +23,9 @@ interface QuickEquipmentProps {
   adventurer: Adventurer;
 }
 
-export const QuickEquipment: React.FC<QuickEquipmentProps> = ({ adventurer }) => {
+export const QuickEquipment: React.FC<QuickEquipmentProps> = ({
+  adventurer,
+}) => {
   const slots = [
     { key: "armor_head", label: "Head" },
     { key: "armor_back", label: "Back" },
@@ -42,7 +44,9 @@ export const QuickEquipment: React.FC<QuickEquipmentProps> = ({ adventurer }) =>
       <h3>Equipment</h3>
       <div className="equipment-list">
         {slots.map((slot) => {
-          const item = adventurer[slot.key as keyof Adventurer] as EquippedItem | undefined;
+          const item = adventurer[slot.key as keyof Adventurer] as
+            | EquippedItem
+            | undefined;
           return (
             <div key={slot.key} className="equipment-row">
               <span className="eq-location">{slot.label}</span>

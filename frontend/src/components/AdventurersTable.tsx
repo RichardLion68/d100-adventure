@@ -1,21 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { get } from "../api/client";
-import type { HeroPath, Skill, PrimaryCharacteristic } from "../types";
-
-interface CharacteristicScores {
-  strength: number;
-  dexterity: number;
-  intelligence: number;
-  primary_characteristic?: PrimaryCharacteristic;
-  health_points: number;
-  health_points_adjusted: number;
-  strength_experience_tracks: number;
-  dexterity_experience_tracks: number;
-  intelligence_experience_tracks: number;
-  mighty_blow_enabled: boolean;
-  perfect_aim_enabled: boolean;
-  spell_caster_enabled: boolean;
-}
+import type { HeroPath, Skill } from "../types";
 
 interface Adventurer {
   id: string;

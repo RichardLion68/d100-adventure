@@ -10,35 +10,44 @@ interface BeltItem {
 interface BeltSectionProps {
   beltItems: BeltItem[];
   adventurerId: string;
+  onBeltChange?: () => void;
 }
+
+const D10_RANGES = ["1–2", "3–4", "5–6", "7–8", "9–10"];
 
 export const BeltSection: React.FC<BeltSectionProps> = ({
   beltItems,
   adventurerId,
+  onBeltChange,
 }) => {
   const [itemInput, setItemInput] = useState("");
   const [selectedSlot, setSelectedSlot] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
+  const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
+  const [isMoving, setIsMoving] = useState(false);
 
   const handleAddItem = async () => {
     if (!itemInput.trim()) return;
 
     setIsAdding(true);
     try {
-      const response = await fetch(`/api/adventurers/${adventurerId}/belt-items`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `/api/adventurers/${adventurerId}/belt-items`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            slot: selectedSlot,
+            item_name: itemInput,
+          }),
         },
-        body: JSON.stringify({
-          slot: selectedSlot,
-          item_name: itemInput,
-        }),
-      });
+      );
 
       if (response.ok) {
         setItemInput("");
-        window.location.reload();
+        onBeltChange?.();
       }
     } catch (error) {
       console.error("Error adding belt item:", error);
@@ -53,64 +62,295 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
         `/api/adventurers/${adventurerId}/belt-items/${itemId}`,
         {
           method: "DELETE",
-        }
+        },
       );
 
       if (response.ok) {
-        window.location.reload();
+        onBeltChange?.();
       }
     } catch (error) {
       console.error("Error removing belt item:", error);
     }
   };
 
+  const handleMoveItem = async (itemId: string, newSlot: number) => {
+    setIsMoving(true);
+    try {
+      const response = await fetch(
+        `/api/adventurers/${adventurerId}/belt-items/${itemId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ slot: newSlot }),
+        },
+      );
+
+      if (response.ok) {
+        onBeltChange?.();
+      }
+    } catch (error) {
+      console.error("Error moving belt item:", error);
+    } finally {
+      setIsMoving(false);
+    }
+  };
+
+  const handleDragStart = (e: React.DragEvent, item: BeltItem) => {
+    e.dataTransfer.setData("text/plain", item.id);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDragOver = (e: React.DragEvent, slot: number) => {
+    e.preventDefault();
+    const itemInSlot = beltItems.find((b) => b.slot === slot);
+    if (!itemInSlot) {
+      setDragOverSlot(slot);
+      e.dataTransfer.dropEffect = "move";
+    }
+  };
+
+  const handleDragLeave = () => {
+    setDragOverSlot(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, slot: number) => {
+    e.preventDefault();
+    setDragOverSlot(null);
+    const itemId = e.dataTransfer.getData("text/plain");
+    const itemInSlot = beltItems.find((b) => b.slot === slot);
+    if (itemId && !itemInSlot) {
+      handleMoveItem(itemId, slot);
+    }
+  };
+
   return (
-    <div className="belt-section">
-      <h3>Belt Slots</h3>
-      <table className="belt-table">
-        <thead>
-          <tr>
-            <th>Slot</th>
-            <th>D10 Range</th>
-            <th>Item</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: 5 }).map((_, i) => {
-            const slot = i + 1;
-            const item = beltItems.find((b) => b.slot === slot);
-            const d10Range = [`1-2`, `3-4`, `5-6`, `7-8`, `9-10`][i];
+    <div
+      className="belt-section"
+      style={{
+        background: "var(--surface)",
+        borderRadius: "12px",
+        border: "1px solid var(--border-light)",
+        padding: "20px",
+        boxShadow: "var(--shadow)",
+        opacity: isMoving ? 0.6 : 1,
+        transition: "opacity 0.2s ease",
+      }}
+    >
+      <h3
+        style={{
+          margin: "0 0 16px",
+          fontSize: "0.85rem",
+          textTransform: "uppercase",
+          letterSpacing: "1.5px",
+          color: "var(--accent)",
+          fontWeight: 700,
+          borderBottom: "1px solid var(--border-light)",
+          paddingBottom: "10px",
+        }}
+      >
+        Belt Slots
+      </h3>
 
-            return (
-              <tr key={slot}>
-                <td>{slot}</td>
-                <td>{d10Range}</td>
-                <td>{item?.item_name || "-"}</td>
-                <td>
-                  {item ? (
-                    <button
-                      className="remove-btn"
-                      onClick={() => handleRemoveItem(item.id)}
-                    >
-                      Remove
-                    </button>
-                  ) : (
-                    <span>-</span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {/* Belt visualization */}
+      <div
+        style={{
+          display: "flex",
+          gap: "10px",
+          flexWrap: "wrap",
+          marginBottom: "20px",
+        }}
+      >
+        {Array.from({ length: 5 }).map((_, i) => {
+          const slot = i + 1;
+          const item = beltItems.find((b) => b.slot === slot);
+          const d10Range = D10_RANGES[i];
+          const isDragOver = dragOverSlot === slot && !item;
 
-      <div className="belt-add-item">
-        <h4>Add Item to Belt</h4>
-        <div className="belt-form">
+          return (
+            <div
+              key={slot}
+              draggable={!!item}
+              onDragStart={(e) => item && handleDragStart(e, item)}
+              onDragOver={(e) => handleDragOver(e, slot)}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => handleDrop(e, slot)}
+              style={{
+                flex: 1,
+                minWidth: "140px",
+                background: item
+                  ? "var(--surface-raised)"
+                  : isDragOver
+                    ? "var(--surface-raised)"
+                    : "transparent",
+                border: `2px solid ${
+                  isDragOver
+                    ? "var(--accent)"
+                    : item
+                      ? "var(--border)"
+                      : "var(--border-light)"
+                }`,
+                borderRadius: "10px",
+                padding: "14px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+                borderStyle: item ? "solid" : isDragOver ? "solid" : "dashed",
+                transition: "all 0.2s ease",
+                position: "relative",
+                overflow: "hidden",
+                cursor: item ? "grab" : "default",
+              }}
+            >
+              {/* Top accent */}
+              {item && (
+                <div
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: "3px",
+                    background: "var(--accent)",
+                  }}
+                />
+              )}
+
+              {/* Slot header */}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "0.7rem",
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.5px",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  Slot {slot}
+                </span>
+                <span
+                  style={{
+                    fontSize: "0.65rem",
+                    padding: "2px 6px",
+                    borderRadius: "4px",
+                    background: "var(--surface-raised)",
+                    color: "var(--text-secondary)",
+                    fontWeight: 600,
+                    fontFamily: "var(--mono)",
+                  }}
+                >
+                  {d10Range}
+                </span>
+              </div>
+
+              {/* Item content */}
+              {item ? (
+                <>
+                  <div
+                    style={{
+                      fontWeight: 700,
+                      fontSize: "0.9rem",
+                      color: "var(--text-h)",
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {item.item_name}
+                  </div>
+                  <button
+                    onClick={() => handleRemoveItem(item.id)}
+                    style={{
+                      marginTop: "4px",
+                      padding: "4px 10px",
+                      background: "transparent",
+                      border: "1px solid var(--health)",
+                      borderRadius: "4px",
+                      color: "var(--health)",
+                      fontSize: "0.7rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      transition: "all 0.2s ease",
+                      alignSelf: "flex-start",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "var(--health-bg)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "transparent";
+                    }}
+                  >
+                    Remove
+                  </button>
+                </>
+              ) : (
+                <div
+                  style={{
+                    fontStyle: "italic",
+                    color: isDragOver
+                      ? "var(--accent)"
+                      : "var(--text-secondary)",
+                    fontSize: "0.85rem",
+                    textAlign: "center",
+                    padding: "8px 0",
+                    fontWeight: isDragOver ? 700 : 400,
+                  }}
+                >
+                  {isDragOver ? "Drop here" : "Empty"}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Add item form */}
+      <div
+        style={{
+          padding: "14px",
+          background: "var(--surface-raised)",
+          borderRadius: "8px",
+          border: "1px solid var(--border-light)",
+        }}
+      >
+        <div
+          style={{
+            fontSize: "0.75rem",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.5px",
+            color: "var(--text-secondary)",
+            marginBottom: "10px",
+          }}
+        >
+          Add Item to Belt
+        </div>
+        <div
+          style={{
+            display: "flex",
+            gap: "8px",
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
           <select
             value={selectedSlot}
             onChange={(e) => setSelectedSlot(parseInt(e.target.value))}
+            style={{
+              padding: "8px 12px",
+              border: "1px solid var(--border-light)",
+              borderRadius: "6px",
+              fontSize: "0.85rem",
+              background: "var(--surface)",
+              color: "var(--text)",
+              cursor: "pointer",
+            }}
           >
             {Array.from({ length: 5 }).map((_, i) => {
               const slot = i + 1;
@@ -128,10 +368,37 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
             onChange={(e) => setItemInput(e.target.value)}
             placeholder="Item name"
             onKeyPress={(e) => e.key === "Enter" && handleAddItem()}
+            style={{
+              flex: 1,
+              minWidth: "150px",
+              padding: "8px 12px",
+              border: "1px solid var(--border-light)",
+              borderRadius: "6px",
+              fontSize: "0.85rem",
+              background: "var(--surface)",
+              color: "var(--text)",
+            }}
           />
           <button
             onClick={handleAddItem}
             disabled={isAdding || !itemInput.trim()}
+            style={{
+              padding: "8px 18px",
+              background:
+                isAdding || !itemInput.trim()
+                  ? "var(--border-light)"
+                  : "var(--accent)",
+              color:
+                isAdding || !itemInput.trim()
+                  ? "var(--text-secondary)"
+                  : "white",
+              border: "none",
+              borderRadius: "6px",
+              cursor: isAdding || !itemInput.trim() ? "not-allowed" : "pointer",
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              transition: "all 0.2s ease",
+            }}
           >
             {isAdding ? "Adding..." : "Add"}
           </button>

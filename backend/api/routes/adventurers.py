@@ -731,11 +731,12 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
             if equipped_item:
                 equipped_item.damage_tracks = damage_tracks
 
-    # Update skill experience tracks if provided
+    # Update skill experience tracks and ranks if provided
     if adventurer_data.skills is not None:
         for skill_update in adventurer_data.skills:
             skill_name = skill_update.get('skill')
             experience_tracks = skill_update.get('experience_tracks', 0)
+            new_rank = skill_update.get('rank')
 
             if skill_name:
                 adventurer_skill = db.query(AdventurerSkill).filter(
@@ -743,7 +744,23 @@ def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db:
                     AdventurerSkill.skill == skill_name
                 ).first()
                 if adventurer_skill:
+                    if new_rank is not None:
+                        adventurer_skill.value = new_rank
                     adventurer_skill.experience_tracks = experience_tracks
+                else:
+                    # Create new skill record if it doesn't exist yet
+                    try:
+                        skill_enum = Skill(skill_name)
+                        new_skill = AdventurerSkill(
+                            adventurer_id=adventurer.id,
+                            skill=skill_enum,
+                            value=new_rank if new_rank is not None else 0,
+                            experience_tracks=experience_tracks
+                        )
+                        db.add(new_skill)
+                    except ValueError:
+                        # Invalid skill name, skip
+                        pass
 
     db.commit()
     db.refresh(adventurer)
@@ -838,6 +855,37 @@ def add_belt_item(adventurer_id: str, item_data: BeltItemCreate, db: Session = D
         item_name=item_data.item_name
     )
     db.add(belt_item)
+    db.commit()
+    db.refresh(belt_item)
+
+    d10_ranges = {1: "1-2", 2: "3-4", 3: "5-6", 4: "7-8", 5: "9-10"}
+
+    return BeltItemResponse(
+        id=belt_item.id,
+        slot=belt_item.slot,
+        item_name=belt_item.item_name,
+        d10_range=d10_ranges.get(belt_item.slot, "")
+    )
+
+
+class BeltItemUpdateSlot(BaseModel):
+    slot: int = Field(..., ge=1, le=5, description="New belt slot number (1-5)")
+
+
+@router.put("/{adventurer_id}/belt-items/{item_id}", response_model=BeltItemResponse)
+def update_belt_item_slot(adventurer_id: str, item_id: str, update_data: BeltItemUpdateSlot, db: Session = Depends(get_db)):
+    """Update the slot of a belt item (move to a different slot)."""
+    from models.belt_item import BeltItem
+
+    belt_item = db.query(BeltItem).filter(
+        BeltItem.id == item_id,
+        BeltItem.adventurer_id == adventurer_id
+    ).first()
+
+    if not belt_item:
+        raise HTTPException(status_code=404, detail="Belt item not found")
+
+    belt_item.slot = update_data.slot
     db.commit()
     db.refresh(belt_item)
 

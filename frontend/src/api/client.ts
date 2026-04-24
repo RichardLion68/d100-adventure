@@ -81,10 +81,19 @@ export async function post<T>(
   return request<T>("POST", url, data, config);
 }
 
+export async function put<T>(
+  url: string,
+  data?: unknown,
+  config?: RequestConfig,
+): Promise<T> {
+  return request<T>("PUT", url, data, config);
+}
+
 // Maintains backward compatibility for existing default import usage
 const apiClient = {
   get,
   post,
+  put,
 };
 
 export default apiClient;

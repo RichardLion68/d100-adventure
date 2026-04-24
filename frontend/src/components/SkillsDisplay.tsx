@@ -12,6 +12,19 @@ interface SkillsDisplayProps {
   onSkillExperienceChange?: (skillName: string, value: number) => void;
 }
 
+const SKILL_ICONS: Record<string, string> = {
+  Agility: "🏃",
+  Aware: "👁️",
+  Bravery: "🦁",
+  Dodge: "💨",
+  Escape: "🔓",
+  Locks: "🔐",
+  Lucky: "🍀",
+  Magic: "🔮",
+  Strong: "💪",
+  Traps: "⚠️",
+};
+
 export const SkillsDisplay: React.FC<SkillsDisplayProps> = ({
   skills,
   skillExperienceTracks = {},
@@ -31,40 +44,124 @@ export const SkillsDisplay: React.FC<SkillsDisplayProps> = ({
   ];
 
   return (
-    <div className="skills-section">
-      <h3>Skills</h3>
-      <table className="skills-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Rank</th>
-            <th>Experience Tracks</th>
-          </tr>
-        </thead>
-        <tbody>
-          {skillNames.map((skillName) => {
-            const skill = skills?.find((s) => s.skill === skillName);
-            const skillRank = skill ? skill.rank : 0;
-            const skillXP = skillExperienceTracks[skillName] ?? 0;
+    <div
+      className="skills-section"
+      style={{
+        background: "var(--surface)",
+        borderRadius: "12px",
+        border: "1px solid var(--border-light)",
+        padding: "20px",
+        boxShadow: "var(--shadow)",
+      }}
+    >
+      <h3
+        style={{
+          margin: "0 0 16px",
+          fontSize: "0.85rem",
+          textTransform: "uppercase",
+          letterSpacing: "1.5px",
+          color: "var(--accent)",
+          fontWeight: 700,
+          borderBottom: "1px solid var(--border-light)",
+          paddingBottom: "10px",
+        }}
+      >
+        Skills
+      </h3>
 
-            return (
-              <tr key={skillName}>
-                <td>{skillName}</td>
-                <td>{skillRank}</td>
-                <td>
-                  <StarRating
-                    totalStars={10}
-                    initialShaded={skillXP}
-                    onChange={(value) => {
-                      onSkillExperienceChange?.(skillName, value);
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+          gap: "10px",
+        }}
+      >
+        {skillNames.map((skillName) => {
+          const skill = skills?.find((s) => s.skill === skillName);
+          const skillRank = skill ? skill.rank : 0;
+          const skillXP = skillExperienceTracks[skillName] ?? 0;
+
+          return (
+            <div
+              key={skillName}
+              style={{
+                background: "var(--surface-raised)",
+                border: "1px solid var(--border)",
+                borderRadius: "10px",
+                padding: "12px 14px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+                transition: "all 0.2s ease",
+                opacity: 1,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                  }}
+                >
+                  <span style={{ fontSize: "1.1rem" }}>
+                    {SKILL_ICONS[skillName] || "📋"}
+                  </span>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      fontSize: "0.9rem",
+                      color: "var(--text-h)",
                     }}
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  >
+                    {skillName}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    background:
+                      skillRank > 0
+                        ? "var(--accent-bg)"
+                        : "var(--surface-raised)",
+                    border: `2px solid ${skillRank > 0 ? "var(--accent)" : "var(--border-light)"}`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontWeight: 700,
+                    fontSize: "0.9rem",
+                    color:
+                      skillRank > 0 ? "var(--accent)" : "var(--text-secondary)",
+                    fontFamily: "var(--mono)",
+                  }}
+                >
+                  {skillRank}
+                </div>
+              </div>
+
+              <div style={{ marginTop: "2px" }}>
+                <StarRating
+                  totalStars={10}
+                  initialShaded={skillXP}
+                  onChange={(value) => {
+                    onSkillExperienceChange?.(skillName, value);
+                  }}
+                  compact
+                  color="var(--gold)"
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 };
