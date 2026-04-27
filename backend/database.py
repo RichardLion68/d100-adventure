@@ -16,9 +16,26 @@ def get_db():
         db.close()
 
 
+def _migrate(engine):
+    """Apply additive schema migrations for columns added after initial creation."""
+    from sqlalchemy import inspect, text
+    inspector = inspect(engine)
+    migrations = [
+        ("combat_tracks", "reward_applied", "BOOLEAN NOT NULL DEFAULT 0"),
+    ]
+    for table, col, definition in migrations:
+        if table in inspector.get_table_names():
+            existing = [c["name"] for c in inspector.get_columns(table)]
+            if col not in existing:
+                with engine.connect() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {definition}"))
+                    conn.commit()
+
+
 def init_db():
     import models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+    _migrate(engine)
     
     # Seed initial data if tables are empty
     from data.seed_data.armor import seed_armor

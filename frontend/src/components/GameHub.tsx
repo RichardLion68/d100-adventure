@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CharacterDisplay } from "./CharacterDisplay";
 import { GamePlayPage } from "./GamePlayPage";
+import { CombatTrackPage } from "./CombatTrackPage";
 import { get } from "../api/client";
 import type { Adventurer } from "./CharacterDisplay";
 
@@ -90,24 +91,10 @@ export const GameHub: React.FC<GameHubProps> = ({
         )}
 
         {activeTab === "combat" && (
-          <div className="tab-placeholder">
-            <h2>Combat Track</h2>
-            <p>Combat tracking and management coming soon.</p>
-            <div className="placeholder-content">
-              <div className="placeholder-card">
-                <h3>Initiative Tracker</h3>
-                <p>Track initiative rolls and combat order</p>
-              </div>
-              <div className="placeholder-card">
-                <h3>Damage Log</h3>
-                <p>Record and manage damage taken</p>
-              </div>
-              <div className="placeholder-card">
-                <h3>Combat Actions</h3>
-                <p>Log combat decisions and rolls</p>
-              </div>
-            </div>
-          </div>
+          <CombatTrackPage
+            adventurerId={currentAdventurer.id}
+            onAdventurerUpdate={refreshAdventurer}
+          />
         )}
 
         {activeTab === "dungeon" && (

@@ -16,6 +16,24 @@ export interface DragItem extends Armor {
   itemType: "armor" | "weapon";
 }
 
+interface KillOption {
+  table: string;
+  modifier: number;
+}
+
+interface EncounterResult {
+  id: number;
+  d100_min: number;
+  d100_max: number;
+  monster_name: string;
+  attack_value: string;
+  defense_value: number;
+  damage_value: number;
+  health_points: string;
+  kill_options: KillOption[];
+  abilities: string;
+}
+
 interface ActionLogEntry {
   id: string;
   timestamp: Date;
@@ -111,9 +129,15 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   onAdventurerUpdate,
 }) => {
   const [lastD100Roll, setLastD100Roll] = useState<number | null>(null);
+
   const [rolledArmor, setRolledArmor] = useState<Armor | null>(null);
   const [armorError, setArmorError] = useState<string | null>(null);
   const [isFetchingArmor, setIsFetchingArmor] = useState(false);
+
+  const [rolledEncounter, setRolledEncounter] = useState<EncounterResult | null>(null);
+  const [encounterError, setEncounterError] = useState<string | null>(null);
+  const [isFetchingEncounter, setIsFetchingEncounter] = useState(false);
+
   const [draggedItem, setDraggedItem] = useState<DragItem | null>(null);
   const storageKey = `actionLog-${adventurer.id}`;
 
@@ -169,11 +193,32 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         setLastD100Roll(result);
         setRolledArmor(null);
         setArmorError(null);
+        setRolledEncounter(null);
+        setEncounterError(null);
         addActionLogEntry(`Rolled d100: ${result}`, "roll");
       }
     },
     [addActionLogEntry],
   );
+
+  const handleGetEncounter = useCallback(async () => {
+    if (lastD100Roll === null) return;
+    setIsFetchingEncounter(true);
+    setEncounterError(null);
+    setRolledEncounter(null);
+    try {
+      const encounter = await get<EncounterResult>(`/encounters/roll/${lastD100Roll}`);
+      setRolledEncounter(encounter);
+      addActionLogEntry(`Encounter: ${encounter.monster_name} (roll ${lastD100Roll})`, "info");
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      const msg = apiErr.detail ?? apiErr.message ?? "Failed to fetch encounter";
+      setEncounterError(msg);
+      addActionLogEntry(msg, "error");
+    } finally {
+      setIsFetchingEncounter(false);
+    }
+  }, [lastD100Roll, addActionLogEntry]);
 
   const handleGetArmor = useCallback(async () => {
     if (lastD100Roll === null) return;
@@ -348,123 +393,145 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           )}
         </div>
 
-        <div
-          className="armor-roll-section"
-          style={{ marginTop: "1.5rem", textAlign: "center" }}
-        >
+        {/* Action buttons row */}
+        <div style={{ marginTop: "1.5rem", display: "flex", gap: "0.75rem", justifyContent: "center" }}>
           <button
             className="game-button primary"
             onClick={handleGetArmor}
             disabled={!hasRecentRoll || isFetchingArmor}
-            title={
-              hasRecentRoll
-                ? `Get armor for d100 roll ${lastD100Roll}`
-                : "Roll d100 first to enable"
-            }
+            title={hasRecentRoll ? `Get armor for d100 roll ${lastD100Roll}` : "Roll d100 first to enable"}
           >
             {isFetchingArmor ? "Fetching..." : "Get Armor"}
           </button>
 
-          {armorError && (
-            <div className="dice-error" style={{ marginTop: "0.75rem" }}>
-              {armorError}
-            </div>
-          )}
+          <button
+            className="game-button primary"
+            onClick={handleGetEncounter}
+            disabled={!hasRecentRoll || isFetchingEncounter}
+            title={hasRecentRoll ? `Look up encounter for d100 roll ${lastD100Roll}` : "Roll d100 first to enable"}
+          >
+            {isFetchingEncounter ? "Fetching..." : "Encounter"}
+          </button>
+        </div>
 
-          {rolledArmor && (
+        {/* Armor result card */}
+        {armorError && (
+          <div className="dice-error" style={{ marginTop: "0.75rem" }}>
+            {armorError}
+          </div>
+        )}
+
+        {rolledArmor && (
+          <div
+            className="armor-result-card"
+            draggable
+            onDragStart={(e) => handleDragStart(e, rolledArmor)}
+            onDragEnd={handleDragEnd}
+            style={{
+              marginTop: "1rem",
+              padding: "1rem",
+              border: "1px solid var(--border)",
+              borderRadius: "8px",
+              backgroundColor: "rgba(0,0,0,0.02)",
+              textAlign: "left",
+              cursor: "grab",
+              transition: "box-shadow 0.2s ease, transform 0.2s ease",
+            }}
+            onMouseDown={(e) => { e.currentTarget.style.transform = "scale(0.98)"; e.currentTarget.style.boxShadow = "var(--shadow-lg)"; }}
+            onMouseUp={(e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = ""; }}
+            onMouseLeave={(e) => { e.currentTarget.style.transform = ""; e.currentTarget.style.boxShadow = ""; }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.5rem" }}>
+              <span style={{ fontSize: "0.7rem", padding: "2px 8px", borderRadius: "4px", background: "var(--accent-bg)", color: "var(--accent)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                Drag to equip
+              </span>
+            </div>
+            <h3 style={{ margin: "0 0 0.5rem 0", color: "var(--accent)" }}>{rolledArmor.name}</h3>
+            <p style={{ margin: "0 0 0.75rem 0", fontSize: "0.9rem", color: "var(--text-secondary)" }}>
+              {rolledArmor.description}
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", fontSize: "0.85rem" }}>
+              <div><strong>Slot:</strong> {rolledArmor.slot}</div>
+              <div><strong>Type:</strong> {rolledArmor.as_type}</div>
+              <div><strong>Value:</strong> {rolledArmor.as_value}</div>
+              <div><strong>Gold Cost:</strong> {rolledArmor.gold_cost}</div>
+              <div><strong>Fix Cost:</strong> {rolledArmor.fix_cost}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Encounter result card */}
+        {encounterError && (
+          <div className="dice-error" style={{ marginTop: "0.75rem" }}>
+            {encounterError}
+          </div>
+        )}
+
+        {rolledEncounter && (
+          <div
+            style={{
+              marginTop: "1rem",
+              border: "1px solid var(--border)",
+              borderRadius: "8px",
+              overflow: "hidden",
+              fontSize: "0.85rem",
+            }}
+          >
+            {/* Header */}
             <div
-              className="armor-result-card"
-              draggable
-              onDragStart={(e) => handleDragStart(e, rolledArmor)}
-              onDragEnd={handleDragEnd}
               style={{
-                marginTop: "1rem",
-                padding: "1rem",
-                border: "1px solid var(--border)",
-                borderRadius: "8px",
-                backgroundColor: "rgba(0,0,0,0.02)",
-                textAlign: "left",
-                cursor: "grab",
-                transition: "box-shadow 0.2s ease, transform 0.2s ease",
-              }}
-              onMouseDown={(e) => {
-                const target = e.currentTarget;
-                target.style.transform = "scale(0.98)";
-                target.style.boxShadow = "var(--shadow-lg)";
-              }}
-              onMouseUp={(e) => {
-                const target = e.currentTarget;
-                target.style.transform = "";
-                target.style.boxShadow = "";
-              }}
-              onMouseLeave={(e) => {
-                const target = e.currentTarget;
-                target.style.transform = "";
-                target.style.boxShadow = "";
+                padding: "0.75rem 1rem",
+                background: "var(--health)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
-                  marginBottom: "0.5rem",
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: "0.7rem",
-                    padding: "2px 8px",
-                    borderRadius: "4px",
-                    background: "var(--accent-bg)",
-                    color: "var(--accent)",
-                    fontWeight: 700,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.5px",
-                  }}
-                >
-                  Drag to equip
+              <h3 style={{ margin: 0, color: "white", fontSize: "1rem" }}>
+                ⚔️ {rolledEncounter.monster_name}
+              </h3>
+              <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.85)", fontFamily: "var(--mono)", fontWeight: 600 }}>
+                Roll {rolledEncounter.d100_min}–{rolledEncounter.d100_max}
+              </span>
+            </div>
+
+            {/* Stats grid */}
+            <div
+              style={{
+                padding: "0.75rem 1rem",
+                background: "var(--surface)",
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "0.4rem 1rem",
+              }}
+            >
+              <div><span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>ATK</span> <span style={{ color: "var(--str-color)", fontWeight: 700, fontFamily: "var(--mono)" }}>{rolledEncounter.attack_value}</span></div>
+              <div><span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>DEF</span> <span style={{ color: "var(--dex-color)", fontWeight: 700, fontFamily: "var(--mono)" }}>{rolledEncounter.defense_value}</span></div>
+              <div><span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>DMG</span> <span style={{ color: "var(--str-color)", fontWeight: 700, fontFamily: "var(--mono)" }}>{rolledEncounter.damage_value}</span></div>
+              <div><span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>HP</span> <span style={{ color: "var(--health)", fontWeight: 700, fontFamily: "var(--mono)" }}>{rolledEncounter.health_points}</span></div>
+            </div>
+
+            {/* Kill options */}
+            {rolledEncounter.kill_options.length > 0 && (
+              <div style={{ padding: "0.5rem 1rem", background: "var(--surface-raised)", borderTop: "1px solid var(--border-light)" }}>
+                <span style={{ color: "var(--text-secondary)", fontWeight: 600, fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.5px" }}>Kill Tables: </span>
+                <span style={{ fontFamily: "var(--mono)", fontWeight: 700, color: "var(--text-h)" }}>
+                  {rolledEncounter.kill_options.map((k) =>
+                    k.modifier !== 0 ? `${k.table}${k.modifier > 0 ? "+" : ""}${k.modifier}` : k.table
+                  ).join(" / ")}
                 </span>
               </div>
-              <h3 style={{ margin: "0 0 0.5rem 0", color: "var(--accent)" }}>
-                {rolledArmor.name}
-              </h3>
-              <p
-                style={{
-                  margin: "0 0 0.75rem 0",
-                  fontSize: "0.9rem",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                {rolledArmor.description}
-              </p>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "0.5rem",
-                  fontSize: "0.85rem",
-                }}
-              >
-                <div>
-                  <strong>Slot:</strong> {rolledArmor.slot}
-                </div>
-                <div>
-                  <strong>Type:</strong> {rolledArmor.as_type}
-                </div>
-                <div>
-                  <strong>Value:</strong> {rolledArmor.as_value}
-                </div>
-                <div>
-                  <strong>Gold Cost:</strong> {rolledArmor.gold_cost}
-                </div>
-                <div>
-                  <strong>Fix Cost:</strong> {rolledArmor.fix_cost}
-                </div>
+            )}
+
+            {/* Abilities */}
+            {rolledEncounter.abilities && rolledEncounter.abilities !== "None" && (
+              <div style={{ padding: "0.5rem 1rem", background: "var(--surface)", borderTop: "1px solid var(--border-light)" }}>
+                <span style={{ color: "var(--text-secondary)", fontWeight: 600, fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.5px" }}>Abilities: </span>
+                <span style={{ color: "var(--text-h)" }}>{rolledEncounter.abilities}</span>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="gameplay-dice">

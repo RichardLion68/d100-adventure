@@ -89,6 +89,14 @@ export async function put<T>(
   return request<T>("PUT", url, data, config);
 }
 
+export async function patch<T>(
+  url: string,
+  data?: unknown,
+  config?: RequestConfig,
+): Promise<T> {
+  return request<T>("PATCH", url, data, config);
+}
+
 export async function del<T>(url: string, config?: RequestConfig): Promise<T> {
   return request<T>("DELETE", url, undefined, config);
 }
@@ -98,6 +106,7 @@ const apiClient = {
   get,
   post,
   put,
+  patch,
   del,
 };
 

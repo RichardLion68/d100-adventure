@@ -1,4 +1,5 @@
 from .adventurer import Adventurer
+from .combat_track import CombatTrack
 from .adventurer_skill import AdventurerSkill
 from .armor import Armor
 from .boosts import Boost
@@ -13,6 +14,7 @@ from .item_backpack import ItemBackpackSlot
 
 __all__ = [
     "Adventurer",
+    "CombatTrack",
     "AdventurerSkill",
     "Armor",
     "Boost",
