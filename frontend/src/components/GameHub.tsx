@@ -84,6 +84,7 @@ export const GameHub: React.FC<GameHubProps> = ({
               await queryClient.invalidateQueries({
                 queryKey: ["adventurer", currentAdventurer.id],
               });
+              await refreshAdventurer();
             }}
           />
         )}

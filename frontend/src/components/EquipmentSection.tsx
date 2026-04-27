@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import StarRating from "./StarRating";
 
 export type ArmorSlot =
@@ -40,6 +40,15 @@ interface AdventurerEquipment {
   armor_feet?: Armor;
 }
 
+interface SellConfirm {
+  slot: ArmorSlot;
+  itemName: string;
+  baseGold: number;
+  fixCost: number;
+  damageTracks: number;
+  effectiveGold: number;
+}
+
 interface EquipmentSectionProps {
   adventurer: AdventurerEquipment & {
     armor_head_damage_tracks?: number;
@@ -55,6 +64,7 @@ interface EquipmentSectionProps {
   };
   damageTracksState?: Record<string, number>;
   onDamageTracksChange?: (slotName: string, value: number) => void;
+  onSellItem?: (slot: ArmorSlot, itemName: string, goldValue: number) => Promise<void>;
 }
 
 const ARMOR_SLOTS: ArmorSlot[] = [
@@ -89,7 +99,11 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
   adventurer,
   damageTracksState = {},
   onDamageTracksChange,
+  onSellItem,
 }) => {
+  const [sellConfirm, setSellConfirm] = useState<SellConfirm | null>(null);
+  const [isSelling, setIsSelling] = useState(false);
+  const [draggingSlot, setDraggingSlot] = useState<ArmorSlot | null>(null);
   const getArmorForSlot = (slot: ArmorSlot): Armor | undefined => {
     const fieldName =
       `armor_${slot.toLowerCase().replace(" ", "_")}` as keyof AdventurerEquipment;
@@ -145,6 +159,13 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
           return (
             <div
               key={slot}
+              draggable={hasItem}
+              onDragStart={hasItem ? (e) => {
+                setDraggingSlot(slot);
+                e.dataTransfer.setData("application/json", JSON.stringify({ ...armor, _equippedSlot: slot }));
+                e.dataTransfer.effectAllowed = "move";
+              } : undefined}
+              onDragEnd={() => setDraggingSlot(null)}
               style={{
                 background: hasItem ? "var(--surface-raised)" : "transparent",
                 border: `2px solid ${hasItem ? "var(--border)" : "var(--border-light)"}`,
@@ -157,6 +178,8 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                 transition: "all 0.2s ease",
                 position: "relative",
                 overflow: "hidden",
+                cursor: hasItem ? "grab" : "default",
+                opacity: draggingSlot === slot ? 0.5 : 1,
               }}
             >
               {/* Top accent for equipped items */}
@@ -365,10 +388,176 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                   />
                 </div>
               )}
+
+              {/* Sell button */}
+              {hasItem && onSellItem && (
+                <button
+                  onClick={() => {
+                    const dt = getDamageTracksForSlot(slot);
+                    const base = armor!.gold_cost;
+                    const fix = armor!.fix_cost ?? 0;
+                    const effective = Math.max(0, base - dt * fix);
+                    setSellConfirm({
+                      slot,
+                      itemName: armor!.name,
+                      baseGold: base,
+                      fixCost: fix,
+                      damageTracks: dt,
+                      effectiveGold: effective,
+                    });
+                  }}
+                  style={{
+                    marginTop: "6px",
+                    width: "100%",
+                    padding: "4px 8px",
+                    fontSize: "0.7rem",
+                    fontWeight: 700,
+                    border: "1px solid rgba(184, 134, 11, 0.4)",
+                    borderRadius: "6px",
+                    background: "rgba(184, 134, 11, 0.08)",
+                    color: "var(--gold)",
+                    cursor: "pointer",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.5px",
+                    transition: "all 0.15s ease",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "rgba(184, 134, 11, 0.18)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "rgba(184, 134, 11, 0.08)";
+                  }}
+                >
+                  {(() => {
+                    const dt = getDamageTracksForSlot(slot);
+                    const effective = Math.max(0, armor!.gold_cost - dt * (armor!.fix_cost ?? 0));
+                    return `🪙 Sell (${effective}g)`;
+                  })()}
+                </button>
+              )}
             </div>
           );
         })}
       </div>
+
+      {/* Sell confirm modal */}
+      {sellConfirm && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+          }}
+          onClick={() => !isSelling && setSellConfirm(null)}
+        >
+          <div
+            style={{
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "14px",
+              padding: "28px 32px",
+              maxWidth: "360px",
+              width: "90%",
+              boxShadow: "var(--shadow-lg)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3
+              style={{
+                margin: "0 0 8px",
+                fontSize: "1rem",
+                color: "var(--text-h)",
+              }}
+            >
+              Sell Item
+            </h3>
+            <p
+              style={{
+                margin: "0 0 12px",
+                fontSize: "0.9rem",
+                color: "var(--text-secondary)",
+                lineHeight: 1.5,
+              }}
+            >
+              Sell <strong style={{ color: "var(--text-h)" }}>{sellConfirm.itemName}</strong> from
+              your {sellConfirm.slot} slot?
+            </p>
+            <div
+              style={{
+                marginBottom: "20px",
+                padding: "10px 14px",
+                borderRadius: "8px",
+                background: "var(--surface-raised)",
+                border: "1px solid var(--border-light)",
+                fontSize: "0.82rem",
+                lineHeight: 1.8,
+                color: "var(--text-secondary)",
+              }}
+            >
+              <div>Base value: <span style={{ color: "var(--gold)", fontWeight: 700 }}>🪙 {sellConfirm.baseGold}g</span></div>
+              {sellConfirm.damageTracks > 0 && (
+                <div>
+                  Damage deduction:{" "}
+                  <span style={{ color: "var(--health)", fontWeight: 700 }}>
+                    −{sellConfirm.damageTracks} × {sellConfirm.fixCost}g = −{sellConfirm.damageTracks * sellConfirm.fixCost}g
+                  </span>
+                </div>
+              )}
+              <div style={{ borderTop: "1px solid var(--border-light)", marginTop: "4px", paddingTop: "4px" }}>
+                You receive:{" "}
+                <strong style={{ color: "var(--gold)", fontSize: "1rem" }}>🪙 {sellConfirm.effectiveGold}g</strong>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+              <button
+                disabled={isSelling}
+                onClick={() => setSellConfirm(null)}
+                style={{
+                  padding: "8px 18px",
+                  borderRadius: "8px",
+                  border: "1px solid var(--border)",
+                  background: "var(--surface-raised)",
+                  color: "var(--text)",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  fontSize: "0.85rem",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                disabled={isSelling}
+                onClick={async () => {
+                  if (!onSellItem) return;
+                  setIsSelling(true);
+                  try {
+                    await onSellItem(sellConfirm.slot, sellConfirm.itemName, sellConfirm.effectiveGold);
+                    setSellConfirm(null);
+                  } finally {
+                    setIsSelling(false);
+                  }
+                }}
+                style={{
+                  padding: "8px 18px",
+                  borderRadius: "8px",
+                  border: "none",
+                  background: isSelling ? "var(--border)" : "var(--gold)",
+                  color: "white",
+                  fontWeight: 700,
+                  cursor: isSelling ? "not-allowed" : "pointer",
+                  fontSize: "0.85rem",
+                }}
+              >
+                {isSelling ? "Selling..." : "Confirm Sell"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

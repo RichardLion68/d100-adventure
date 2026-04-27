@@ -89,11 +89,16 @@ export async function put<T>(
   return request<T>("PUT", url, data, config);
 }
 
+export async function del<T>(url: string, config?: RequestConfig): Promise<T> {
+  return request<T>("DELETE", url, undefined, config);
+}
+
 // Maintains backward compatibility for existing default import usage
 const apiClient = {
   get,
   post,
   put,
+  del,
 };
 
 export default apiClient;

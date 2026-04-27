@@ -4,6 +4,8 @@ import { QuickEquipment } from "./gameplay/QuickEquipment";
 import { QuickBeltSlots } from "./gameplay/QuickBeltSlots";
 import { QuickSkills } from "./gameplay/QuickSkills";
 import { QuickInventory } from "./gameplay/QuickInventory";
+import { QuickEquipmentBackpack } from "./gameplay/QuickEquipmentBackpack";
+import { QuickItemBackpack } from "./gameplay/QuickItemBackpack";
 import { CollapsiblePanel } from "./CollapsiblePanel";
 import { DiceRollerPanel } from "./gameplay/DiceRollerPanel";
 import { get } from "../api/client";
@@ -46,16 +48,16 @@ interface Adventurer {
   strength: number;
   dexterity: number;
   intelligence: number;
-  armor_head?: { name: string };
-  armor_back?: { name: string };
-  armor_torso?: { name: string };
-  armor_arms?: { name: string };
-  armor_hands?: { name: string };
-  armor_main_hand?: { name: string };
-  armor_off_hand?: { name: string };
-  armor_waist?: { name: string };
-  armor_legs?: { name: string };
-  armor_feet?: { name: string };
+  armor_head?: { name: string; as_type?: string; as_value?: number };
+  armor_back?: { name: string; as_type?: string; as_value?: number };
+  armor_torso?: { name: string; as_type?: string; as_value?: number };
+  armor_arms?: { name: string; as_type?: string; as_value?: number };
+  armor_hands?: { name: string; as_type?: string; as_value?: number };
+  armor_main_hand?: { name: string; as_type?: string; as_value?: number };
+  armor_off_hand?: { name: string; as_type?: string; as_value?: number };
+  armor_waist?: { name: string; as_type?: string; as_value?: number };
+  armor_legs?: { name: string; as_type?: string; as_value?: number };
+  armor_feet?: { name: string; as_type?: string; as_value?: number };
   armor_head_damage_tracks?: number;
   armor_back_damage_tracks?: number;
   armor_torso_damage_tracks?: number;
@@ -73,6 +75,23 @@ interface Adventurer {
     d10_range: string;
   }>;
   skills: Array<{ skill: string; rank: number }>;
+  equipment_backpack?: Array<{
+    id: string;
+    slot: number;
+    name: string;
+    item_category: string;
+    damage_modifier: number;
+    as_value: number;
+    damage_tracks: number;
+  }>;
+  item_backpack?: Array<{
+    id: string;
+    slot: number;
+    item_template_id: number;
+    item_name: string;
+    quantity: number;
+    gold_value: number;
+  }>;
   oil_count: number;
   food_count: number;
   picks_count: number;
@@ -230,6 +249,18 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
         <CollapsiblePanel title="Inventory">
           <QuickInventory adventurer={adventurer} />
+        </CollapsiblePanel>
+
+        <CollapsiblePanel title="Equipment Backpack">
+          <QuickEquipmentBackpack
+            adventurerId={adventurer.id}
+            items={adventurer.equipment_backpack ?? []}
+            onRefresh={onAdventurerUpdate}
+          />
+        </CollapsiblePanel>
+
+        <CollapsiblePanel title="Item Backpack">
+          <QuickItemBackpack slots={adventurer.item_backpack ?? []} />
         </CollapsiblePanel>
       </div>
 

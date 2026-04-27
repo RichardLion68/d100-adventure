@@ -25,6 +25,8 @@ interface CharacterSheetHeaderProps {
   fate: number;
   life: number;
   gold: number;
+  def: number;
+  shield: number;
   characteristics: Characteristics;
   onStrengthExperienceChange?: (value: number) => void;
   onDexterityExperienceChange?: (value: number) => void;
@@ -292,6 +294,8 @@ export const CharacterSheetHeader: React.FC<CharacterSheetHeaderProps> = ({
   fate,
   life,
   gold,
+  def,
+  shield,
   characteristics,
   onStrengthExperienceChange,
   onDexterityExperienceChange,
@@ -424,6 +428,22 @@ export const CharacterSheetHeader: React.FC<CharacterSheetHeaderProps> = ({
           colorVar="var(--reputation)"
           bgVar="var(--reputation-bg)"
         />
+        <VitalBadge
+          icon="🔰"
+          label="DEF"
+          value={def}
+          colorVar="var(--dex-color)"
+          bgVar="var(--dex-bg)"
+        />
+        {shield > 0 && (
+          <VitalBadge
+            icon="🛡️"
+            label="Shield"
+            value={shield}
+            colorVar="var(--int-color)"
+            bgVar="var(--int-bg)"
+          />
+        )}
       </div>
 
       {/* Characteristic Stat Cards */}

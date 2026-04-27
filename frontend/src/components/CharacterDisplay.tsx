@@ -4,8 +4,13 @@ import { InventoryDisplay } from "./InventoryDisplay";
 import { SkillsDisplay } from "./SkillsDisplay";
 import { CharacterSheetHeader } from "./CharacterSheetHeader";
 import { BeltSection } from "./BeltSection";
+import { EquipmentBackpack } from "./EquipmentBackpack";
+import { ItemBackpack } from "./ItemBackpack";
+import { del } from "../api/client";
 
-import type { Armor } from "./EquipmentSection";
+import type { Armor, ArmorSlot } from "./EquipmentSection";
+import type { EquipmentBackpackItem } from "./EquipmentBackpack";
+import type { ItemBackpackSlot } from "./ItemBackpack";
 
 export interface AdventurerSkill {
   skill: string;
@@ -84,6 +89,10 @@ export interface Adventurer {
   armor_waist_damage_tracks?: number;
   armor_legs_damage_tracks?: number;
   armor_feet_damage_tracks?: number;
+
+  // Backpacks
+  equipment_backpack?: EquipmentBackpackItem[];
+  item_backpack?: ItemBackpackSlot[];
 }
 
 interface CharacterDisplayProps {
@@ -350,6 +359,42 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
     }
   };
 
+  const handleSellItem = async (slot: ArmorSlot, itemName: string, goldValue: number) => {
+    try {
+      await del(`/adventurers/${adventurer.id}/equipment/${encodeURIComponent(slot)}`);
+      setNotification({
+        type: "success",
+        message: `Sold ${itemName} for 🪙 ${goldValue} gold!`,
+      });
+      setTimeout(() => setNotification(null), 4000);
+      onRefresh?.();
+    } catch {
+      setNotification({ type: "error", message: "Failed to sell item. Please try again." });
+      setTimeout(() => setNotification(null), 4000);
+    }
+  };
+
+  const equippedItems = [
+    adventurer.armor_head,
+    adventurer.armor_back,
+    adventurer.armor_torso,
+    adventurer.armor_arms,
+    adventurer.armor_hands,
+    adventurer.armor_main_hand,
+    adventurer.armor_off_hand,
+    adventurer.armor_waist,
+    adventurer.armor_legs,
+    adventurer.armor_feet,
+  ] as (Armor | undefined)[];
+
+  const totalDef = equippedItems.reduce((sum, item) => {
+    return item?.as_type === "armor" ? sum + item.as_value : sum;
+  }, 0);
+
+  const totalShield = equippedItems.reduce((sum, item) => {
+    return item?.as_type === "shield" ? sum + item.as_value : sum;
+  }, 0);
+
   const currentCharacteristics = {
     ...adventurer.characteristics,
     strength: strengthValue,
@@ -412,6 +457,8 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
         fate={adventurer.fate}
         life={adventurer.life}
         gold={adventurer.gold}
+        def={totalDef}
+        shield={totalShield}
         characteristics={currentCharacteristics}
         onStrengthExperienceChange={handleStrengthExperienceChange}
         onDexterityExperienceChange={handleDexterityExperienceChange}
@@ -481,6 +528,7 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
           adventurer={adventurer}
           damageTracksState={damageTracksState}
           onDamageTracksChange={handleDamageTracksChange}
+          onSellItem={handleSellItem}
         />
       </div>
 
@@ -490,6 +538,24 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
         adventurerId={adventurer.id}
         onBeltChange={onRefresh}
       />
+
+      {/* Equipment Backpack */}
+      <div style={{ marginBottom: "20px", marginTop: "20px" }}>
+        <EquipmentBackpack
+          adventurerId={adventurer.id}
+          items={adventurer.equipment_backpack ?? []}
+          onRefresh={() => onRefresh?.()}
+        />
+      </div>
+
+      {/* Item Backpack */}
+      <div style={{ marginBottom: "20px" }}>
+        <ItemBackpack
+          adventurerId={adventurer.id}
+          slots={adventurer.item_backpack ?? []}
+          onRefresh={() => onRefresh?.()}
+        />
+      </div>
 
       {/* Status badges row */}
       <div

@@ -1,5 +1,11 @@
 import React from "react";
 
+interface EquippedSlot {
+  name: string;
+  as_type?: string;
+  as_value?: number;
+}
+
 interface Adventurer {
   id: string;
   first_name: string;
@@ -22,6 +28,16 @@ interface Adventurer {
     health_points: number;
     health_points_adjusted: number;
   };
+  armor_head?: EquippedSlot;
+  armor_back?: EquippedSlot;
+  armor_torso?: EquippedSlot;
+  armor_arms?: EquippedSlot;
+  armor_hands?: EquippedSlot;
+  armor_main_hand?: EquippedSlot;
+  armor_off_hand?: EquippedSlot;
+  armor_waist?: EquippedSlot;
+  armor_legs?: EquippedSlot;
+  armor_feet?: EquippedSlot;
 }
 
 interface PartyPanelProps {
@@ -183,6 +199,27 @@ export const PartyPanel: React.FC<PartyPanelProps> = ({ adventurer }) => {
     .filter(Boolean)
     .join(" ");
 
+  const equippedSlots = [
+    adventurer.armor_head,
+    adventurer.armor_back,
+    adventurer.armor_torso,
+    adventurer.armor_arms,
+    adventurer.armor_hands,
+    adventurer.armor_main_hand,
+    adventurer.armor_off_hand,
+    adventurer.armor_waist,
+    adventurer.armor_legs,
+    adventurer.armor_feet,
+  ];
+
+  const totalDef = equippedSlots.reduce((sum, item) => {
+    return item?.as_type === "armor" ? sum + (item.as_value ?? 0) : sum;
+  }, 0);
+
+  const totalShield = equippedSlots.reduce((sum, item) => {
+    return item?.as_type === "shield" ? sum + (item.as_value ?? 0) : sum;
+  }, 0);
+
   const primaryColor =
     adventurer.characteristics.primary_characteristic === "strength"
       ? "var(--str-color)"
@@ -315,6 +352,22 @@ export const PartyPanel: React.FC<PartyPanelProps> = ({ adventurer }) => {
           colorVar="var(--reputation)"
           bgVar="var(--reputation-bg)"
         />
+        <VitalBadge
+          icon="🛡️"
+          label="DEF"
+          value={totalDef}
+          colorVar="var(--dex-color)"
+          bgVar="var(--dex-bg)"
+        />
+        {totalShield > 0 && (
+          <VitalBadge
+            icon="🔰"
+            label="Shield"
+            value={totalShield}
+            colorVar="var(--int-color)"
+            bgVar="var(--int-bg)"
+          />
+        )}
       </div>
 
       {/* Characteristic Stat Pills */}

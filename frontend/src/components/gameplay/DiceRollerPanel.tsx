@@ -163,7 +163,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
         }
       }, ANIMATION_DURATION);
     },
-    [clearAnimation],
+    [clearAnimation, onRollComplete],
   );
 
   const animateSingle = useCallback(

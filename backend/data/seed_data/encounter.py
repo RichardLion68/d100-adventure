@@ -10,7 +10,7 @@ encounter_table = [
         "defense_value": 0,
         "damage_value": -2,
         "health_points": "3/2/2",
-        "kill_table": "Table P2",
+        "kill_options": [{"table": "P2", "modifier": 0}],
         "abilities": "Disease, Pack"
     },
     {
@@ -21,7 +21,7 @@ encounter_table = [
         "defense_value": 0,
         "damage_value": -3,
         "health_points": "2/3/3",
-        "kill_table": "Table P4",
+        "kill_options": [{"table": "P4", "modifier": 0}],
         "abilities": "Fly, Surprise, Pack"
     },
     {
@@ -32,7 +32,7 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": -2,
         "health_points": "3/2/3/3",
-        "kill_table": "Table P1",
+        "kill_options": [{"table": "P1", "modifier": 0}],
         "abilities": "Pack"
     },
     {
@@ -43,7 +43,7 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": -1,
         "health_points": "6",
-        "kill_table": "Table P1",
+        "kill_options": [{"table": "P1", "modifier": 0}],
         "abilities": "Web"
     },
     {
@@ -54,7 +54,10 @@ encounter_table = [
         "defense_value": 0,
         "damage_value": -2,
         "health_points": "3/3/2",
-        "kill_table": "Table I/W",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 0}
+        ],
         "abilities": "Pack"
     },
     {
@@ -65,7 +68,11 @@ encounter_table = [
         "defense_value": 1,
         "damage_value": -1,
         "health_points": "2/3/3",
-        "kill_table": "Table A/I/W",
+        "kill_options": [
+            {"table": "A", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 0}
+        ],
         "abilities": "Pack"
     },
     {
@@ -76,7 +83,11 @@ encounter_table = [
         "defense_value": 1,
         "damage_value": -1,
         "health_points": "2/3/3",
-        "kill_table": "Table A/I/W",
+        "kill_options": [
+            {"table": "A", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 0}
+        ],
         "abilities": "Pack, Surprise"
     },
     {
@@ -87,7 +98,10 @@ encounter_table = [
         "defense_value": 1,
         "damage_value": -1,
         "health_points": "7",
-        "kill_table": "Table I/TA",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "TA", "modifier": 0}
+        ],
         "abilities": "Dark Magic"
     },
     {
@@ -98,7 +112,7 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": 0,
         "health_points": "10",
-        "kill_table": "Table P2",
+        "kill_options": [{"table": "P2", "modifier": 0}],
         "abilities": "None"
     },
     {
@@ -109,7 +123,11 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": 0,
         "health_points": "3/3/4",
-        "kill_table": "Table A/I/W",
+        "kill_options": [
+            {"table": "A", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 0}
+        ],
         "abilities": "Pack, Disease"
     },
     {
@@ -120,7 +138,11 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": 0,
         "health_points": "9",
-        "kill_table": "Table A/I/W",
+        "kill_options": [
+            {"table": "A", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 0}
+        ],
         "abilities": "Disease"
     },
     {
@@ -131,7 +153,11 @@ encounter_table = [
         "defense_value": 3,
         "damage_value": 1,
         "health_points": "11",
-        "kill_table": "Table A/I/W",
+        "kill_options": [
+            {"table": "A", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 0}
+        ],
         "abilities": "None"
     },
     {
@@ -142,7 +168,11 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": 1,
         "health_points": "9",
-        "kill_table": "Table A/I/W",
+        "kill_options": [
+            {"table": "A", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 0}
+        ],
         "abilities": "Surprise"
     },
     {
@@ -153,7 +183,10 @@ encounter_table = [
         "defense_value": 1,
         "damage_value": 1,
         "health_points": "15",
-        "kill_table": "Table I/TA",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "TA", "modifier": 0}
+        ],
         "abilities": "Dark Magic"
     },
     {
@@ -164,7 +197,7 @@ encounter_table = [
         "defense_value": 0,
         "damage_value": 0,
         "health_points": "4/4/4/5",
-        "kill_table": "None",
+        "kill_options": [],
         "abilities": "Disease, Pack"
     },
     {
@@ -175,7 +208,10 @@ encounter_table = [
         "defense_value": 1,
         "damage_value": 0,
         "health_points": "3/4/4",
-        "kill_table": "Table I/W+5",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 5}
+        ],
         "abilities": "Pack, Surprise, Dark Magic"
     },
     {
@@ -186,7 +222,11 @@ encounter_table = [
         "defense_value": 1,
         "damage_value": 1,
         "health_points": "4/4/5/5",
-        "kill_table": "Table P2/I/W+5",
+        "kill_options": [
+            {"table": "P2", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 5}
+        ],
         "abilities": "Fire, Pack"
     },
     {
@@ -197,7 +237,11 @@ encounter_table = [
         "defense_value": 3,
         "damage_value": 1,
         "health_points": "10",
-        "kill_table": "Table I/A+10/W+10",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "A", "modifier": 10},
+            {"table": "W", "modifier": 10}
+        ],
         "abilities": "None"
     },
     {
@@ -208,8 +252,12 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": 1,
         "health_points": "9",
-        "kill_table": "Table I/A+10/W+10",
-        "abilities": "Surprise" 
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "A", "modifier": 10},
+            {"table": "W", "modifier": 10}
+        ],
+        "abilities": "Surprise"
     },
     {
         "d100_min": 66,
@@ -219,7 +267,7 @@ encounter_table = [
         "defense_value": 3,
         "damage_value": 2,
         "health_points": "14",
-        "kill_table": "Table P1",
+        "kill_options": [{"table": "P1", "modifier": 0}],
         "abilities": "Web, Surprise, Poison"
     },
     {
@@ -230,7 +278,7 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 2,
         "health_points": "15",
-        "kill_table": "Table P1",
+        "kill_options": [{"table": "P1", "modifier": 0}],
         "abilities": "Regenerate, Resurrection, Web, Surprise"
     },
     {
@@ -241,7 +289,7 @@ encounter_table = [
         "defense_value": 3,
         "damage_value": 1,
         "health_points": "10",
-        "kill_table": "Table P4",
+        "kill_options": [{"table": "P4", "modifier": 0}],
         "abilities": "Fly, Surprise, Phase, Resurrection"
     },
     {
@@ -252,7 +300,7 @@ encounter_table = [
         "defense_value": 2,
         "damage_value": 2,
         "health_points": "8/8/9",
-        "kill_table": "Table P2",
+        "kill_options": [{"table": "P2", "modifier": 0}],
         "abilities": "Pack"
     },
     {
@@ -263,7 +311,7 @@ encounter_table = [
         "defense_value": 1,
         "damage_value": 1,
         "health_points": "16",
-        "kill_table": "Table TA+10",
+        "kill_options": [{"table": "TA", "modifier": 10}],
         "abilities": "Disease"
     },
     {
@@ -274,7 +322,10 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 1,
         "health_points": "13",
-        "kill_table": "Table A+15/W+15",
+        "kill_options": [
+            {"table": "A", "modifier": 15},
+            {"table": "W", "modifier": 15}
+        ],
         "abilities": "Fear, Regenerate, Resurrection"
     },
     {
@@ -285,7 +336,7 @@ encounter_table = [
         "defense_value": 3,
         "damage_value": 2,
         "health_points": "16",
-        "kill_table": "Table P2",
+        "kill_options": [{"table": "P2", "modifier": 0}],
         "abilities": "100 GP"
     },
     {
@@ -296,7 +347,11 @@ encounter_table = [
         "defense_value": 5,
         "damage_value": 2,
         "health_points": "16",
-        "kill_table": "Table I/A+15/W+15",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "A", "modifier": 15},
+            {"table": "W", "modifier": 15}
+        ],
         "abilities": "None"
     },
     {
@@ -307,7 +362,7 @@ encounter_table = [
         "defense_value": 3,
         "damage_value": 3,
         "health_points": "18",
-        "kill_table": "Table P2",
+        "kill_options": [{"table": "P2", "modifier": 0}],
         "abilities": "Phase, Fear"
     },
     {
@@ -318,7 +373,10 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 3,
         "health_points": "20",
-        "kill_table": "Table I/TA+15",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "TA", "modifier": 15}
+        ],
         "abilities": "Fly, Fear, Resurrection"
     },
     {
@@ -329,7 +387,10 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 2,
         "health_points": "22",
-        "kill_table": "Table I/TA+15",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "TA", "modifier": 15}
+        ],
         "abilities": "Dark Magic"
     },
     {
@@ -340,7 +401,10 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 2,
         "health_points": "20",
-        "kill_table": "Table I/TA+15",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "TA", "modifier": 15}
+        ],
         "abilities": "Fire"
     },
     {
@@ -351,7 +415,7 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 2,
         "health_points": "24",
-        "kill_table": "Table TA+15",
+        "kill_options": [{"table": "TA", "modifier": 15}],
         "abilities": "Death Touch, Ethereal, Fear"
     },
     {
@@ -362,7 +426,11 @@ encounter_table = [
         "defense_value": 5,
         "damage_value": 3,
         "health_points": "25",
-        "kill_table": "Table I/W+15/TA+15",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 15},
+            {"table": "TA", "modifier": 15}
+        ],
         "abilities": "Dark Magic, Fly, Phase, Resurrection"
     },
     {
@@ -373,7 +441,7 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 3,
         "health_points": "28",
-        "kill_table": "Table TB",
+        "kill_options": [{"table": "TB", "modifier": 0}],
         "abilities": "Death Touch, Ethereal, Fear"
     },
     {
@@ -384,7 +452,11 @@ encounter_table = [
         "defense_value": 5,
         "damage_value": 2,
         "health_points": "25",
-        "kill_table": "Table I/W+20/TB",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 20},
+            {"table": "TB", "modifier": 0}
+        ],
         "abilities": "Dark Magic, Regenerate, Resurrection"
     },
     {
@@ -395,7 +467,12 @@ encounter_table = [
         "defense_value": 4,
         "damage_value": 2,
         "health_points": "29",
-        "kill_table": "Table P/I/W+20/TB",
+        "kill_options": [
+            {"table": "P", "modifier": 0},
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 20},
+            {"table": "TB", "modifier": 0}
+        ],
         "abilities": "Fire, Large, Fear, Fly"
     },
     {
@@ -406,7 +483,10 @@ encounter_table = [
         "defense_value": 5,
         "damage_value": 3,
         "health_points": "30",
-        "kill_table": "Table P2/TB+5",
+        "kill_options": [
+            {"table": "P2", "modifier": 0},
+            {"table": "TB", "modifier": 5}
+        ],
         "abilities": "Fear, Large"
     },
     {
@@ -417,7 +497,10 @@ encounter_table = [
         "defense_value": 6,
         "damage_value": 4,
         "health_points": "33",
-        "kill_table": "Table P2/TB+5",
+        "kill_options": [
+            {"table": "P2", "modifier": 0},
+            {"table": "TB", "modifier": 5}
+        ],
         "abilities": "Fear, Large"
     },
     {
@@ -428,7 +511,10 @@ encounter_table = [
         "defense_value": 6,
         "damage_value": 4,
         "health_points": "35",
-        "kill_table": "Table P2/TB+10",
+        "kill_options": [
+            {"table": "P2", "modifier": 0},
+            {"table": "TB", "modifier": 10}
+        ],
         "abilities": "Fear, Large, Stun"
     },
     {
@@ -439,7 +525,10 @@ encounter_table = [
         "defense_value": 5,
         "damage_value": 3,
         "health_points": "36",
-        "kill_table": "Table P2/TB+10",
+        "kill_options": [
+            {"table": "P2", "modifier": 0},
+            {"table": "TB", "modifier": 10}
+        ],
         "abilities": "Fear, Large, Regenerate"
     },
     {
@@ -450,7 +539,7 @@ encounter_table = [
         "defense_value": 6,
         "damage_value": 3,
         "health_points": "34",
-        "kill_table": "Table TB+15",
+        "kill_options": [{"table": "TB", "modifier": 15}],
         "abilities": "Dark Magic"
     },
     {
@@ -461,7 +550,11 @@ encounter_table = [
         "defense_value": 7,
         "damage_value": 3,
         "health_points": "35",
-        "kill_table": "Table I/W+20/TB+15",
+        "kill_options": [
+            {"table": "I", "modifier": 0},
+            {"table": "W", "modifier": 20},
+            {"table": "TB", "modifier": 15}
+        ],
         "abilities": "Dark Magic, Regenerate, Resurrection"
     },
     {
@@ -472,7 +565,10 @@ encounter_table = [
         "defense_value": 7,
         "damage_value": 3,
         "health_points": "38",
-        "kill_table": "Table P2/TB+20",
+        "kill_options": [
+            {"table": "P2", "modifier": 0},
+            {"table": "TB", "modifier": 20}
+        ],
         "abilities": "Fear, Stun"
     },
     {
@@ -483,7 +579,10 @@ encounter_table = [
         "defense_value": 6,
         "damage_value": 4,
         "health_points": "40",
-        "kill_table": "Table P3/TC",
+        "kill_options": [
+            {"table": "P3", "modifier": 0},
+            {"table": "TC", "modifier": 0}
+        ],
         "abilities": "Fear, Attacks 2, Large"
     },
     {
@@ -494,7 +593,10 @@ encounter_table = [
         "defense_value": 7,
         "damage_value": 4,
         "health_points": "42",
-        "kill_table": "Table P3/TC",
+        "kill_options": [
+            {"table": "P3", "modifier": 0},
+            {"table": "TC", "modifier": 0}
+        ],
         "abilities": "Fear, Attacks 2, Large, Fire"
     },
     {
@@ -505,7 +607,10 @@ encounter_table = [
         "defense_value": 7,
         "damage_value": 4,
         "health_points": "45",
-        "kill_table": "Table P3/TC",
+        "kill_options": [
+            {"table": "P3", "modifier": 0},
+            {"table": "TC", "modifier": 0}
+        ],
         "abilities": "Fear, Attacks 2, Freeze, Large"
     },
     {
@@ -516,7 +621,10 @@ encounter_table = [
         "defense_value": 7,
         "damage_value": 5,
         "health_points": "47",
-        "kill_table": "Table P4/TC+5",
+        "kill_options": [
+            {"table": "P4", "modifier": 0},
+            {"table": "TC", "modifier": 5}
+        ],
         "abilities": "Fear, Attacks 2, Fly, Large"
     },
     {
@@ -527,7 +635,10 @@ encounter_table = [
         "defense_value": 8,
         "damage_value": 5,
         "health_points": "49",
-        "kill_table": "Table P4/TC+5",
+        "kill_options": [
+            {"table": "P4", "modifier": 0},
+            {"table": "TC", "modifier": 5}
+        ],
         "abilities": "Fear, Attacks 2, Fly, Large, Poison"
     },
     {
@@ -538,7 +649,10 @@ encounter_table = [
         "defense_value": 8,
         "damage_value": 5,
         "health_points": "44",
-        "kill_table": "Table P4/TC+10",
+        "kill_options": [
+            {"table": "P4", "modifier": 0},
+            {"table": "TC", "modifier": 10}
+        ],
         "abilities": "Fear, Attacks 2, Fly, Large, Fire"
     },
     {
@@ -549,7 +663,10 @@ encounter_table = [
         "defense_value": 7,
         "damage_value": 5,
         "health_points": "45",
-        "kill_table": "Table P4/TC+10",
+        "kill_options": [
+            {"table": "P4", "modifier": 0},
+            {"table": "TC", "modifier": 10}
+        ],
         "abilities": "Fear, Attacks 2, Fly, Large, Freeze"
     },
     {
@@ -560,7 +677,10 @@ encounter_table = [
         "defense_value": 8,
         "damage_value": 5,
         "health_points": "47",
-        "kill_table": "Table P4/TC+15",
+        "kill_options": [
+            {"table": "P4", "modifier": 0},
+            {"table": "TC", "modifier": 15}
+        ],
         "abilities": "Fear, Attacks 2, Fly, Large, Dark Magic"
     },
     {
@@ -571,7 +691,10 @@ encounter_table = [
         "defense_value": 9,
         "damage_value": 6,
         "health_points": "48",
-        "kill_table": "Table P4/TC+15",
+        "kill_options": [
+            {"table": "P4", "modifier": 0},
+            {"table": "TC", "modifier": 15}
+        ],
         "abilities": "Fear, Attacks 2, Fly, Large, Etheral"
     },
     {
@@ -582,7 +705,10 @@ encounter_table = [
         "defense_value": 9,
         "damage_value": 6,
         "health_points": "50",
-        "kill_table": "Table P4/TC+20",
+        "kill_options": [
+            {"table": "P4", "modifier": 0},
+            {"table": "TC", "modifier": 20}
+        ],
         "abilities": "Fear, Attacks 2, Fly, Large, Fire, Stun"
     }
 ]

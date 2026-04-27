@@ -72,3 +72,5 @@ class Adventurer(Base):
     equipped_items = relationship("EquippedItem", back_populates="adventurer", lazy="joined", cascade="all, delete-orphan", foreign_keys="EquippedItem.adventurer_id")
     skills = relationship("AdventurerSkill", back_populates="adventurer", lazy="joined")
     belt_items = relationship("BeltItem", back_populates="adventurer", lazy="joined", cascade="all, delete-orphan")
+    equipment_backpack_items = relationship("EquipmentBackpackItem", back_populates="adventurer", lazy="joined", cascade="all, delete-orphan", foreign_keys="EquipmentBackpackItem.adventurer_id")
+    item_backpack_slots = relationship("ItemBackpackSlot", back_populates="adventurer", lazy="joined", cascade="all, delete-orphan", foreign_keys="ItemBackpackSlot.adventurer_id")
