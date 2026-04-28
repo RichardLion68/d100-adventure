@@ -283,6 +283,17 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
     setIntelligenceValue(adventurer.characteristics.intelligence);
   }, [adventurer]);
 
+  // Listen for adventurer refresh events from equipment drag & drop
+  useEffect(() => {
+    const handleRefresh = () => {
+      onRefresh?.();
+    };
+
+    window.addEventListener("adventurer-refresh", handleRefresh);
+    return () =>
+      window.removeEventListener("adventurer-refresh", handleRefresh);
+  }, [onRefresh]);
+
   const handleUpdate = async () => {
     setIsUpdating(true);
     setNotification(null);

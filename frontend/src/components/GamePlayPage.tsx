@@ -28,6 +28,7 @@ import StarRating from "./StarRating";
 import { get } from "../api/client";
 import type { Armor } from "./EquipmentSection";
 import type { DieType } from "./gameplay/DiceRollerPanel";
+import type { DragItem } from "../types/drag-item";
 
 /** Weapon item data structure for roll generation */
 interface Weapon {
@@ -40,11 +41,6 @@ interface Weapon {
   gold_cost: number;
   fix_cost: number;
   damage_tracks?: number;
-}
-
-export interface DragItem extends Armor {
-  itemType: "armor" | "weapon";
-  _backpackSlot?: number;
 }
 
 interface KillOption {

@@ -9,6 +9,7 @@ interface EquipmentBackpackItem {
   damage_modifier: number;
   as_value: number;
   damage_tracks: number;
+  armor_slot?: string;
 }
 
 interface QuickEquipmentBackpackProps {
@@ -59,24 +60,12 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
     e.dataTransfer.setData(INTERNAL_DRAG_TYPE, String(slot));
     const item = itemBySlot(slot)!;
 
-    // Map item category to equipment slot
-    const categorySlotMap: Record<string, string> = {
-      weapon: "Main Hand",
-      shield: "Off Hand",
-      head: "Head",
-      back: "Back",
-      torso: "Torso",
-      arms: "Arms",
-      hands: "Hands",
-      waist: "Waist",
-      legs: "Legs",
-      feet: "Feet",
-    };
-
     // Create DragItem format expected by equipment slots
     const dragItem = {
       ...item,
-      slot: categorySlotMap[item.item_category] || item.item_category,
+      slot:
+        item.armor_slot ||
+        (item.item_category === "weapon" ? "Main Hand" : item.item_category),
       as_type: item.item_category === "weapon" ? "weapon" : "armor",
       itemType: item.item_category === "weapon" ? "weapon" : "armor",
       hands: "one", // Default to one-handed for backpack items

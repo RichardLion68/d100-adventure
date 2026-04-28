@@ -197,7 +197,8 @@ def get_equipment_backpack_response(adventurer_id: str, db: Session) -> list:
                     item_category=t.as_type, armor_template_id=t.id,
                     weapon_template_id=None, as_value=t.as_value,
                     gold_cost=t.gold_cost, fix_cost=t.fix_cost,
-                    damage_tracks=item.damage_tracks or 0
+                    damage_tracks=item.damage_tracks or 0,
+                    armor_slot=t.slot.value if hasattr(t, 'slot') else None
                 ))
         elif item.weapon_template_id:
             t = db.query(Weapon).filter(Weapon.id == item.weapon_template_id).first()
@@ -207,7 +208,8 @@ def get_equipment_backpack_response(adventurer_id: str, db: Session) -> list:
                     item_category="weapon", armor_template_id=None,
                     weapon_template_id=t.id, damage_modifier=t.damage_modifier,
                     gold_cost=t.gold_cost, fix_cost=t.fix_cost,
-                    damage_tracks=item.damage_tracks or 0
+                    damage_tracks=item.damage_tracks or 0,
+                    armor_slot="Weapon",
                 ))
     return result
 

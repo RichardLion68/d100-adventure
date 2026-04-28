@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { post, del } from "../../api/client";
-import type { DragItem } from "../GamePlayPage";
+import type { DragItem } from "../../types/drag-item";
 
 interface EquippedItem {
   name: string;

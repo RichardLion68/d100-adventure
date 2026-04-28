@@ -28,6 +28,21 @@ export interface Armor {
   hands?: "one" | "two";
 }
 
+interface DragItem {
+  id: number;
+  name?: string;
+  slot?: ArmorSlot;
+  as_type?: string;
+  hands?: string;
+  item_category?: string;
+  armor_slot?: string;
+  _backpackSlot?: string;
+  _equippedSlot?: ArmorSlot;
+  weapon_template_id?: number;
+  armor_template_id?: number;
+  damage_tracks?: number;
+}
+
 interface AdventurerEquipment {
   armor_head?: Armor;
   armor_back?: Armor;
@@ -125,17 +140,13 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
   };
 
   const validateDrop = useCallback(
-    (item: any, slotLabel: ArmorSlot): boolean => {
-      // Handle items from Equipment Backpack (they use item_category instead of as_type, no slot property)
+    (item: DragItem, slotLabel: ArmorSlot): boolean => {
       const isBackpackItem = item.item_category !== undefined;
 
       if (isBackpackItem) {
-        // Weapons can go to Main Hand or Off Hand
         if (item.item_category === "weapon") {
           if (slotLabel !== "Main Hand" && slotLabel !== "Off Hand")
             return false;
-
-          // Two-handed weapon restriction (backpack items have hands property)
           if (item.hands === "two") {
             if (slotLabel !== "Main Hand") return false;
             if (adventurer.armor_off_hand?.name) return false;
@@ -143,12 +154,10 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
           return true;
         }
 
-        // Shields only go to Off Hand
         if (item.item_category === "shield") {
           return slotLabel === "Off Hand";
         }
 
-        // Armor items — use armor_slot (slot name) not slot (backpack row number)
         if (item.item_category === "armor") {
           if (item.armor_slot) {
             return item.armor_slot === slotLabel;
@@ -157,14 +166,8 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         }
       }
 
-      // Handle already equipped items (standard as_type with slot property)
-      // Must match item's designated slot
       if (item.slot !== slotLabel) return false;
-
-      // Shield restriction
       if (item.as_type === "shield" && slotLabel !== "Off Hand") return false;
-
-      // Two-handed weapon restriction
       if (item.as_type === "weapon" && item.hands === "two") {
         if (slotLabel !== "Main Hand") return false;
         if (adventurer.armor_off_hand?.name) return false;
@@ -179,8 +182,6 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
     (e: React.DragEvent, slotLabel: ArmorSlot) => {
       e.preventDefault();
       e.stopPropagation();
-      // getData returns "" during dragover for cross-component drags (browser security),
-      // so skip validation here and always allow — validateDrop runs in handleDrop instead.
       e.dataTransfer.dropEffect = "move";
       setDragOverSlot(slotLabel);
     },
@@ -201,7 +202,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
 
       try {
         const data = e.dataTransfer.getData("application/json");
-        const item = JSON.parse(data);
+        const item = JSON.parse(data) as DragItem;
 
         if (!validateDrop(item, slotLabel)) {
           setEquipError(`Cannot equip ${item.name} to ${slotLabel}`);
@@ -219,21 +220,17 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
           payload.armor_id = item.armor_template_id ?? item.id;
         }
 
-        // Include damage tracks if present on the item
         if (item.damage_tracks !== undefined) {
           payload.damage_tracks = item.damage_tracks;
         }
 
-        // Tell the server to remove the backpack entry in the same transaction
         if (item._backpackSlot) {
           payload.backpack_slot = item._backpackSlot;
         }
 
-        // Extract adventurer id from the object
         const adventurerId = adventurer.id;
         await post(`/adventurers/${adventurerId}/equip`, payload);
 
-        // Refresh parent
         window.dispatchEvent(new CustomEvent("adventurer-refresh"));
       } catch (err: unknown) {
         const apiErr = err as { detail?: string; message?: string };
@@ -302,6 +299,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
           const isArmor = armor?.as_type === "armor";
           const isShield = armor?.as_type === "shield";
           const damageMod = DMG_MOD_VALUES[index];
+          const isDragOver = dragOverSlot === slot;
 
           return (
             <div
@@ -324,19 +322,32 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
               onDragLeave={handleDragLeave}
               onDrop={(e) => handleDrop(e, slot)}
               style={{
-                background: hasItem ? "var(--surface-raised)" : "transparent",
-                border: `2px solid ${hasItem ? "var(--border)" : "var(--border-light)"}`,
+                background: isDragOver
+                  ? "var(--surface-raised)"
+                  : hasItem
+                    ? "var(--surface-raised)"
+                    : "transparent",
+                border: `2px solid ${
+                  isDragOver
+                    ? "var(--accent)"
+                    : hasItem
+                      ? "var(--border)"
+                      : "var(--border-light)"
+                }`,
                 borderRadius: "10px",
                 padding: "14px",
                 display: "flex",
                 flexDirection: "column",
                 gap: "8px",
-                borderStyle: hasItem ? "solid" : "dashed",
+                borderStyle: hasItem || isDragOver ? "solid" : "dashed",
                 transition: "all 0.2s ease",
                 position: "relative",
                 overflow: "hidden",
                 cursor: hasItem ? "grab" : "default",
                 opacity: draggingSlot === slot ? 0.5 : 1,
+                boxShadow: isDragOver
+                  ? "0 0 0 2px var(--accent, #7c6af7)"
+                  : "none",
               }}
             >
               {/* Top accent for equipped items */}
