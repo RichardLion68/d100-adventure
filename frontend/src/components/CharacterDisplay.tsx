@@ -164,7 +164,7 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
   const handleSkillExperienceChange = (skillName: string, value: number) => {
     if (value >= 10) {
       const currentRank = skillRanks[skillName] ?? 0;
-      const newRank = currentRank + 1;
+      const newRank = currentRank + 5;
       setSkillRanks((prev) => ({
         ...prev,
         [skillName]: newRank,
@@ -188,7 +188,7 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
 
   const handleStrengthExperienceChange = (value: number) => {
     if (value >= 10) {
-      const newValue = Math.min(strengthValue + 1, 80);
+      const newValue = Math.min(strengthValue + 5, 80);
       setStrengthValue(newValue);
       setStrengthXP(0);
       setNotification({
@@ -203,7 +203,7 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
 
   const handleDexterityExperienceChange = (value: number) => {
     if (value >= 10) {
-      const newValue = Math.min(dexterityValue + 1, 80);
+      const newValue = Math.min(dexterityValue + 5, 80);
       setDexterityValue(newValue);
       setDexterityXP(0);
       setNotification({
@@ -218,7 +218,7 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
 
   const handleIntelligenceExperienceChange = (value: number) => {
     if (value >= 10) {
-      const newValue = Math.min(intelligenceValue + 1, 80);
+      const newValue = Math.min(intelligenceValue + 5, 80);
       setIntelligenceValue(newValue);
       setIntelligenceXP(0);
       setNotification({
@@ -359,9 +359,15 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
     }
   };
 
-  const handleSellItem = async (slot: ArmorSlot, itemName: string, goldValue: number) => {
+  const handleSellItem = async (
+    slot: ArmorSlot,
+    itemName: string,
+    goldValue: number,
+  ) => {
     try {
-      await del(`/adventurers/${adventurer.id}/equipment/${encodeURIComponent(slot)}`);
+      await del(
+        `/adventurers/${adventurer.id}/equipment/${encodeURIComponent(slot)}`,
+      );
       setNotification({
         type: "success",
         message: `Sold ${itemName} for 🪙 ${goldValue} gold!`,
@@ -369,7 +375,10 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
       setTimeout(() => setNotification(null), 4000);
       onRefresh?.();
     } catch {
-      setNotification({ type: "error", message: "Failed to sell item. Please try again." });
+      setNotification({
+        type: "error",
+        message: "Failed to sell item. Please try again.",
+      });
       setTimeout(() => setNotification(null), 4000);
     }
   };

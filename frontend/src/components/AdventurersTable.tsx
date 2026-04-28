@@ -1,7 +1,23 @@
+/**
+ * AdventurersTable Component
+ *
+ * Purpose: Displays a complete list of all created adventurers
+ * with their core stats and inventory resources in a tabular format.
+ *
+ * Features:
+ * - Fetches and displays all adventurers from backend API
+ * - Responsive table with horizontal scrolling
+ * - Loading, error, and empty states
+ * - Displays character attributes, gold, and inventory resources
+ */
 import { useQuery } from "@tanstack/react-query";
 import { get } from "../api/client";
 import type { HeroPath, Skill } from "../types";
 
+/**
+ * Adventurer Interface
+ * Core data structure for adventurer listing view
+ */
 interface Adventurer {
   id: string;
   first_name: string;
@@ -27,6 +43,13 @@ interface Adventurer {
   created_at: string;
 }
 
+/**
+ * AdventurersTable Main Component
+ *
+ * Table view for browsing all created characters. Uses React Query
+ * for data fetching and caching. Shows all standard adventurer
+ * attributes and consumable item counts.
+ */
 export default function AdventurersTable() {
   const {
     data: adventurers,

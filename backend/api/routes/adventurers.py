@@ -711,6 +711,8 @@ class EquipRequest(BaseModel):
     armor_id: Optional[int] = Field(None, description="ID of armor to equip")
     weapon_id: Optional[int] = Field(None, description="ID of weapon to equip")
     slot: str = Field(..., description="Target equipment slot (e.g. 'Legs', 'Off Hand', 'Main Hand')")
+    damage_tracks: Optional[int] = Field(None, ge=0, le=6, description="Initial damage tracks for the item")
+    backpack_slot: Optional[int] = Field(None, description="Backpack slot to remove item from after equipping")
 
     model_config = {
         "extra": "ignore"
@@ -972,7 +974,7 @@ def equip_item(adventurer_id: str, equip_data: EquipRequest, db: Session = Depen
             adventurer_id=adventurer_id,
             armor_template_id=armor.id,
             slot=target_slot,
-            damage_tracks=0
+            damage_tracks=equip_data.damage_tracks or 0
         )
 
     elif equip_data.weapon_id is not None:
@@ -995,7 +997,7 @@ def equip_item(adventurer_id: str, equip_data: EquipRequest, db: Session = Depen
             adventurer_id=adventurer_id,
             weapon_template_id=weapon.id,
             slot=target_slot,
-            damage_tracks=0
+            damage_tracks=equip_data.damage_tracks or 0
         )
     else:
         raise HTTPException(status_code=400, detail="Must provide armor_id or weapon_id")
@@ -1006,6 +1008,17 @@ def equip_item(adventurer_id: str, equip_data: EquipRequest, db: Session = Depen
 
     # Update adventurer slot reference
     setattr(adventurer, slot_field, equipped.id)
+
+    # Remove from equipment backpack if item was dragged from there
+    if equip_data.backpack_slot is not None:
+        from models.equipment_backpack import EquipmentBackpackItem as EBItem
+        bp_item = db.query(EBItem).filter(
+            EBItem.adventurer_id == adventurer_id,
+            EBItem.slot == equip_data.backpack_slot,
+        ).first()
+        if bp_item:
+            db.delete(bp_item)
+
     db.commit()
     db.refresh(adventurer)
 

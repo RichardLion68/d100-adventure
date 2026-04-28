@@ -26,19 +26,23 @@ export const GameHub: React.FC<GameHubProps> = ({
     useState<Adventurer>(initialAdventurer);
   const queryClient = useQueryClient();
 
-  // Fetch fresh adventurer data when switching to the adventurer tab
+  // Fetch fresh adventurer data when switching to the adventurer tab OR gameplay tab
   const { data: refreshedAdventurer } = useQuery({
     queryKey: ["adventurer", currentAdventurer.id, activeTab],
     queryFn: () => get<Adventurer>(`/adventurers/${currentAdventurer.id}`),
-    enabled: activeTab === "adventurer",
+    enabled: activeTab === "adventurer" || activeTab === "gameplay",
     staleTime: 0,
   });
 
-  // On the adventurer tab, prefer fresh query data; otherwise use tracked state
-  const displayedAdventurer =
-    activeTab === "adventurer" && refreshedAdventurer
-      ? refreshedAdventurer
-      : currentAdventurer;
+  // Update tracked state whenever fresh data is available so all tabs get updates
+  React.useEffect(() => {
+    if (refreshedAdventurer) {
+      setCurrentAdventurer(refreshedAdventurer);
+    }
+  }, [refreshedAdventurer]);
+
+  // Always use the most up to date adventurer data for all tabs
+  const displayedAdventurer = currentAdventurer;
 
   const refreshAdventurer = useCallback(async () => {
     const refreshed = await get<Adventurer>(

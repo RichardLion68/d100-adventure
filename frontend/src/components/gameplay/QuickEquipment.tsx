@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { post } from "../../api/client";
+import { post, del } from "../../api/client";
 import type { DragItem } from "../GamePlayPage";
 
 interface EquippedItem {
@@ -122,7 +122,20 @@ export const QuickEquipment: React.FC<QuickEquipmentProps> = ({
           payload.armor_id = item.id;
         }
 
+        // Include damage tracks if present on the item
+        if (item.damage_tracks !== undefined) {
+          payload.damage_tracks = item.damage_tracks;
+        }
+
         await post(`/adventurers/${adventurer.id}/equip`, payload);
+
+        // Remove from backpack if dragged from there
+        if (item._backpackSlot) {
+          await del(
+            `/adventurers/${adventurer.id}/equipment-backpack/${item._backpackSlot}`,
+          );
+        }
+
         onEquip?.(item.name, slotLabel, item.itemType);
       } catch (err: unknown) {
         const apiErr = err as { detail?: string; message?: string };

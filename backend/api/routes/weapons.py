@@ -31,7 +31,7 @@ class WeaponResponse(BaseModel):
     class Config:
         from_attributes = True
 
-@router.get("/weapons", response_model=list[WeaponResponse])
+@router.get("/", response_model=list[WeaponResponse])
 def get_weapons(db: Session = Depends(get_db)):
     """
     Retrieve a list of all weapons available in the game.
@@ -39,7 +39,7 @@ def get_weapons(db: Session = Depends(get_db)):
     weapons = db.query(Weapon).all()
     return weapons
 
-@router.get("/weapons/{weapon_id}", response_model=WeaponResponse)
+@router.get("/{weapon_id}", response_model=WeaponResponse)
 def get_weapon(weapon_id: int, db: Session = Depends(get_db)):
     """
     Retrieve details of a specific weapon by its ID.
@@ -47,4 +47,20 @@ def get_weapon(weapon_id: int, db: Session = Depends(get_db)):
     weapon = db.query(Weapon).filter(Weapon.id == weapon_id).first()
     if not weapon:
         raise HTTPException(status_code=404, detail="Weapon not found")
+    return weapon
+
+
+@router.get("/roll/{roll_value}", response_model=WeaponResponse)
+def get_weapon_by_roll(roll_value: int, db: Session = Depends(get_db)):
+    """
+    Retrieve a weapon based on a d100 roll value.
+    """
+    weapon = db.query(Weapon).filter(
+        Weapon.d100_min <= roll_value,
+        Weapon.d100_max >= roll_value
+    ).first()
+    
+    if not weapon:
+        raise HTTPException(status_code=404, detail=f"No weapon found for roll value {roll_value}")
+    
     return weapon

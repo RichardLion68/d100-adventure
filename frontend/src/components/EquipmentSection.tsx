@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import StarRating from "./StarRating";
+import { post } from "../api/client";
 
 export type ArmorSlot =
   | "Head"
@@ -51,6 +52,7 @@ interface SellConfirm {
 
 interface EquipmentSectionProps {
   adventurer: AdventurerEquipment & {
+    id: string | number;
     armor_head_damage_tracks?: number;
     armor_back_damage_tracks?: number;
     armor_torso_damage_tracks?: number;
@@ -64,7 +66,11 @@ interface EquipmentSectionProps {
   };
   damageTracksState?: Record<string, number>;
   onDamageTracksChange?: (slotName: string, value: number) => void;
-  onSellItem?: (slot: ArmorSlot, itemName: string, goldValue: number) => Promise<void>;
+  onSellItem?: (
+    slot: ArmorSlot,
+    itemName: string,
+    goldValue: number,
+  ) => Promise<void>;
 }
 
 const ARMOR_SLOTS: ArmorSlot[] = [
@@ -80,7 +86,7 @@ const ARMOR_SLOTS: ArmorSlot[] = [
   "Feet",
 ];
 
-const DMG_MOD_VALUES = ["+3", "+2", "+1", "—", "—", "—", "—", "BC", "—1", "—1"];
+const DMG_MOD_VALUES = ["+3", "+2", "+1", "-", "-", "-", "-", "BC", "-1", "-1"];
 
 const SLOT_ICONS: Record<ArmorSlot, string> = {
   Head: "⛑️",
@@ -104,6 +110,9 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
   const [sellConfirm, setSellConfirm] = useState<SellConfirm | null>(null);
   const [isSelling, setIsSelling] = useState(false);
   const [draggingSlot, setDraggingSlot] = useState<ArmorSlot | null>(null);
+  const [dragOverSlot, setDragOverSlot] = useState<ArmorSlot | null>(null);
+  const [equipError, setEquipError] = useState<string | null>(null);
+
   const getArmorForSlot = (slot: ArmorSlot): Armor | undefined => {
     const fieldName =
       `armor_${slot.toLowerCase().replace(" ", "_")}` as keyof AdventurerEquipment;
@@ -114,6 +123,128 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
     const fieldName = `armor_${slot.toLowerCase().replace(" ", "_")}_damage_tracks`;
     return damageTracksState[fieldName] ?? 0;
   };
+
+  const validateDrop = useCallback(
+    (item: any, slotLabel: ArmorSlot): boolean => {
+      // Handle items from Equipment Backpack (they use item_category instead of as_type, no slot property)
+      const isBackpackItem = item.item_category !== undefined;
+
+      if (isBackpackItem) {
+        // Weapons can go to Main Hand or Off Hand
+        if (item.item_category === "weapon") {
+          if (slotLabel !== "Main Hand" && slotLabel !== "Off Hand")
+            return false;
+
+          // Two-handed weapon restriction (backpack items have hands property)
+          if (item.hands === "two") {
+            if (slotLabel !== "Main Hand") return false;
+            if (adventurer.armor_off_hand?.name) return false;
+          }
+          return true;
+        }
+
+        // Shields only go to Off Hand
+        if (item.item_category === "shield") {
+          return slotLabel === "Off Hand";
+        }
+
+        // Armor items — use armor_slot (slot name) not slot (backpack row number)
+        if (item.item_category === "armor") {
+          if (item.armor_slot) {
+            return item.armor_slot === slotLabel;
+          }
+          return true;
+        }
+      }
+
+      // Handle already equipped items (standard as_type with slot property)
+      // Must match item's designated slot
+      if (item.slot !== slotLabel) return false;
+
+      // Shield restriction
+      if (item.as_type === "shield" && slotLabel !== "Off Hand") return false;
+
+      // Two-handed weapon restriction
+      if (item.as_type === "weapon" && item.hands === "two") {
+        if (slotLabel !== "Main Hand") return false;
+        if (adventurer.armor_off_hand?.name) return false;
+      }
+
+      return true;
+    },
+    [adventurer],
+  );
+
+  const handleDragOver = useCallback(
+    (e: React.DragEvent, slotLabel: ArmorSlot) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // getData returns "" during dragover for cross-component drags (browser security),
+      // so skip validation here and always allow — validateDrop runs in handleDrop instead.
+      e.dataTransfer.dropEffect = "move";
+      setDragOverSlot(slotLabel);
+    },
+    [],
+  );
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOverSlot(null);
+  }, []);
+
+  const handleDrop = useCallback(
+    async (e: React.DragEvent, slotLabel: ArmorSlot) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setDragOverSlot(null);
+      setEquipError(null);
+
+      try {
+        const data = e.dataTransfer.getData("application/json");
+        const item = JSON.parse(data);
+
+        if (!validateDrop(item, slotLabel)) {
+          setEquipError(`Cannot equip ${item.name} to ${slotLabel}`);
+          setTimeout(() => setEquipError(null), 3000);
+          return;
+        }
+
+        const payload: Record<string, unknown> = {
+          slot: slotLabel,
+        };
+
+        if (item.as_type === "weapon" || item.item_category === "weapon") {
+          payload.weapon_id = item.weapon_template_id ?? item.id;
+        } else {
+          payload.armor_id = item.armor_template_id ?? item.id;
+        }
+
+        // Include damage tracks if present on the item
+        if (item.damage_tracks !== undefined) {
+          payload.damage_tracks = item.damage_tracks;
+        }
+
+        // Tell the server to remove the backpack entry in the same transaction
+        if (item._backpackSlot) {
+          payload.backpack_slot = item._backpackSlot;
+        }
+
+        // Extract adventurer id from the object
+        const adventurerId = adventurer.id;
+        await post(`/adventurers/${adventurerId}/equip`, payload);
+
+        // Refresh parent
+        window.dispatchEvent(new CustomEvent("adventurer-refresh"));
+      } catch (err: unknown) {
+        const apiErr = err as { detail?: string; message?: string };
+        setEquipError(
+          apiErr.detail ?? apiErr.message ?? "Failed to equip item",
+        );
+        setTimeout(() => setEquipError(null), 3000);
+      }
+    },
+    [adventurer, validateDrop],
+  );
 
   return (
     <div
@@ -141,6 +272,22 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         Equipment & Armor
       </h3>
 
+      {equipError && (
+        <div
+          style={{
+            marginBottom: "10px",
+            padding: "8px 12px",
+            borderRadius: "6px",
+            background: "rgba(196,30,58,0.1)",
+            color: "var(--health)",
+            fontSize: "0.8rem",
+            fontWeight: 600,
+          }}
+        >
+          {equipError}
+        </div>
+      )}
+
       <div
         style={{
           display: "grid",
@@ -160,12 +307,22 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
             <div
               key={slot}
               draggable={hasItem}
-              onDragStart={hasItem ? (e) => {
-                setDraggingSlot(slot);
-                e.dataTransfer.setData("application/json", JSON.stringify({ ...armor, _equippedSlot: slot }));
-                e.dataTransfer.effectAllowed = "move";
-              } : undefined}
+              onDragStart={
+                hasItem
+                  ? (e) => {
+                      setDraggingSlot(slot);
+                      e.dataTransfer.setData(
+                        "application/json",
+                        JSON.stringify({ ...armor, _equippedSlot: slot }),
+                      );
+                      e.dataTransfer.effectAllowed = "move";
+                    }
+                  : undefined
+              }
               onDragEnd={() => setDraggingSlot(null)}
+              onDragOver={(e) => handleDragOver(e, slot)}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => handleDrop(e, slot)}
               style={{
                 background: hasItem ? "var(--surface-raised)" : "transparent",
                 border: `2px solid ${hasItem ? "var(--border)" : "var(--border-light)"}`,
@@ -422,15 +579,20 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                     transition: "all 0.15s ease",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "rgba(184, 134, 11, 0.18)";
+                    e.currentTarget.style.background =
+                      "rgba(184, 134, 11, 0.18)";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "rgba(184, 134, 11, 0.08)";
+                    e.currentTarget.style.background =
+                      "rgba(184, 134, 11, 0.08)";
                   }}
                 >
                   {(() => {
                     const dt = getDamageTracksForSlot(slot);
-                    const effective = Math.max(0, armor!.gold_cost - dt * (armor!.fix_cost ?? 0));
+                    const effective = Math.max(
+                      0,
+                      armor!.gold_cost - dt * armor!.fix_cost,
+                    );
                     return `🪙 Sell (${effective}g)`;
                   })()}
                 </button>
@@ -483,8 +645,11 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                 lineHeight: 1.5,
               }}
             >
-              Sell <strong style={{ color: "var(--text-h)" }}>{sellConfirm.itemName}</strong> from
-              your {sellConfirm.slot} slot?
+              Sell{" "}
+              <strong style={{ color: "var(--text-h)" }}>
+                {sellConfirm.itemName}
+              </strong>{" "}
+              from your {sellConfirm.slot} slot?
             </p>
             <div
               style={{
@@ -498,21 +663,41 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                 color: "var(--text-secondary)",
               }}
             >
-              <div>Base value: <span style={{ color: "var(--gold)", fontWeight: 700 }}>🪙 {sellConfirm.baseGold}g</span></div>
+              <div>
+                Base value:{" "}
+                <span style={{ color: "var(--gold)", fontWeight: 700 }}>
+                  🪙 {sellConfirm.baseGold}g
+                </span>
+              </div>
               {sellConfirm.damageTracks > 0 && (
                 <div>
                   Damage deduction:{" "}
                   <span style={{ color: "var(--health)", fontWeight: 700 }}>
-                    −{sellConfirm.damageTracks} × {sellConfirm.fixCost}g = −{sellConfirm.damageTracks * sellConfirm.fixCost}g
+                    −{sellConfirm.damageTracks} × {sellConfirm.fixCost}g = −
+                    {sellConfirm.damageTracks * sellConfirm.fixCost}g
                   </span>
                 </div>
               )}
-              <div style={{ borderTop: "1px solid var(--border-light)", marginTop: "4px", paddingTop: "4px" }}>
+              <div
+                style={{
+                  borderTop: "1px solid var(--border-light)",
+                  marginTop: "4px",
+                  paddingTop: "4px",
+                }}
+              >
                 You receive:{" "}
-                <strong style={{ color: "var(--gold)", fontSize: "1rem" }}>🪙 {sellConfirm.effectiveGold}g</strong>
+                <strong style={{ color: "var(--gold)", fontSize: "1rem" }}>
+                  🪙 {sellConfirm.effectiveGold}g
+                </strong>
               </div>
             </div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: "10px",
+                justifyContent: "flex-end",
+              }}
+            >
               <button
                 disabled={isSelling}
                 onClick={() => setSellConfirm(null)}
@@ -535,7 +720,11 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                   if (!onSellItem) return;
                   setIsSelling(true);
                   try {
-                    await onSellItem(sellConfirm.slot, sellConfirm.itemName, sellConfirm.effectiveGold);
+                    await onSellItem(
+                      sellConfirm.slot,
+                      sellConfirm.itemName,
+                      sellConfirm.effectiveGold,
+                    );
                     setSellConfirm(null);
                   } finally {
                     setIsSelling(false);

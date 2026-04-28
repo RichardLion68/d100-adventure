@@ -1,6 +1,23 @@
+/**
+ * CombatTrackPage Component
+ *
+ * Purpose: Tracks and manages combat encounters for an adventurer.
+ * Allows logging encounters by d100 roll, viewing monster stats,
+ * applying rewards, and maintaining a full combat history log.
+ *
+ * Key Features:
+ * - Add encounters by entering d100 roll values
+ * - Track monster stats (ATK, DEF, DMG, HP, abilities, kill tables)
+ * - Automatic milestone rewards at specific encounter positions
+ * - Skill selection reward at 6th encounter position
+ * - Apply rewards directly to adventurer stats
+ * - Full CRUD operations for combat entries
+ * - Persistent storage via backend API
+ */
 import React, { useState, useEffect, useCallback } from "react";
 import { get, post, del, patch } from "../api/client";
 
+/** Map of encounter positions to automatic rewards */
 const REWARD_MAP: Record<number, string> = {
   1: "+100 gp",
   11: "+1 STR",
@@ -12,9 +29,26 @@ const REWARD_MAP: Record<number, string> = {
   32: "+1 Life",
 };
 
+/** Position where skill reward is awarded (6th encounter) */
 const SKILL_POSITION = 6;
-const SKILL_OPTIONS = ["Agility", "Aware", "Bravery", "Dodge", "Escape", "Locks", "Lucky", "Magic", "Strong", "Traps"];
+/** Available skills that can be selected for the milestone reward */
+const SKILL_OPTIONS = [
+  "Agility",
+  "Aware",
+  "Bravery",
+  "Dodge",
+  "Escape",
+  "Locks",
+  "Lucky",
+  "Magic",
+  "Strong",
+  "Traps",
+];
 
+/**
+ * CombatEntry Interface
+ * Represents a single logged combat encounter
+ */
 interface CombatEntry {
   id: number;
   encounter_id: number;
@@ -30,27 +64,55 @@ interface CombatEntry {
   created_at: string;
 }
 
+/**
+ * CombatTrackPage Props
+ * @property adventurerId - Unique identifier for the adventurer
+ * @property onAdventurerUpdate - Callback when adventurer stats change
+ */
 interface CombatTrackPageProps {
   adventurerId: string;
   onAdventurerUpdate?: () => Promise<void>;
 }
 
-export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, onAdventurerUpdate }) => {
+/**
+ * CombatTrackPage Main Component
+ *
+ * Main component implementation for combat encounter tracking.
+ * Handles state management, API operations, and UI rendering.
+ */
+export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({
+  adventurerId,
+  onAdventurerUpdate,
+}) => {
   const [entries, setEntries] = useState<CombatEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [rollInput, setRollInput] = useState("");
   const [isAdding, setIsAdding] = useState(false);
-  const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [notification, setNotification] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
+  /**
+   * Displays temporary notification messages
+   * @param type - Notification style (success/error)
+   * @param message - Text content to display
+   */
   const showNotif = (type: "success" | "error", message: string) => {
     setNotification({ type, message });
     setTimeout(() => setNotification(null), 4000);
   };
 
+  /**
+   * Loads all combat track entries from the API
+   * Called on component mount and after modifications
+   */
   const loadEntries = useCallback(async () => {
     try {
-      const data = await get<CombatEntry[]>(`/adventurers/${adventurerId}/combat-track`);
+      const data = await get<CombatEntry[]>(
+        `/adventurers/${adventurerId}/combat-track`,
+      );
       setEntries(data);
     } catch {
       setEntries([]);
@@ -63,15 +125,33 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
     loadEntries();
   }, [loadEntries]);
 
-  const saveReward = useCallback(async (entryId: number, reward: string) => {
-    try {
-      await patch(`/adventurers/${adventurerId}/combat-track/${entryId}/reward`, { reward });
-      setEntries((prev) => prev.map((e) => e.id === entryId ? { ...e, reward } : e));
-    } catch {
-      showNotif("error", "Failed to save reward.");
-    }
-  }, [adventurerId]);
+  /**
+   * Saves a selected reward for a specific encounter entry
+   * @param entryId - ID of the combat entry
+   * @param reward - Reward string to save
+   */
+  const saveReward = useCallback(
+    async (entryId: number, reward: string) => {
+      try {
+        await patch(
+          `/adventurers/${adventurerId}/combat-track/${entryId}/reward`,
+          { reward },
+        );
+        setEntries((prev) =>
+          prev.map((e) => (e.id === entryId ? { ...e, reward } : e)),
+        );
+      } catch {
+        showNotif("error", "Failed to save reward.");
+      }
+    },
+    [adventurerId],
+  );
 
+  /**
+   * Adds a new combat encounter using a d100 roll value
+   * Validates input, fetches encounter data, and automatically
+   * applies milestone rewards when appropriate
+   */
   const handleAdd = async () => {
     const roll = parseInt(rollInput, 10);
     if (isNaN(roll) || roll < 1 || roll > 100) {
@@ -82,7 +162,10 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
     const newPosition = entries.length + 1;
     setIsAdding(true);
     try {
-      const entry = await post<CombatEntry>(`/adventurers/${adventurerId}/combat-track`, { d100_roll: roll });
+      const entry = await post<CombatEntry>(
+        `/adventurers/${adventurerId}/combat-track`,
+        { d100_roll: roll },
+      );
       setEntries((prev) => [...prev, entry]);
       setRollInput("");
       showNotif("success", `Added encounter: ${entry.encounter_name}`);
@@ -92,12 +175,19 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
       }
     } catch (err: unknown) {
       const apiErr = err as { detail?: string; message?: string };
-      showNotif("error", apiErr.detail ?? apiErr.message ?? "No encounter found for that roll.");
+      showNotif(
+        "error",
+        apiErr.detail ?? apiErr.message ?? "No encounter found for that roll.",
+      );
     } finally {
       setIsAdding(false);
     }
   };
 
+  /**
+   * Deletes a single combat entry from the track
+   * @param entryId - ID of the entry to remove
+   */
   const handleDelete = async (entryId: number) => {
     try {
       await del(`/adventurers/${adventurerId}/combat-track/${entryId}`);
@@ -107,18 +197,32 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
     }
   };
 
+  /**
+   * Applies a selected reward permanently to the adventurer
+   * Updates backend and refreshes adventurer state
+   * @param entryId - ID of the combat entry with reward to apply
+   */
   const handleApplyReward = async (entryId: number) => {
     try {
-      const updated = await post<CombatEntry>(`/adventurers/${adventurerId}/combat-track/${entryId}/apply-reward`);
-      setEntries((prev) => prev.map((e) => e.id === entryId ? updated : e));
+      const updated = await post<CombatEntry>(
+        `/adventurers/${adventurerId}/combat-track/${entryId}/apply-reward`,
+      );
+      setEntries((prev) => prev.map((e) => (e.id === entryId ? updated : e)));
       showNotif("success", `Reward applied: ${updated.reward}`);
       await onAdventurerUpdate?.();
     } catch (err: unknown) {
       const apiErr = err as { detail?: string; message?: string };
-      showNotif("error", apiErr.detail ?? apiErr.message ?? "Failed to apply reward.");
+      showNotif(
+        "error",
+        apiErr.detail ?? apiErr.message ?? "Failed to apply reward.",
+      );
     }
   };
 
+  /**
+   * Clears ALL combat entries for the current adventurer
+   * Requires confirmation before execution
+   */
   const handleClearAll = async () => {
     try {
       await del(`/adventurers/${adventurerId}/combat-track`);
@@ -132,46 +236,87 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
   };
 
   return (
-    <div style={{ padding: "24px", maxWidth: "1400px", margin: "0 auto", color: "var(--text)" }}>
+    <div
+      style={{
+        padding: "24px",
+        maxWidth: "1400px",
+        margin: "0 auto",
+        color: "var(--text)",
+      }}
+    >
       {/* Page header */}
-      <div style={{ marginBottom: "24px", borderBottom: "1px solid var(--border-light)", paddingBottom: "16px" }}>
-        <h2 style={{ margin: "0 0 4px", fontSize: "1.3rem", color: "var(--text-h)", fontWeight: 700 }}>
+      <div
+        style={{
+          marginBottom: "24px",
+          borderBottom: "1px solid var(--border-light)",
+          paddingBottom: "16px",
+        }}
+      >
+        <h2
+          style={{
+            margin: "0 0 4px",
+            fontSize: "1.3rem",
+            color: "var(--text-h)",
+            fontWeight: 700,
+          }}
+        >
           ⚔️ Combat Track
         </h2>
-        <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: "0.85rem",
+            color: "var(--text-secondary)",
+          }}
+        >
           Log encounters by d100 roll.
         </p>
       </div>
 
       {/* Notification */}
       {notification && (
-        <div style={{
-          marginBottom: "16px",
-          padding: "10px 16px",
-          borderRadius: "8px",
-          background: notification.type === "success" ? "rgba(46,125,50,0.1)" : "rgba(196,30,58,0.1)",
-          color: notification.type === "success" ? "#2e7d32" : "var(--health)",
-          fontWeight: 600,
-          fontSize: "0.85rem",
-          border: `1px solid ${notification.type === "success" ? "rgba(46,125,50,0.3)" : "rgba(196,30,58,0.3)"}`,
-        }}>
+        <div
+          style={{
+            marginBottom: "16px",
+            padding: "10px 16px",
+            borderRadius: "8px",
+            background:
+              notification.type === "success"
+                ? "rgba(46,125,50,0.1)"
+                : "rgba(196,30,58,0.1)",
+            color:
+              notification.type === "success" ? "#2e7d32" : "var(--health)",
+            fontWeight: 600,
+            fontSize: "0.85rem",
+            border: `1px solid ${notification.type === "success" ? "rgba(46,125,50,0.3)" : "rgba(196,30,58,0.3)"}`,
+          }}
+        >
           {notification.message}
         </div>
       )}
 
       {/* Add encounter form */}
-      <div style={{
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        marginBottom: "20px",
-        padding: "14px 18px",
-        background: "var(--surface)",
-        borderRadius: "10px",
-        border: "1px solid var(--border-light)",
-        boxShadow: "var(--shadow)",
-      }}>
-        <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "10px",
+          marginBottom: "20px",
+          padding: "14px 18px",
+          background: "var(--surface)",
+          borderRadius: "10px",
+          border: "1px solid var(--border-light)",
+          boxShadow: "var(--shadow)",
+        }}
+      >
+        <label
+          style={{
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            color: "var(--text-secondary)",
+            whiteSpace: "nowrap",
+          }}
+        >
           d100 Roll:
         </label>
         <input
@@ -201,7 +346,8 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
             padding: "7px 20px",
             borderRadius: "6px",
             border: "none",
-            background: isAdding || !rollInput ? "var(--border)" : "var(--health)",
+            background:
+              isAdding || !rollInput ? "var(--border)" : "var(--health)",
             color: "white",
             fontWeight: 700,
             fontSize: "0.85rem",
@@ -212,10 +358,23 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
           {isAdding ? "Adding..." : "⚔️ Add Encounter"}
         </button>
 
-        {entries.length > 0 && (
-          confirmClear ? (
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "auto" }}>
-              <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)", fontWeight: 600 }}>
+        {entries.length > 0 &&
+          (confirmClear ? (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                marginLeft: "auto",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: "0.8rem",
+                  color: "var(--text-secondary)",
+                  fontWeight: 600,
+                }}
+              >
                 Clear all entries?
               </span>
               <button
@@ -264,34 +423,49 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
                 cursor: "pointer",
                 transition: "all 0.15s",
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = "var(--health)"; e.currentTarget.style.borderColor = "var(--health)"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.borderColor = "var(--border)"; }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = "var(--health)";
+                e.currentTarget.style.borderColor = "var(--health)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = "var(--text-secondary)";
+                e.currentTarget.style.borderColor = "var(--border)";
+              }}
             >
               🗑 Clear Table
             </button>
-          )
-        )}
+          ))}
       </div>
 
       {/* Table */}
-      <div style={{
-        background: "var(--surface)",
-        borderRadius: "12px",
-        border: "1px solid var(--border-light)",
-        boxShadow: "var(--shadow)",
-        overflowX: "auto",
-      }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+      <div
+        style={{
+          background: "var(--surface)",
+          borderRadius: "12px",
+          border: "1px solid var(--border-light)",
+          boxShadow: "var(--shadow)",
+          overflowX: "auto",
+        }}
+      >
+        <table
+          style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            fontSize: "0.82rem",
+          }}
+        >
           <thead>
-            <tr style={{
-              background: "var(--surface-raised)",
-              borderBottom: "2px solid var(--border-light)",
-              color: "var(--text-secondary)",
-              textTransform: "uppercase",
-              letterSpacing: "0.6px",
-              fontSize: "0.68rem",
-              fontWeight: 700,
-            }}>
+            <tr
+              style={{
+                background: "var(--surface-raised)",
+                borderBottom: "2px solid var(--border-light)",
+                color: "var(--text-secondary)",
+                textTransform: "uppercase",
+                letterSpacing: "0.6px",
+                fontSize: "0.68rem",
+                fontWeight: 700,
+              }}
+            >
               {[
                 { label: "#", width: "40px" },
                 { label: "Encounter Name", width: "auto" },
@@ -321,16 +495,37 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={10} style={{ padding: "32px", textAlign: "center", color: "var(--text-secondary)", fontStyle: "italic" }}>
+                <td
+                  colSpan={10}
+                  style={{
+                    padding: "32px",
+                    textAlign: "center",
+                    color: "var(--text-secondary)",
+                    fontStyle: "italic",
+                  }}
+                >
                   Loading...
                 </td>
               </tr>
             ) : entries.length === 0 ? (
               <tr>
-                <td colSpan={10} style={{ padding: "40px", textAlign: "center", color: "var(--text-secondary)" }}>
-                  <div style={{ fontSize: "2rem", marginBottom: "8px" }}>⚔️</div>
-                  <div style={{ fontWeight: 600, marginBottom: "4px" }}>No encounters logged yet</div>
-                  <div style={{ fontSize: "0.8rem", fontStyle: "italic" }}>Enter a d100 roll above to add an encounter to this combat.</div>
+                <td
+                  colSpan={10}
+                  style={{
+                    padding: "40px",
+                    textAlign: "center",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  <div style={{ fontSize: "2rem", marginBottom: "8px" }}>
+                    ⚔️
+                  </div>
+                  <div style={{ fontWeight: 600, marginBottom: "4px" }}>
+                    No encounters logged yet
+                  </div>
+                  <div style={{ fontSize: "0.8rem", fontStyle: "italic" }}>
+                    Enter a d100 roll above to add an encounter to this combat.
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -341,65 +536,156 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
                     key={entry.id}
                     style={{
                       borderTop: "1px solid var(--border-light)",
-                      background: idx % 2 === 0 ? "transparent" : "var(--surface-raised)",
+                      background:
+                        idx % 2 === 0 ? "transparent" : "var(--surface-raised)",
                       transition: "background 0.1s",
                     }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = "var(--accent-bg)"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = idx % 2 === 0 ? "transparent" : "var(--surface-raised)"; }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "var(--accent-bg)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background =
+                        idx % 2 === 0 ? "transparent" : "var(--surface-raised)";
+                    }}
                   >
                     {/* Row number */}
-                    <td style={{ padding: "10px 12px", color: "var(--text-secondary)", fontFamily: "var(--mono)", fontWeight: 700, fontSize: "0.72rem" }}>
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        color: "var(--text-secondary)",
+                        fontFamily: "var(--mono)",
+                        fontWeight: 700,
+                        fontSize: "0.72rem",
+                      }}
+                    >
                       {position}
                     </td>
 
                     {/* Encounter name */}
-                    <td style={{ padding: "10px 12px", fontWeight: 700, color: "var(--text-h)" }}>
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        fontWeight: 700,
+                        color: "var(--text-h)",
+                      }}
+                    >
                       {entry.encounter_name}
                     </td>
 
                     {/* AV */}
-                    <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontWeight: 700, color: "var(--str-color)" }}>
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        fontFamily: "var(--mono)",
+                        fontWeight: 700,
+                        color: "var(--str-color)",
+                      }}
+                    >
                       {entry.attack_value}
                     </td>
 
                     {/* DEF */}
-                    <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontWeight: 700, color: "var(--dex-color)" }}>
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        fontFamily: "var(--mono)",
+                        fontWeight: 700,
+                        color: "var(--dex-color)",
+                      }}
+                    >
                       {entry.defense_value}
                     </td>
 
                     {/* DMG */}
-                    <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontWeight: 700, color: "var(--str-color)" }}>
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        fontFamily: "var(--mono)",
+                        fontWeight: 700,
+                        color: "var(--str-color)",
+                      }}
+                    >
                       {entry.damage_value}
                     </td>
 
                     {/* HP */}
-                    <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontWeight: 700, color: "var(--health)" }}>
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        fontFamily: "var(--mono)",
+                        fontWeight: 700,
+                        color: "var(--health)",
+                      }}
+                    >
                       {entry.health_points}
                     </td>
 
                     {/* Kill table */}
-                    <td style={{ padding: "10px 12px", fontFamily: "var(--mono)", fontSize: "0.78rem", color: "var(--int-color)" }}>
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        fontFamily: "var(--mono)",
+                        fontSize: "0.78rem",
+                        color: "var(--int-color)",
+                      }}
+                    >
                       {entry.kill_table || "—"}
                     </td>
 
                     {/* Abilities */}
-                    <td style={{ padding: "10px 12px", color: "var(--text-secondary)", fontSize: "0.8rem", maxWidth: "240px" }}>
-                      {entry.abilities && entry.abilities !== "None" ? entry.abilities : <span style={{ fontStyle: "italic" }}>—</span>}
+                    <td
+                      style={{
+                        padding: "10px 12px",
+                        color: "var(--text-secondary)",
+                        fontSize: "0.8rem",
+                        maxWidth: "240px",
+                      }}
+                    >
+                      {entry.abilities && entry.abilities !== "None" ? (
+                        entry.abilities
+                      ) : (
+                        <span style={{ fontStyle: "italic" }}>—</span>
+                      )}
                     </td>
 
                     {/* Reward */}
                     <td style={{ padding: "6px 12px" }}>
                       {position === SKILL_POSITION ? (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                          <span style={{ fontSize: "0.72rem", color: "var(--text-secondary)", fontWeight: 600 }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "4px",
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: "0.72rem",
+                              color: "var(--text-secondary)",
+                              fontWeight: 600,
+                            }}
+                          >
                             +5 Skill — apply to:
                           </span>
                           {entry.reward_applied ? (
-                            <span style={{ fontWeight: 700, color: "var(--gold)", fontSize: "0.82rem" }}>
-                              {entry.reward} <span style={{ color: "#2e7d32" }}>✓</span>
+                            <span
+                              style={{
+                                fontWeight: 700,
+                                color: "var(--gold)",
+                                fontSize: "0.82rem",
+                              }}
+                            >
+                              {entry.reward}{" "}
+                              <span style={{ color: "#2e7d32" }}>✓</span>
                             </span>
                           ) : (
-                            <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: "6px",
+                                alignItems: "center",
+                              }}
+                            >
                               <select
                                 value={entry.reward.replace("+5 ", "") || ""}
                                 onChange={async (e) => {
@@ -419,12 +705,20 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
                                   outline: "none",
                                   cursor: "pointer",
                                 }}
-                                onFocus={(e) => { e.currentTarget.style.borderColor = "var(--gold)"; }}
-                                onBlur={(e) => { e.currentTarget.style.borderColor = "var(--border)"; }}
+                                onFocus={(e) => {
+                                  e.currentTarget.style.borderColor =
+                                    "var(--gold)";
+                                }}
+                                onBlur={(e) => {
+                                  e.currentTarget.style.borderColor =
+                                    "var(--border)";
+                                }}
                               >
                                 <option value="">— select skill —</option>
                                 {SKILL_OPTIONS.map((s) => (
-                                  <option key={s} value={s}>{s}</option>
+                                  <option key={s} value={s}>
+                                    {s}
+                                  </option>
                                 ))}
                               </select>
                               {entry.reward && (
@@ -449,10 +743,28 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
                           )}
                         </div>
                       ) : entry.reward ? (
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                          <span style={{ fontWeight: 700, color: "var(--gold)", fontSize: "0.82rem" }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              color: "var(--gold)",
+                              fontSize: "0.82rem",
+                            }}
+                          >
                             {entry.reward}
-                            {entry.reward_applied && <span style={{ marginLeft: "6px", color: "#2e7d32" }}>✓</span>}
+                            {entry.reward_applied && (
+                              <span
+                                style={{ marginLeft: "6px", color: "#2e7d32" }}
+                              >
+                                ✓
+                              </span>
+                            )}
                           </span>
                           {!entry.reward_applied && (
                             <button
@@ -474,7 +786,13 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
                           )}
                         </div>
                       ) : (
-                        <span style={{ fontStyle: "italic", color: "var(--text-secondary)", fontSize: "0.8rem" }}>
+                        <span
+                          style={{
+                            fontStyle: "italic",
+                            color: "var(--text-secondary)",
+                            fontSize: "0.8rem",
+                          }}
+                        >
                           No reward
                         </span>
                       )}
@@ -496,8 +814,14 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
                           fontWeight: 700,
                           transition: "all 0.15s",
                         }}
-                        onMouseEnter={(e) => { e.currentTarget.style.color = "var(--health)"; e.currentTarget.style.borderColor = "var(--health)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.borderColor = "var(--border)"; }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.color = "var(--health)";
+                          e.currentTarget.style.borderColor = "var(--health)";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.color = "var(--text-secondary)";
+                          e.currentTarget.style.borderColor = "var(--border)";
+                        }}
                       >
                         ✕
                       </button>
@@ -510,7 +834,15 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({ adventurerId, 
         </table>
 
         {entries.length > 0 && (
-          <div style={{ padding: "10px 16px", borderTop: "1px solid var(--border-light)", fontSize: "0.75rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
+          <div
+            style={{
+              padding: "10px 16px",
+              borderTop: "1px solid var(--border-light)",
+              fontSize: "0.75rem",
+              color: "var(--text-secondary)",
+              fontStyle: "italic",
+            }}
+          >
             {entries.length} encounter{entries.length !== 1 ? "s" : ""} logged
           </div>
         )}

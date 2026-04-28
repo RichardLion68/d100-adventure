@@ -20,6 +20,7 @@ class EquipmentBackpackItemResponse(BaseModel):
     gold_cost: int
     fix_cost: int
     damage_tracks: int
+    armor_slot: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -29,6 +30,7 @@ class EquipmentBackpackAddRequest(BaseModel):
     slot: int
     armor_template_id: Optional[int] = None
     weapon_template_id: Optional[int] = None
+    damage_tracks: int = 0
 
 
 class EquipmentBackpackDamageTracksRequest(BaseModel):
@@ -53,6 +55,7 @@ def build_response(item, db: Session) -> EquipmentBackpackItemResponse:
                 gold_cost=t.gold_cost,
                 fix_cost=t.fix_cost,
                 damage_tracks=item.damage_tracks or 0,
+                armor_slot=t.slot.value if hasattr(t, 'slot') else None,
             )
     elif item.weapon_template_id:
         t = db.query(Weapon).filter(Weapon.id == item.weapon_template_id).first()
@@ -68,6 +71,7 @@ def build_response(item, db: Session) -> EquipmentBackpackItemResponse:
                 gold_cost=t.gold_cost,
                 fix_cost=t.fix_cost,
                 damage_tracks=item.damage_tracks or 0,
+                armor_slot="Weapon",
             )
     raise HTTPException(status_code=500, detail="Could not resolve backpack item template")
 
@@ -122,7 +126,7 @@ def add_equipment_backpack_item(
         slot=body.slot,
         armor_template_id=body.armor_template_id,
         weapon_template_id=body.weapon_template_id,
-        damage_tracks=0,
+        damage_tracks=body.damage_tracks or 0,
     )
     db.add(new_item)
     db.commit()

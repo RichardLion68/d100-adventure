@@ -15,11 +15,24 @@ interface QuickEquipmentBackpackProps {
   adventurerId: string;
   items: EquipmentBackpackItem[];
   onRefresh: () => void;
+  onEquip?: (itemName: string, slotLabel: string, itemType?: string) => void;
 }
 
-const TYPE_LABEL: Record<string, string> = { weapon: "W", shield: "S", armor: "A" };
-const TYPE_COLOR: Record<string, string> = { weapon: "var(--str-color)", shield: "var(--dex-color)", armor: "var(--dex-color)" };
-const TYPE_BG: Record<string, string> = { weapon: "var(--str-bg)", shield: "var(--dex-bg)", armor: "var(--dex-bg)" };
+const TYPE_LABEL: Record<string, string> = {
+  weapon: "W",
+  shield: "S",
+  armor: "A",
+};
+const TYPE_COLOR: Record<string, string> = {
+  weapon: "var(--str-color)",
+  shield: "var(--dex-color)",
+  armor: "var(--dex-color)",
+};
+const TYPE_BG: Record<string, string> = {
+  weapon: "var(--str-bg)",
+  shield: "var(--dex-bg)",
+  armor: "var(--dex-bg)",
+};
 
 const INTERNAL_DRAG_TYPE = "application/x-backpack-slot";
 
@@ -27,12 +40,14 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
   adventurerId,
   items,
   onRefresh,
+  onEquip,
 }) => {
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
   const [internalDragSlot, setInternalDragSlot] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const itemBySlot = (slot: number) => items.find((i) => i.slot === slot) ?? null;
+  const itemBySlot = (slot: number) =>
+    items.find((i) => i.slot === slot) ?? null;
 
   const showError = (msg: string) => {
     setError(msg);
@@ -43,7 +58,32 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
     setInternalDragSlot(slot);
     e.dataTransfer.setData(INTERNAL_DRAG_TYPE, String(slot));
     const item = itemBySlot(slot)!;
-    e.dataTransfer.setData("application/json", JSON.stringify({ ...item, _backpackSlot: slot }));
+
+    // Map item category to equipment slot
+    const categorySlotMap: Record<string, string> = {
+      weapon: "Main Hand",
+      shield: "Off Hand",
+      head: "Head",
+      back: "Back",
+      torso: "Torso",
+      arms: "Arms",
+      hands: "Hands",
+      waist: "Waist",
+      legs: "Legs",
+      feet: "Feet",
+    };
+
+    // Create DragItem format expected by equipment slots
+    const dragItem = {
+      ...item,
+      slot: categorySlotMap[item.item_category] || item.item_category,
+      as_type: item.item_category === "weapon" ? "weapon" : "armor",
+      itemType: item.item_category === "weapon" ? "weapon" : "armor",
+      hands: "one", // Default to one-handed for backpack items
+      _backpackSlot: slot,
+    };
+
+    e.dataTransfer.setData("application/json", JSON.stringify(dragItem));
     e.dataTransfer.effectAllowed = "move";
   };
 
@@ -87,11 +127,18 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
       } else {
         body.armor_template_id = data.id;
       }
+      // Preserve damage tracks when moving item to backpack
+      if (data.damage_tracks !== undefined) {
+        body.damage_tracks = data.damage_tracks;
+      }
       await post(`/adventurers/${adventurerId}/equipment-backpack`, body);
       if (data._equippedSlot) {
-        await del(`/adventurers/${adventurerId}/equipment/${encodeURIComponent(data._equippedSlot)}`);
+        await del(
+          `/adventurers/${adventurerId}/equipment/${encodeURIComponent(data._equippedSlot)}`,
+        );
       }
       onRefresh();
+      onEquip?.(data.name, `Backpack Slot ${targetSlot}`, data.as_type);
     } catch {
       showError("Failed to add item to backpack.");
     }
@@ -100,12 +147,28 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
   return (
     <div className="gameplay-panel">
       <h3>Equipment Backpack</h3>
-      <div style={{ fontSize: "0.72rem", color: "var(--text-secondary)", marginBottom: "6px" }}>
+      <div
+        style={{
+          fontSize: "0.72rem",
+          color: "var(--text-secondary)",
+          marginBottom: "6px",
+        }}
+      >
         {items.length}/10 slots used
       </div>
 
       {error && (
-        <div style={{ marginBottom: "6px", padding: "5px 8px", borderRadius: "4px", background: "rgba(196,30,58,0.1)", color: "var(--health)", fontSize: "0.75rem", fontWeight: 600 }}>
+        <div
+          style={{
+            marginBottom: "6px",
+            padding: "5px 8px",
+            borderRadius: "4px",
+            background: "rgba(196,30,58,0.1)",
+            color: "var(--health)",
+            fontSize: "0.75rem",
+            fontWeight: 600,
+          }}
+        >
           {error}
         </div>
       )}
@@ -115,16 +178,25 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
           const item = itemBySlot(slot);
           const isOver = dragOverSlot === slot;
           const isDraggingThis = internalDragSlot === slot;
-          const showSwap = isOver && internalDragSlot !== null && internalDragSlot !== slot && !!item;
+          const showSwap =
+            isOver &&
+            internalDragSlot !== null &&
+            internalDragSlot !== slot &&
+            !!item;
           const showDrop = isOver && !showSwap;
 
           return (
             <div
               key={slot}
               draggable={!!item}
-              onDragStart={item ? (e) => handleRowDragStart(e, slot) : undefined}
+              onDragStart={
+                item ? (e) => handleRowDragStart(e, slot) : undefined
+              }
               onDragEnd={handleRowDragEnd}
-              onDragOver={(e) => { e.preventDefault(); setDragOverSlot(slot); }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverSlot(slot);
+              }}
               onDragLeave={() => setDragOverSlot(null)}
               onDrop={(e) => handleDrop(e, slot)}
               style={{
@@ -135,12 +207,16 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
                 padding: "4px 6px",
                 borderRadius: "4px",
                 background: isOver
-                  ? showSwap ? "rgba(99,102,241,0.1)" : "var(--accent-bg)"
+                  ? showSwap
+                    ? "rgba(99,102,241,0.1)"
+                    : "var(--accent-bg)"
                   : item
                     ? "var(--surface-raised)"
                     : "transparent",
                 outline: isOver
-                  ? showSwap ? "2px dashed #6366f1" : "2px dashed var(--accent)"
+                  ? showSwap
+                    ? "2px dashed #6366f1"
+                    : "2px dashed var(--accent)"
                   : "none",
                 borderBottom: "1px solid var(--border-light)",
                 fontSize: "0.78rem",
@@ -150,7 +226,14 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
                 transition: "background 0.12s",
               }}
             >
-              <span style={{ color: "var(--text-secondary)", fontFamily: "var(--mono)", fontWeight: 700, fontSize: "0.68rem" }}>
+              <span
+                style={{
+                  color: "var(--text-secondary)",
+                  fontFamily: "var(--mono)",
+                  fontWeight: 700,
+                  fontSize: "0.68rem",
+                }}
+              >
                 {slot}
               </span>
               <span
@@ -163,29 +246,59 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
                   whiteSpace: "nowrap",
                 }}
               >
-                {item
-                  ? item.name
-                  : showDrop ? "Drop here" : "—"}
+                {item ? item.name : showDrop ? "Drop here" : "—"}
                 {showSwap && (
-                  <span style={{ marginLeft: "5px", fontSize: "0.62rem", color: "#6366f1", fontWeight: 700 }}>↔ Swap</span>
+                  <span
+                    style={{
+                      marginLeft: "5px",
+                      fontSize: "0.62rem",
+                      color: "#6366f1",
+                      fontWeight: 700,
+                    }}
+                  >
+                    ↔ Swap
+                  </span>
                 )}
               </span>
               {item ? (
                 <>
-                  <span style={{
-                    padding: "1px 5px", borderRadius: "3px", fontSize: "0.62rem", fontWeight: 700,
-                    background: TYPE_BG[item.item_category] ?? "var(--surface-raised)",
-                    color: TYPE_COLOR[item.item_category] ?? "var(--text-secondary)",
-                    textTransform: "uppercase",
-                  }}>
+                  <span
+                    style={{
+                      padding: "1px 5px",
+                      borderRadius: "3px",
+                      fontSize: "0.62rem",
+                      fontWeight: 700,
+                      background:
+                        TYPE_BG[item.item_category] ?? "var(--surface-raised)",
+                      color:
+                        TYPE_COLOR[item.item_category] ??
+                        "var(--text-secondary)",
+                      textTransform: "uppercase",
+                    }}
+                  >
                     {TYPE_LABEL[item.item_category] ?? "?"}
                   </span>
-                  <span style={{ fontFamily: "var(--mono)", fontWeight: 700, color: item.item_category === "weapon" ? "var(--str-color)" : "var(--dex-color)", fontSize: "0.72rem" }}>
-                    {item.item_category === "weapon" ? `+${item.damage_modifier}` : item.as_value}
+                  <span
+                    style={{
+                      fontFamily: "var(--mono)",
+                      fontWeight: 700,
+                      color:
+                        item.item_category === "weapon"
+                          ? "var(--str-color)"
+                          : "var(--dex-color)",
+                      fontSize: "0.72rem",
+                    }}
+                  >
+                    {item.item_category === "weapon"
+                      ? `+${item.damage_modifier}`
+                      : item.as_value}
                   </span>
                 </>
               ) : (
-                <><span /><span /></>
+                <>
+                  <span />
+                  <span />
+                </>
               )}
             </div>
           );

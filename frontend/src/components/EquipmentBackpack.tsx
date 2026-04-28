@@ -14,6 +14,7 @@ export interface EquipmentBackpackItem {
   gold_cost: number;
   fix_cost: number;
   damage_tracks: number;
+  armor_slot?: string;
 }
 
 interface SellConfirm {
@@ -41,7 +42,10 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
   // Track whether the active drag originated from inside this backpack
   const [internalDragSlot, setInternalDragSlot] = useState<number | null>(null);
-  const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [notification, setNotification] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
   const [sellConfirm, setSellConfirm] = useState<SellConfirm | null>(null);
   const [isSelling, setIsSelling] = useState(false);
 
@@ -59,7 +63,10 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
     e.dataTransfer.setData(INTERNAL_DRAG_TYPE, String(slot));
     // Also set the external JSON so external handlers can still read it
     const item = itemBySlot(slot)!;
-    e.dataTransfer.setData("application/json", JSON.stringify({ ...item, _backpackSlot: slot }));
+    e.dataTransfer.setData(
+      "application/json",
+      JSON.stringify({ ...item, _backpackSlot: slot }),
+    );
     e.dataTransfer.effectAllowed = "move";
   };
 
@@ -107,7 +114,9 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
       await post(`/adventurers/${adventurerId}/equipment-backpack`, body);
 
       if (data._equippedSlot) {
-        await del(`/adventurers/${adventurerId}/equipment/${encodeURIComponent(data._equippedSlot)}`);
+        await del(
+          `/adventurers/${adventurerId}/equipment/${encodeURIComponent(data._equippedSlot)}`,
+        );
       }
 
       onRefresh();
@@ -121,10 +130,13 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
     setIsSelling(true);
     try {
       await post<{ gold_earned: number; new_gold: number }>(
-        `/adventurers/${adventurerId}/equipment-backpack/${sellConfirm.slot}/sell`
+        `/adventurers/${adventurerId}/equipment-backpack/${sellConfirm.slot}/sell`,
       );
       setSellConfirm(null);
-      showNotif("success", `Sold ${sellConfirm.name} for 🪙 ${sellConfirm.effectiveGold} gold!`);
+      showNotif(
+        "success",
+        `Sold ${sellConfirm.name} for 🪙 ${sellConfirm.effectiveGold} gold!`,
+      );
       onRefresh();
     } catch {
       showNotif("error", "Failed to sell item.");
@@ -170,10 +182,12 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
             marginBottom: "10px",
             padding: "8px 12px",
             borderRadius: "6px",
-            background: notification.type === "success"
-              ? "rgba(46,125,50,0.1)"
-              : "rgba(196,30,58,0.1)",
-            color: notification.type === "success" ? "#2e7d32" : "var(--health)",
+            background:
+              notification.type === "success"
+                ? "rgba(46,125,50,0.1)"
+                : "rgba(196,30,58,0.1)",
+            color:
+              notification.type === "success" ? "#2e7d32" : "var(--health)",
             fontSize: "0.8rem",
             fontWeight: 600,
           }}
@@ -183,11 +197,45 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
       )}
 
       <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8rem" }}>
+        <table
+          style={{
+            width: "100%",
+            borderCollapse: "collapse",
+            fontSize: "0.8rem",
+          }}
+        >
           <thead>
-            <tr style={{ color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.5px", fontSize: "0.65rem" }}>
-              {["Slot", "Item Name", "DMG", "DEF", "GP", "Fix", "Type", "Damage Tracks", ""].map((h) => (
-                <th key={h} style={{ padding: "6px 8px", textAlign: "left", fontWeight: 700, whiteSpace: "nowrap" }}>{h}</th>
+            <tr
+              style={{
+                color: "var(--text-secondary)",
+                textTransform: "uppercase",
+                letterSpacing: "0.5px",
+                fontSize: "0.65rem",
+              }}
+            >
+              {[
+                "Slot",
+                "Item Name",
+                "DMG",
+                "DEF",
+                "GP",
+                "Fix",
+                "Slot Type",
+                "Type",
+                "Damage Tracks",
+                "",
+              ].map((h) => (
+                <th
+                  key={h}
+                  style={{
+                    padding: "6px 8px",
+                    textAlign: "left",
+                    fontWeight: 700,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -197,22 +245,33 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
               const isOver = dragOverSlot === slot;
               const isDraggingThis = internalDragSlot === slot;
               // During an internal drag, occupied target slots show "Swap" cue
-              const showSwap = isOver && internalDragSlot !== null && internalDragSlot !== slot && !!item;
+              const showSwap =
+                isOver &&
+                internalDragSlot !== null &&
+                internalDragSlot !== slot &&
+                !!item;
               const showDrop = isOver && !showSwap;
 
               return (
                 <tr
                   key={slot}
                   draggable={!!item}
-                  onDragStart={item ? (e) => handleRowDragStart(e, slot) : undefined}
+                  onDragStart={
+                    item ? (e) => handleRowDragStart(e, slot) : undefined
+                  }
                   onDragEnd={handleRowDragEnd}
-                  onDragOver={(e) => { e.preventDefault(); setDragOverSlot(slot); }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOverSlot(slot);
+                  }}
                   onDragLeave={() => setDragOverSlot(null)}
                   onDrop={(e) => handleDrop(e, slot)}
                   style={{
                     borderTop: "1px solid var(--border-light)",
                     background: isOver
-                      ? showSwap ? "rgba(99,102,241,0.08)" : "var(--accent-bg)"
+                      ? showSwap
+                        ? "rgba(99,102,241,0.08)"
+                        : "var(--accent-bg)"
                       : item
                         ? "var(--surface-raised)"
                         : "transparent",
@@ -226,28 +285,90 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
                     cursor: item ? "grab" : "default",
                   }}
                 >
-                  <td style={{ padding: "8px", fontFamily: "var(--mono)", color: "var(--text-secondary)", fontWeight: 700 }}>{slot}</td>
-                  <td style={{ padding: "8px", fontWeight: item ? 600 : 400, color: item ? "var(--text-h)" : "var(--text-secondary)", fontStyle: item ? "normal" : "italic" }}>
-                    {item
-                      ? item.name
-                      : showDrop
-                        ? "Drop here"
-                        : "— empty —"}
+                  <td
+                    style={{
+                      padding: "8px",
+                      fontFamily: "var(--mono)",
+                      color: "var(--text-secondary)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {slot}
+                  </td>
+                  <td
+                    style={{
+                      padding: "8px",
+                      fontWeight: item ? 600 : 400,
+                      color: item ? "var(--text-h)" : "var(--text-secondary)",
+                      fontStyle: item ? "normal" : "italic",
+                    }}
+                  >
+                    {item ? item.name : showDrop ? "Drop here" : "— empty —"}
                     {showSwap && (
-                      <span style={{ marginLeft: "6px", fontSize: "0.65rem", color: "#6366f1", fontWeight: 700 }}>↔ Swap</span>
+                      <span
+                        style={{
+                          marginLeft: "6px",
+                          fontSize: "0.65rem",
+                          color: "#6366f1",
+                          fontWeight: 700,
+                        }}
+                      >
+                        ↔ Swap
+                      </span>
                     )}
                   </td>
-                  <td style={{ padding: "8px", color: "var(--str-color)", fontFamily: "var(--mono)", fontWeight: 700 }}>
-                    {item?.item_category === "weapon" ? `+${item.damage_modifier}` : "—"}
+                  <td
+                    style={{
+                      padding: "8px",
+                      color: "var(--str-color)",
+                      fontFamily: "var(--mono)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item?.item_category === "weapon"
+                      ? `+${item.damage_modifier}`
+                      : "—"}
                   </td>
-                  <td style={{ padding: "8px", color: "var(--dex-color)", fontFamily: "var(--mono)", fontWeight: 700 }}>
-                    {item && item.item_category !== "weapon" ? item.as_value : "—"}
+                  <td
+                    style={{
+                      padding: "8px",
+                      color: "var(--dex-color)",
+                      fontFamily: "var(--mono)",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {item && item.item_category !== "weapon"
+                      ? item.as_value
+                      : "—"}
                   </td>
-                  <td style={{ padding: "8px", color: "var(--gold)", fontFamily: "var(--mono)" }}>
+                  <td
+                    style={{
+                      padding: "8px",
+                      color: "var(--gold)",
+                      fontFamily: "var(--mono)",
+                    }}
+                  >
                     {item ? item.gold_cost : "—"}
                   </td>
-                  <td style={{ padding: "8px", color: "var(--text-secondary)", fontFamily: "var(--mono)" }}>
+                  <td
+                    style={{
+                      padding: "8px",
+                      color: "var(--text-secondary)",
+                      fontFamily: "var(--mono)",
+                    }}
+                  >
                     {item ? item.fix_cost : "—"}
+                  </td>
+                  <td
+                    style={{
+                      padding: "8px",
+                      color: "var(--text-secondary)",
+                      fontSize: "0.7rem",
+                      fontWeight: 600,
+                      textTransform: "capitalize",
+                    }}
+                  >
+                    {item?.armor_slot ?? "—"}
                   </td>
                   <td style={{ padding: "8px" }}>
                     {item && (
@@ -257,8 +378,14 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
                           borderRadius: "4px",
                           fontSize: "0.65rem",
                           fontWeight: 700,
-                          background: item.item_category === "weapon" ? "var(--str-bg)" : "var(--dex-bg)",
-                          color: item.item_category === "weapon" ? "var(--str-color)" : "var(--dex-color)",
+                          background:
+                            item.item_category === "weapon"
+                              ? "var(--str-bg)"
+                              : "var(--dex-bg)",
+                          color:
+                            item.item_category === "weapon"
+                              ? "var(--str-color)"
+                              : "var(--dex-color)",
                           textTransform: "uppercase",
                         }}
                       >
@@ -280,7 +407,10 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
                     {item && (
                       <button
                         onClick={() => {
-                          const effective = Math.max(0, item.gold_cost - item.damage_tracks * item.fix_cost);
+                          const effective = Math.max(
+                            0,
+                            item.gold_cost - item.damage_tracks * item.fix_cost,
+                          );
                           setSellConfirm({
                             slot: item.slot,
                             name: item.name,
@@ -302,8 +432,14 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
                           whiteSpace: "nowrap",
                           transition: "all 0.15s ease",
                         }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(184,134,11,0.18)"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(184,134,11,0.08)"; }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.background =
+                            "rgba(184,134,11,0.18)";
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.background =
+                            "rgba(184,134,11,0.08)";
+                        }}
                       >
                         🪙 Sell
                       </button>
@@ -316,8 +452,16 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
         </table>
       </div>
 
-      <p style={{ margin: "12px 0 0", fontSize: "0.7rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
-        Drag items from Equipment &amp; Armor above to store them here, or drag rows to reorder. 10 slots available.
+      <p
+        style={{
+          margin: "12px 0 0",
+          fontSize: "0.7rem",
+          color: "var(--text-secondary)",
+          fontStyle: "italic",
+        }}
+      >
+        Drag items from Equipment &amp; Armor above to store them here, or drag
+        rows to reorder. 10 slots available.
       </p>
 
       {/* Sell confirmation modal */}
@@ -346,11 +490,28 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: "0 0 8px", fontSize: "1rem", color: "var(--text-h)" }}>
+            <h3
+              style={{
+                margin: "0 0 8px",
+                fontSize: "1rem",
+                color: "var(--text-h)",
+              }}
+            >
               Sell Item
             </h3>
-            <p style={{ margin: "0 0 12px", fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
-              Sell <strong style={{ color: "var(--text-h)" }}>{sellConfirm.name}</strong>?
+            <p
+              style={{
+                margin: "0 0 12px",
+                fontSize: "0.9rem",
+                color: "var(--text-secondary)",
+                lineHeight: 1.5,
+              }}
+            >
+              Sell{" "}
+              <strong style={{ color: "var(--text-h)" }}>
+                {sellConfirm.name}
+              </strong>
+              ?
             </p>
             <div
               style={{
@@ -364,21 +525,41 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
                 color: "var(--text-secondary)",
               }}
             >
-              <div>Base value: <span style={{ color: "var(--gold)", fontWeight: 700 }}>🪙 {sellConfirm.baseGold}g</span></div>
+              <div>
+                Base value:{" "}
+                <span style={{ color: "var(--gold)", fontWeight: 700 }}>
+                  🪙 {sellConfirm.baseGold}g
+                </span>
+              </div>
               {sellConfirm.damageTracks > 0 && (
                 <div>
                   Damage deduction:{" "}
                   <span style={{ color: "var(--health)", fontWeight: 700 }}>
-                    −{sellConfirm.damageTracks} × {sellConfirm.fixCost}g = −{sellConfirm.damageTracks * sellConfirm.fixCost}g
+                    −{sellConfirm.damageTracks} × {sellConfirm.fixCost}g = −
+                    {sellConfirm.damageTracks * sellConfirm.fixCost}g
                   </span>
                 </div>
               )}
-              <div style={{ borderTop: "1px solid var(--border-light)", marginTop: "4px", paddingTop: "4px" }}>
+              <div
+                style={{
+                  borderTop: "1px solid var(--border-light)",
+                  marginTop: "4px",
+                  paddingTop: "4px",
+                }}
+              >
                 You receive:{" "}
-                <strong style={{ color: "var(--gold)", fontSize: "1rem" }}>🪙 {sellConfirm.effectiveGold}g</strong>
+                <strong style={{ color: "var(--gold)", fontSize: "1rem" }}>
+                  🪙 {sellConfirm.effectiveGold}g
+                </strong>
               </div>
             </div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: "10px",
+                justifyContent: "flex-end",
+              }}
+            >
               <button
                 disabled={isSelling}
                 onClick={() => setSellConfirm(null)}
