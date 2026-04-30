@@ -44,6 +44,7 @@ def init_db():
     from data.seed_data.encounter import seed_encounters
     from data.seed_data.boosts import seed_boosts
     from data.seed_data.curses import seed_curses
+    from data.seed_data.doors import seed_doors
 
     seed_armor()
     seed_weapons()
@@ -51,3 +52,4 @@ def init_db():
     seed_encounters()
     seed_boosts()
     seed_curses()
+    seed_doors()
