@@ -15,7 +15,6 @@ class KillOption(BaseModel):
     table: str = Field(..., description="Table key, e.g. 'I', 'A', 'W', 'TA', 'P2'")
     modifier: int = Field(..., description="Amount added to the roll before looking up the table")
 
-
 class EncounterResponse(BaseModel):
     id: int
     d100_min: int

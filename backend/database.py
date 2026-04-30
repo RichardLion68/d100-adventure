@@ -42,10 +42,12 @@ def init_db():
     from data.seed_data.weapons import seed_weapons
     from data.seed_data.items import seed_items
     from data.seed_data.encounter import seed_encounters
-    #from data.seed_data.boosts import seed_boosts
+    from data.seed_data.boosts import seed_boosts
+    from data.seed_data.curses import seed_curses
 
     seed_armor()
     seed_weapons()
     seed_items()
     seed_encounters()
-    #seed_boosts()
+    seed_boosts()
+    seed_curses()
