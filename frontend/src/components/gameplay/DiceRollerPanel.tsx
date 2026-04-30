@@ -199,9 +199,10 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
             ...prev.rollHistory,
           ].slice(0, 10),
         }));
+        onRollComplete?.(finalResult, dieType);
       }, ANIMATION_DURATION);
     },
-    [clearAnimation],
+    [clearAnimation, onRollComplete],
   );
 
   const handleRoll = useCallback(() => {

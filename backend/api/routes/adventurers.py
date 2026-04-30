@@ -721,6 +721,14 @@ class EquipRequest(BaseModel):
     }
 
 
+class HPAdjustmentRequest(BaseModel):
+    adjustment: int = Field(..., description="Amount to adjust HP by (positive for heal, negative for damage)")
+
+    model_config = {
+        "extra": "ignore"
+    }
+
+
 @router.put("/{adventurer_id}", response_model=AdventurerResponse)
 def update_adventurer(adventurer_id: str, adventurer_data: AdventurerUpdate, db: Session = Depends(get_db)):
     """Update an existing adventurer."""
@@ -1297,3 +1305,94 @@ def remove_belt_item(adventurer_id: str, item_id: str, db: Session = Depends(get
     db.commit()
 
     return {"message": "Belt item removed successfully"}
+
+
+@router.patch("/{adventurer_id}/hp", response_model=AdventurerResponse)
+def adjust_adventurer_hp(adventurer_id: str, hp_data: HPAdjustmentRequest, db: Session = Depends(get_db)):
+    """Adjust an adventurer's HP by a positive or negative amount. HP will be clamped between 0 and base health_points."""
+    from models.equipped_item import EquippedItem
+
+    adventurer = db.query(Adventurer).filter(Adventurer.id == adventurer_id).first()
+    
+    if not adventurer:
+        raise HTTPException(status_code=404, detail="Adventurer not found")
+
+    # Calculate new HP value with bounds
+    new_hp = adventurer.health_points_adjusted + hp_data.adjustment
+    
+    # Clamp to valid range (0 up to base health_points)
+    new_hp = max(0, min(new_hp, adventurer.health_points))
+    
+    adventurer.health_points_adjusted = new_hp
+    
+    db.commit()
+    db.refresh(adventurer)
+
+    # Get updated skills
+    skills = db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer.id).all()
+    skill_list = [SkillResponse(skill=skill.skill, rank=skill.value, experience_tracks=skill.experience_tracks) for skill in skills]
+
+    # Get equipped items with damage tracks
+    equipped_items = {ei.slot: ei for ei in db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer.id).all()}
+
+    return AdventurerResponse(
+        id=adventurer.id,
+        first_name=adventurer.first_name,
+        last_name=adventurer.last_name,
+        descriptor=adventurer.descriptor,
+        race=adventurer.race,
+        hero_path=adventurer.hero_path,
+        characteristics=CharacteristicScores(
+            strength=adventurer.strength,
+            dexterity=adventurer.dexterity,
+            intelligence=adventurer.intelligence,
+            primary_characteristic=adventurer.primary_characteristic,
+            health_points=adventurer.health_points,
+            health_points_adjusted=adventurer.health_points_adjusted,
+            strength_experience_tracks=adventurer.strength_experience_tracks,
+            dexterity_experience_tracks=adventurer.dexterity_experience_tracks,
+            intelligence_experience_tracks=adventurer.intelligence_experience_tracks,
+            mighty_blow_enabled=adventurer.mighty_blow_enabled,
+            perfect_aim_enabled=adventurer.perfect_aim_enabled,
+            spell_caster_enabled=adventurer.spell_caster_enabled
+        ),
+        skills=skill_list,
+        reputation=adventurer.reputation,
+        fate=adventurer.fate,
+        life=adventurer.life,
+        lawless_points=adventurer.lawless_points,
+        guild=adventurer.guild,
+        dual_wield=adventurer.dual_wield,
+        gold=adventurer.gold,
+        oil_count=adventurer.oil_count,
+        food_count=adventurer.food_count,
+        picks_count=adventurer.picks_count,
+        keys_count=adventurer.keys_count,
+        levers_count=adventurer.levers_count,
+        poison_count=adventurer.poison_count,
+        disease_count=adventurer.disease_count,
+        armor_head=get_equipped_item_response(adventurer.armor_head_id, db),
+        armor_back=get_equipped_item_response(adventurer.armor_back_id, db),
+        armor_torso=get_equipped_item_response(adventurer.armor_torso_id, db),
+        armor_arms=get_equipped_item_response(adventurer.armor_arms_id, db),
+        armor_hands=get_equipped_item_response(adventurer.armor_hands_id, db),
+        armor_main_hand=get_equipped_item_response(adventurer.armor_main_hand_id, db),
+        armor_off_hand=get_equipped_item_response(adventurer.armor_off_hand_id, db),
+        armor_waist=get_equipped_item_response(adventurer.armor_waist_id, db),
+        armor_legs=get_equipped_item_response(adventurer.armor_legs_id, db),
+        armor_feet=get_equipped_item_response(adventurer.armor_feet_id, db),
+        armor_head_damage_tracks=equipped_items.get(ArmorSlot.head, EquippedItem()).damage_tracks or 0,
+        armor_back_damage_tracks=equipped_items.get(ArmorSlot.back, EquippedItem()).damage_tracks or 0,
+        armor_torso_damage_tracks=equipped_items.get(ArmorSlot.torso, EquippedItem()).damage_tracks or 0,
+        armor_arms_damage_tracks=equipped_items.get(ArmorSlot.arms, EquippedItem()).damage_tracks or 0,
+        armor_hands_damage_tracks=equipped_items.get(ArmorSlot.hands, EquippedItem()).damage_tracks or 0,
+        armor_main_hand_damage_tracks=equipped_items.get(ArmorSlot.main_hand, EquippedItem()).damage_tracks or 0,
+        armor_off_hand_damage_tracks=equipped_items.get(ArmorSlot.off_hand, EquippedItem()).damage_tracks or 0,
+        armor_waist_damage_tracks=equipped_items.get(ArmorSlot.waist, EquippedItem()).damage_tracks or 0,
+        armor_legs_damage_tracks=equipped_items.get(ArmorSlot.legs, EquippedItem()).damage_tracks or 0,
+        armor_feet_damage_tracks=equipped_items.get(ArmorSlot.feet, EquippedItem()).damage_tracks or 0,
+        belt_items=get_belt_items_response(adventurer.id, db),
+        equipment_backpack=get_equipment_backpack_response(adventurer.id, db),
+        item_backpack=get_item_backpack_response(adventurer.id, db),
+        created_at=adventurer.created_at.isoformat()
+    )

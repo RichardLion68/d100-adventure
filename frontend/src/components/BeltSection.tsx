@@ -115,12 +115,76 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
     setDragOverSlot(null);
   };
 
-  const handleDrop = (e: React.DragEvent, slot: number) => {
+  const handleDrop = async (e: React.DragEvent, slot: number) => {
     e.preventDefault();
     setDragOverSlot(null);
-    const itemId = e.dataTransfer.getData("text/plain");
     const itemInSlot = beltItems.find((b) => b.slot === slot);
-    if (itemId && !itemInSlot) {
+
+    if (itemInSlot) {
+      return;
+    }
+
+    // First check if we're dropping an item from Item Backpack (JSON format)
+    const jsonData = e.dataTransfer.getData("application/json");
+    if (jsonData) {
+      try {
+        const data = JSON.parse(jsonData);
+        if (data.itemType === "item") {
+          // Add new item to belt from backpack
+          setIsAdding(true);
+          const response = await fetch(
+            `/api/adventurers/${adventurerId}/belt-items`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                slot: slot,
+                item_name: data.name,
+              }),
+            },
+          );
+
+          if (response.ok) {
+            // Decrement quantity in item backpack
+            const newQty = data.currentQuantity - 1;
+            if (newQty < 1) {
+              // Remove item completely if quantity reaches 0
+              await fetch(
+                `/api/adventurers/${adventurerId}/item-backpack/${data.slot}`,
+                {
+                  method: "DELETE",
+                },
+              );
+            } else {
+              // Update quantity
+              await fetch(
+                `/api/adventurers/${adventurerId}/item-backpack/${data.slot}`,
+                {
+                  method: "PUT",
+                  headers: {
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    quantity: newQty,
+                  }),
+                },
+              );
+            }
+            onBeltChange?.();
+          }
+          setIsAdding(false);
+          return;
+        }
+      } catch (error) {
+        console.error("Error parsing drag data:", error);
+      }
+    }
+
+    // Otherwise check for moving existing belt item (plain text format)
+    const itemId = e.dataTransfer.getData("text/plain");
+    if (itemId) {
       handleMoveItem(itemId, slot);
     }
   };

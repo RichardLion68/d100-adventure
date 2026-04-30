@@ -36,3 +36,19 @@ def get_all_items(db: Session = Depends(get_db)) -> list[ItemsResponse]:
     """Get all Items entries from the db"""
     all_items = db.query(Items).all()
     return [ItemsResponse.model_validate(item) for item in all_items]
+
+
+@router.get("/roll/{roll_value}", response_model=ItemsResponse)
+def get_item_by_roll(roll_value: int, db: Session = Depends(get_db)) -> ItemsResponse:
+    """
+    Retrieve an item based on a d100 roll value.
+    """
+    item = db.query(Items).filter(
+        Items.d100_min <= roll_value,
+        Items.d100_max >= roll_value
+    ).first()
+    
+    if not item:
+        raise HTTPException(status_code=404, detail=f"No item found for roll value {roll_value}")
+    
+    return ItemsResponse.model_validate(item)

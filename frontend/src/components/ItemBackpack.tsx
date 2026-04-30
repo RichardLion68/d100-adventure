@@ -12,10 +12,12 @@ export interface ItemBackpackSlot {
 
 // Drag data shape for items from the Items table
 export interface ItemDragData {
-  id: number;         // item_template_id
+  id: number; // item_template_id
   name: string;
   gold_value: number;
   itemType: "item";
+  slot: number;
+  currentQuantity: number;
 }
 
 interface ItemBackpackProps {
@@ -41,7 +43,9 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
     e.preventDefault();
     setIsDragOver(false);
     try {
-      const data = JSON.parse(e.dataTransfer.getData("application/json")) as ItemDragData;
+      const data = JSON.parse(
+        e.dataTransfer.getData("application/json"),
+      ) as ItemDragData;
       if (data.itemType !== "item") {
         showNotif("Only non-equipment items can be stored here.");
         return;
@@ -61,7 +65,9 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
     if (newQty < 1) {
       await del(`/adventurers/${adventurerId}/item-backpack/${slot}`);
     } else {
-      await put(`/adventurers/${adventurerId}/item-backpack/${slot}`, { quantity: newQty });
+      await put(`/adventurers/${adventurerId}/item-backpack/${slot}`, {
+        quantity: newQty,
+      });
     }
     onRefresh();
   };
@@ -78,12 +84,17 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
       style={{
         background: "var(--surface)",
         borderRadius: "12px",
-        border: isDragOver ? "2px dashed var(--accent)" : "1px solid var(--border-light)",
+        border: isDragOver
+          ? "2px dashed var(--accent)"
+          : "1px solid var(--border-light)",
         padding: "20px",
         boxShadow: "var(--shadow)",
         transition: "border 0.15s",
       }}
-      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setIsDragOver(true);
+      }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
     >
@@ -103,7 +114,14 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
         }}
       >
         <span>🎒 Item Backpack</span>
-        <span style={{ fontSize: "0.7rem", color: "var(--text-secondary)", textTransform: "none", fontWeight: 500 }}>
+        <span
+          style={{
+            fontSize: "0.7rem",
+            color: "var(--text-secondary)",
+            textTransform: "none",
+            fontWeight: 500,
+          }}
+        >
           {usedSlots}/15 slots used
         </span>
       </h3>
@@ -140,27 +158,134 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
         </div>
       ) : (
         <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8rem" }}>
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              fontSize: "0.8rem",
+            }}
+          >
             <thead>
-              <tr style={{ color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.5px", fontSize: "0.65rem" }}>
-                <th style={{ padding: "6px 8px", textAlign: "left", fontWeight: 700 }}>Qty</th>
-                <th style={{ padding: "6px 8px", textAlign: "left", fontWeight: 700 }}>Item Name</th>
-                <th style={{ padding: "6px 8px", textAlign: "left", fontWeight: 700 }}>GP Each</th>
-                <th style={{ padding: "6px 8px", textAlign: "left", fontWeight: 700 }}></th>
+              <tr
+                style={{
+                  color: "var(--text-secondary)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  fontSize: "0.65rem",
+                }}
+              >
+                <th
+                  style={{
+                    padding: "6px 8px",
+                    textAlign: "left",
+                    fontWeight: 700,
+                  }}
+                >
+                  Qty
+                </th>
+                <th
+                  style={{
+                    padding: "6px 8px",
+                    textAlign: "left",
+                    fontWeight: 700,
+                  }}
+                >
+                  Item Name
+                </th>
+                <th
+                  style={{
+                    padding: "6px 8px",
+                    textAlign: "left",
+                    fontWeight: 700,
+                  }}
+                >
+                  GP Each
+                </th>
+                <th
+                  style={{
+                    padding: "6px 8px",
+                    textAlign: "left",
+                    fontWeight: 700,
+                  }}
+                ></th>
               </tr>
             </thead>
             <tbody>
               {slots.map((s) => (
-                <tr key={s.id} style={{ borderTop: "1px solid var(--border-light)", background: "var(--surface-raised)" }}>
-                  <td style={{ padding: "8px", fontFamily: "var(--mono)", fontWeight: 700, color: "var(--text-h)" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                      <button onClick={() => adjustQty(s.slot, -1, s.quantity)} style={qtyBtnStyle}>−</button>
-                      <span style={{ minWidth: "24px", textAlign: "center" }}>{s.quantity}</span>
-                      <button onClick={() => adjustQty(s.slot, 1, s.quantity)} style={qtyBtnStyle}>+</button>
+                <tr
+                  key={s.id}
+                  draggable
+                  onDragStart={(e) => {
+                    const dragData: ItemDragData = {
+                      id: s.item_template_id,
+                      name: s.item_name,
+                      gold_value: s.gold_value,
+                      itemType: "item",
+                      slot: s.slot,
+                      currentQuantity: s.quantity,
+                    };
+                    e.dataTransfer.setData(
+                      "application/json",
+                      JSON.stringify(dragData),
+                    );
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  style={{
+                    borderTop: "1px solid var(--border-light)",
+                    background: "var(--surface-raised)",
+                    cursor: "grab",
+                  }}
+                >
+                  <td
+                    style={{
+                      padding: "8px",
+                      fontFamily: "var(--mono)",
+                      fontWeight: 700,
+                      color: "var(--text-h)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "4px",
+                      }}
+                    >
+                      <button
+                        onClick={() => adjustQty(s.slot, -1, s.quantity)}
+                        style={qtyBtnStyle}
+                      >
+                        −
+                      </button>
+                      <span style={{ minWidth: "24px", textAlign: "center" }}>
+                        {s.quantity}
+                      </span>
+                      <button
+                        onClick={() => adjustQty(s.slot, 1, s.quantity)}
+                        style={qtyBtnStyle}
+                      >
+                        +
+                      </button>
                     </div>
                   </td>
-                  <td style={{ padding: "8px", fontWeight: 600, color: "var(--text-h)" }}>{s.item_name}</td>
-                  <td style={{ padding: "8px", color: "var(--gold)", fontFamily: "var(--mono)" }}>{s.gold_value}</td>
+                  <td
+                    style={{
+                      padding: "8px",
+                      fontWeight: 600,
+                      color: "var(--text-h)",
+                    }}
+                  >
+                    {s.item_name}
+                  </td>
+                  <td
+                    style={{
+                      padding: "8px",
+                      color: "var(--gold)",
+                      fontFamily: "var(--mono)",
+                    }}
+                  >
+                    {s.gold_value}
+                  </td>
                   <td style={{ padding: "8px" }}>
                     <button
                       onClick={() => handleRemove(s.slot)}
@@ -174,8 +299,14 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
                         color: "var(--text-secondary)",
                         cursor: "pointer",
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--health)"; e.currentTarget.style.borderColor = "var(--health)"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-secondary)"; e.currentTarget.style.borderColor = "var(--border)"; }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.color = "var(--health)";
+                        e.currentTarget.style.borderColor = "var(--health)";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.color = "var(--text-secondary)";
+                        e.currentTarget.style.borderColor = "var(--border)";
+                      }}
                     >
                       ✕
                     </button>
@@ -187,8 +318,16 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
         </div>
       )}
 
-      <p style={{ margin: "12px 0 0", fontSize: "0.7rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
-        Drag items (potions, food, keys, etc.) here to store them. Up to 15 unique item types.
+      <p
+        style={{
+          margin: "12px 0 0",
+          fontSize: "0.7rem",
+          color: "var(--text-secondary)",
+          fontStyle: "italic",
+        }}
+      >
+        Drag items (potions, food, keys, etc.) here to store them. Up to 15
+        unique item types.
       </p>
     </div>
   );

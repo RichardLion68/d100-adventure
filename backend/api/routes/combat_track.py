@@ -32,7 +32,8 @@ class CombatTrackResponse(BaseModel):
 
 
 class AddEncounterRequest(BaseModel):
-    d100_roll: int = Field(..., ge=1, le=100, description="d100 roll used to look up the encounter")
+    d100_roll: Optional[int] = Field(None, ge=1, le=100, description="d100 roll used to look up the encounter")
+    encounter_id: Optional[int] = Field(None, description="Direct encounter ID (alternative to d100_roll)")
 
 
 class UpdateRewardRequest(BaseModel):
@@ -75,12 +76,19 @@ def add_combat_entry(adventurer_id: str, body: AddEncounterRequest, db: Session 
     if not adventurer:
         raise HTTPException(status_code=404, detail="Adventurer not found")
 
-    encounter = db.query(Encounter).filter(
-        Encounter.d100_min <= body.d100_roll,
-        Encounter.d100_max >= body.d100_roll,
-    ).first()
-    if not encounter:
-        raise HTTPException(status_code=404, detail=f"No encounter found for roll {body.d100_roll}")
+    if body.encounter_id is not None:
+        encounter = db.query(Encounter).filter(Encounter.id == body.encounter_id).first()
+        if not encounter:
+            raise HTTPException(status_code=404, detail=f"No encounter found with id {body.encounter_id}")
+    elif body.d100_roll is not None:
+        encounter = db.query(Encounter).filter(
+            Encounter.d100_min <= body.d100_roll,
+            Encounter.d100_max >= body.d100_roll,
+        ).first()
+        if not encounter:
+            raise HTTPException(status_code=404, detail=f"No encounter found for roll {body.d100_roll}")
+    else:
+        raise HTTPException(status_code=422, detail="Either d100_roll or encounter_id must be provided")
 
     kill_table_str = format_kill_options(encounter.kill_options or [])
 
@@ -95,6 +103,7 @@ def add_combat_entry(adventurer_id: str, body: AddEncounterRequest, db: Session 
         kill_table=kill_table_str,
         abilities=encounter.abilities or "",
         reward="",
+        reward_applied=False,
     )
     db.add(entry)
     db.commit()

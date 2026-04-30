@@ -14,3 +14,12 @@ class RollResult(BaseModel):
     success: Optional[bool]
 
     model_config = {"from_attributes": True}
+
+
+class MonsterReactionResult(BaseModel):
+    escapes_attempted: bool
+    raw: int
+    description: str
+    bonus_attack: int = 0
+
+    model_config = {"from_attributes": True}
