@@ -3,7 +3,10 @@ from .combat_track import CombatTrack
 from .adventurer_skill import AdventurerSkill
 from .armor import Armor
 from .boosts import Boost
+from .curses import Curse
+from .doors import Door
 from .encounter import Encounter
+from .find import Find
 from .items import Items
 from .roll import Roll
 from .weapons import Weapon
@@ -11,6 +14,7 @@ from .equipped_item import EquippedItem
 from .belt_item import BeltItem
 from .equipment_backpack import EquipmentBackpackItem
 from .item_backpack import ItemBackpackSlot
+from .needed import Needed
 
 __all__ = [
     "Adventurer",
@@ -18,7 +22,10 @@ __all__ = [
     "AdventurerSkill",
     "Armor",
     "Boost",
+    "Curse",
+    "Door",
     "Encounter",
+    "Find",
     "Items",
     "Roll",
     "Weapon",
@@ -26,4 +33,5 @@ __all__ = [
     "BeltItem",
     "EquipmentBackpackItem",
     "ItemBackpackSlot",
+    "Needed",
 ]

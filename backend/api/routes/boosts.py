@@ -15,7 +15,7 @@ router = APIRouter()
 class Effects(BaseModel):
     type: str = Field(..., description="Type of the boost to be applied.")
     stat: Optional[str] = Field(None, description="The stat to be modified.")
-    value: Optional[Union[int, str]] = Field(None, description="The amount of the modifier to be applied")
+    value: Optional[int] = Field(None, description="The amount of the modifier to be applied")
     duration: Optional[str] = Field(None, description="The duration, if any, for the applied boost.")
     table: Optional[str] = Field(None, description="The table from which a roll must be made.")
     quantity: Optional[int] = Field(None, description="The number of items to roll on the table.")
