@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from database import init_db
-from api.routes import rolls, adventurers, armor, boosts, hero_path_config, weapons, items, encounter, equipment_backpack, item_backpack, combat_track, curses, doors, find, needed
+from api.routes import rolls, adventurers, armor, boosts, hero_path_config, weapons, items, encounter, equipment_backpack, item_backpack, combat_track, curses, doors, find, needed, maps
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -44,6 +44,7 @@ app.include_router(equipment_backpack.router, prefix="/api/adventurers", tags=["
 app.include_router(item_backpack.router, prefix="/api/adventurers", tags=["item-backpack"])
 app.include_router(combat_track.router, prefix="/api/adventurers", tags=["combat-track"])
 app.include_router(needed.router, prefix="/api/needed", tags=["needed"])
+app.include_router(maps.router, prefix="/api/maps", tags=["maps"])
 
 # Routes needed for character creation
 app.include_router(hero_path_config.router, prefix="/api/hero-paths", tags=["hero-paths"])

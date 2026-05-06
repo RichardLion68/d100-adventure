@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CharacterDisplay } from "./CharacterDisplay";
 import { GamePlayPage } from "./GamePlayPage";
 import { CombatTrackPage } from "./CombatTrackPage";
+import { DungeonMapPage } from "./dungeon/DungeonMapPage";
 import { get } from "../api/client";
 import type { Adventurer } from "./CharacterDisplay";
+import "./dungeon/DungeonMap.css";
 
 interface GameHubProps {
   adventurer: Adventurer;
@@ -102,24 +104,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         )}
 
         {activeTab === "dungeon" && (
-          <div className="tab-placeholder">
-            <h2>Dungeon</h2>
-            <p>Dungeon exploration and mapping coming soon.</p>
-            <div className="placeholder-content">
-              <div className="placeholder-card">
-                <h3>Map</h3>
-                <p>Visual dungeon map and layout</p>
-              </div>
-              <div className="placeholder-card">
-                <h3>Encounters</h3>
-                <p>Track discovered encounters and rooms</p>
-              </div>
-              <div className="placeholder-card">
-                <h3>Loot Found</h3>
-                <p>Record items and treasure discovered</p>
-              </div>
-            </div>
-          </div>
+          <DungeonMapPage adventurerId={currentAdventurer.id} />
         )}
 
         {activeTab === "calendar" && (

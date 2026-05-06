@@ -49,6 +49,9 @@ async function request<T>(
       return Promise.reject(apiError);
     }
 
+    if (response.status === 204 || response.headers.get("content-length") === "0") {
+      return undefined as T;
+    }
     return await response.json();
   } catch (error) {
     clearTimeout(timeoutId);
