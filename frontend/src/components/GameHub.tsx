@@ -104,7 +104,11 @@ export const GameHub: React.FC<GameHubProps> = ({
         )}
 
         {activeTab === "dungeon" && (
-          <DungeonMapPage adventurerId={currentAdventurer.id} />
+          <DungeonMapPage
+            adventurerId={currentAdventurer.id}
+            adventurer={currentAdventurer}
+            onAdventurerUpdate={refreshAdventurer}
+          />
         )}
 
         {activeTab === "calendar" && (

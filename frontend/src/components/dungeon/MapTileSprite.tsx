@@ -9,9 +9,9 @@ const COLOR_LABELS: Record<ColorType, string> = {
 
 const COLOR_BORDER: Record<ColorType, string> = {
   yellow: "#d4a017",
-  red:    "#c0392b",
-  green:  "#27ae60",
-  blue:   "#2980b9",
+  red: "#c0392b",
+  green: "#27ae60",
+  blue: "#2980b9",
 };
 
 interface MapTileSpriteProps {
@@ -22,6 +22,7 @@ interface MapTileSpriteProps {
   showLabel?: boolean;
   className?: string;
   style?: React.CSSProperties;
+  onClick?: () => void;
 }
 
 export const MapTileSprite: React.FC<MapTileSpriteProps> = ({
@@ -31,6 +32,7 @@ export const MapTileSprite: React.FC<MapTileSpriteProps> = ({
   showLabel = false,
   className,
   style,
+  onClick,
 }) => {
   return (
     <div
@@ -43,8 +45,10 @@ export const MapTileSprite: React.FC<MapTileSpriteProps> = ({
         border: `2px solid ${COLOR_BORDER[colorType]}`,
         borderRadius: 3,
         flexShrink: 0,
+        cursor: onClick ? "pointer" : undefined,
         ...style,
       }}
+      onClick={onClick}
     >
       <img
         src={`/tiles/${tileNumber}.png`}

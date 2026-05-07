@@ -3,11 +3,25 @@ import { put } from "../../api/client";
 
 export type DieType = "d100" | "d10" | "d6";
 
+export interface RollHistoryEntry {
+  dieType: DieType;
+  result: number;
+  tensDigit?: number;
+  onesDigit?: number;
+  timestamp: number;
+}
+
 interface DiceRollerPanelProps {
   adventurerId: string;
   fate: number;
   onFateUpdated: () => void;
-  onRollComplete?: (result: number, dieType: DieType) => void;
+  onRollComplete?: (
+    result: number,
+    dieType: DieType,
+    isFateReRoll?: boolean,
+  ) => void;
+  externalRollHistory?: RollHistoryEntry[];
+  onEffectiveResultChange?: (effectiveResult: number) => void;
 }
 
 interface RollState {
@@ -16,13 +30,7 @@ interface RollState {
   onesDigit: number | null;
   singleResult: number | null;
   isRolling: boolean;
-  rollHistory: Array<{
-    dieType: DieType;
-    result: number;
-    tensDigit?: number;
-    onesDigit?: number;
-    timestamp: number;
-  }>;
+  rollHistory: RollHistoryEntry[];
 }
 
 const ANIMATION_DURATION = 1500;
@@ -50,15 +58,18 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   fate,
   onFateUpdated,
   onRollComplete,
+  externalRollHistory,
+  onEffectiveResultChange,
 }) => {
   const [selectedDie, setSelectedDie] = useState<DieType>("d100");
+  const [modifier, setModifier] = useState<number>(0);
   const [rollState, setRollState] = useState<RollState>({
     dieType: "d100",
     tensDigit: null,
     onesDigit: null,
     singleResult: null,
     isRolling: false,
-    rollHistory: [],
+    rollHistory: externalRollHistory ?? [],
   });
   const [displayTens, setDisplayTens] = useState<number | null>(null);
   const [displayOnes, setDisplayOnes] = useState<number | null>(null);
@@ -66,9 +77,22 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   const [reRollingDigit, setReRollingDigit] = useState<"tens" | "ones" | null>(
     null,
   );
+  const [reRollingSingle, setReRollingSingle] = useState<"d10" | "d6" | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync external roll history into internal state when it changes from outside
+  useEffect(() => {
+    if (externalRollHistory && externalRollHistory.length > 0) {
+      setRollState((prev) => ({
+        ...prev,
+        rollHistory: externalRollHistory,
+      }));
+    }
+  }, [externalRollHistory]);
 
   const clearAnimation = useCallback(() => {
     if (intervalRef.current) {
@@ -120,8 +144,8 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
 
         if (!isReRoll) {
           const result = computeD100(finalTens, finalOnes);
-          const historyEntry = {
-            dieType: "d100" as const,
+          const historyEntry: RollHistoryEntry = {
+            dieType: "d100",
             result,
             tensDigit: finalTens,
             onesDigit: finalOnes,
@@ -135,15 +159,15 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
             isRolling: false,
             rollHistory: [historyEntry, ...prev.rollHistory].slice(0, 10),
           }));
-          onRollComplete?.(result, "d100");
+          onRollComplete?.(result, "d100", false);
         } else {
           setRollState((prev) => {
             const result = computeD100(
               reRollDigit === "tens" ? finalTens : (prev.tensDigit ?? 0),
               reRollDigit === "ones" ? finalOnes : (prev.onesDigit ?? 0),
             );
-            const historyEntry = {
-              dieType: "d100" as const,
+            const historyEntry: RollHistoryEntry = {
+              dieType: "d100",
               result,
               tensDigit:
                 reRollDigit === "tens" ? finalTens : (prev.tensDigit ?? 0),
@@ -151,7 +175,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
                 reRollDigit === "ones" ? finalOnes : (prev.onesDigit ?? 0),
               timestamp: Date.now(),
             };
-            onRollComplete?.(result, "d100");
+            onRollComplete?.(result, "d100", true);
             return {
               ...prev,
               tensDigit: reRollDigit === "tens" ? finalTens : prev.tensDigit,
@@ -167,11 +191,16 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   );
 
   const animateSingle = useCallback(
-    (finalResult: number, dieType: "d10" | "d6") => {
+    (finalResult: number, dieType: "d10" | "d6", isReRoll = false) => {
       clearAnimation();
       setError(null);
-      setRollState((prev) => ({ ...prev, isRolling: true }));
-      setDisplaySingle(null);
+
+      if (!isReRoll) {
+        setRollState((prev) => ({ ...prev, isRolling: true }));
+        setDisplaySingle(null);
+      } else {
+        setReRollingSingle(dieType);
+      }
 
       intervalRef.current = setInterval(() => {
         if (dieType === "d10") {
@@ -184,6 +213,8 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
       timeoutRef.current = setTimeout(() => {
         clearAnimation();
         setDisplaySingle(finalResult);
+        setReRollingSingle(null);
+
         setRollState((prev) => ({
           ...prev,
           tensDigit: null,
@@ -199,14 +230,14 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
             ...prev.rollHistory,
           ].slice(0, 10),
         }));
-        onRollComplete?.(finalResult, dieType);
+        onRollComplete?.(finalResult, dieType, isReRoll);
       }, ANIMATION_DURATION);
     },
     [clearAnimation, onRollComplete],
   );
 
   const handleRoll = useCallback(() => {
-    if (rollState.isRolling || reRollingDigit) return;
+    if (rollState.isRolling || reRollingDigit || reRollingSingle) return;
 
     if (selectedDie === "d100") {
       const tens = rollD10();
@@ -223,6 +254,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
     selectedDie,
     rollState.isRolling,
     reRollingDigit,
+    reRollingSingle,
     animateD100,
     animateSingle,
   ]);
@@ -233,7 +265,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
         setError("Not enough Fate points to re-roll.");
         return;
       }
-      if (rollState.isRolling || reRollingDigit) return;
+      if (rollState.isRolling || reRollingDigit || reRollingSingle) return;
       if (rollState.tensDigit === null || rollState.onesDigit === null) return;
 
       setError(null);
@@ -257,11 +289,55 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
         setReRollingDigit(null);
       }
     },
-    [fate, rollState, reRollingDigit, adventurerId, onFateUpdated, animateD100],
+    [
+      fate,
+      rollState,
+      reRollingDigit,
+      reRollingSingle,
+      adventurerId,
+      onFateUpdated,
+      animateD100,
+    ],
   );
 
+  const handleSingleReRoll = useCallback(async () => {
+    if (fate < 1) {
+      setError("Not enough Fate points to re-roll.");
+      return;
+    }
+    if (rollState.isRolling || reRollingDigit || reRollingSingle) return;
+    if (rollState.singleResult === null) return;
+
+    const dieType = selectedDie === "d10" ? "d10" : "d6";
+
+    setError(null);
+    setReRollingSingle(dieType);
+
+    try {
+      // Deduct 1 fate point via API
+      await put(`/adventurers/${adventurerId}`, { fate: fate - 1 });
+      onFateUpdated();
+
+      // Perform the re-roll
+      const newResult = dieType === "d10" ? rollD10Standalone() : rollD6();
+      animateSingle(newResult, dieType, true);
+    } catch {
+      setError("Failed to deduct Fate point. Please try again.");
+      setReRollingSingle(null);
+    }
+  }, [
+    fate,
+    selectedDie,
+    rollState,
+    reRollingDigit,
+    reRollingSingle,
+    adventurerId,
+    onFateUpdated,
+    animateSingle,
+  ]);
+
   const switchDie = (die: DieType) => {
-    if (rollState.isRolling || reRollingDigit) return;
+    if (rollState.isRolling || reRollingDigit || reRollingSingle) return;
     setSelectedDie(die);
     setError(null);
     setRollState((prev) => ({
@@ -283,7 +359,48 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
       ? computeD100(rollState.tensDigit, rollState.onesDigit)
       : rollState.singleResult;
 
-  const canReRoll = fate >= 1 && !rollState.isRolling && !reRollingDigit;
+  const effectiveResult =
+    currentResult !== null ? Math.max(1, currentResult + modifier) : null;
+
+  // Notify parent about effective result changes (for d100 lookups)
+  const prevEffectiveRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (
+      onEffectiveResultChange &&
+      effectiveResult !== null &&
+      effectiveResult !== prevEffectiveRef.current
+    ) {
+      prevEffectiveRef.current = effectiveResult;
+      onEffectiveResultChange(effectiveResult);
+    }
+  }, [effectiveResult, onEffectiveResultChange]);
+
+  const canReRoll =
+    fate >= 1 && !rollState.isRolling && !reRollingDigit && !reRollingSingle;
+
+  // Use external roll history if provided, otherwise use internal
+  const displayedHistory = externalRollHistory ?? rollState.rollHistory;
+
+  const handleModifierDecrease = () => {
+    setModifier((prev) => prev - 1);
+  };
+
+  const handleModifierIncrease = () => {
+    setModifier((prev) => prev + 1);
+  };
+
+  const handleModifierReset = () => {
+    setModifier(0);
+  };
+
+  const handleModifierInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = parseInt(e.target.value, 10);
+    if (!isNaN(val)) {
+      setModifier(val);
+    } else if (e.target.value === "" || e.target.value === "-") {
+      setModifier(0);
+    }
+  };
 
   return (
     <div className="dice-roller-panel">
@@ -294,7 +411,9 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
             key={die}
             className={`dice-tab ${selectedDie === die ? "active" : ""}`}
             onClick={() => switchDie(die)}
-            disabled={rollState.isRolling || !!reRollingDigit}
+            disabled={
+              rollState.isRolling || !!reRollingDigit || !!reRollingSingle
+            }
           >
             {die.toUpperCase()}
           </button>
@@ -352,33 +471,104 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
               !rollState.isRolling &&
               !reRollingDigit && (
                 <div className="d100-result">
-                  <span className="result-number">{currentResult}</span>
-                  <span className="result-label">Result</span>
+                  <span className="result-number">
+                    {effectiveResult !== null ? effectiveResult : currentResult}
+                  </span>
+                  <span className="result-label">
+                    {modifier !== 0
+                      ? `Result (${currentResult}${
+                          modifier > 0 ? "+" : ""
+                        }${modifier})`
+                      : "Result"}
+                  </span>
                 </div>
               )}
           </div>
         ) : (
           <div className="single-die-display">
-            <div className="die-face large">
+            <div
+              className={`die-face large ${canReRoll && rollState.singleResult !== null ? "re-rollable" : ""} ${reRollingSingle !== null ? "re-rolling" : ""}`}
+              onClick={() =>
+                canReRoll &&
+                rollState.singleResult !== null &&
+                handleSingleReRoll()
+              }
+              title={
+                canReRoll && rollState.singleResult !== null
+                  ? `Re-roll ${selectedDie.toUpperCase()} (costs 1 Fate)`
+                  : ""
+              }
+            >
               <span className="die-label">{selectedDie.toUpperCase()}</span>
               <span
-                className={`die-number ${rollState.isRolling ? "spinning" : ""}`}
+                className={`die-number ${rollState.isRolling || reRollingSingle !== null ? "spinning" : ""}`}
               >
                 {displaySingle !== null ? displaySingle : "—"}
               </span>
+              {canReRoll && rollState.singleResult !== null && (
+                <span className="re-roll-hint">↻</span>
+              )}
             </div>
           </div>
         )}
       </div>
 
+      {/* Modifier controls (d100 only, after a roll) */}
+      {selectedDie === "d100" && currentResult !== null && (
+        <div className="modifier-controls">
+          <span className="modifier-label">Modifier</span>
+          <div className="modifier-input-group">
+            <button
+              className="modifier-btn"
+              onClick={handleModifierDecrease}
+              disabled={rollState.isRolling || !!reRollingDigit}
+              title="Decrease modifier by 1"
+            >
+              −
+            </button>
+            <input
+              type="number"
+              className="modifier-input"
+              value={modifier}
+              onChange={handleModifierInput}
+              disabled={rollState.isRolling || !!reRollingDigit}
+            />
+            <button
+              className="modifier-btn"
+              onClick={handleModifierIncrease}
+              disabled={rollState.isRolling || !!reRollingDigit}
+              title="Increase modifier by 1"
+            >
+              +
+            </button>
+            <button
+              className="modifier-reset-btn"
+              onClick={handleModifierReset}
+              disabled={
+                rollState.isRolling || !!reRollingDigit || modifier === 0
+              }
+              title="Reset modifier to 0"
+            >
+              ↺
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Fate info */}
       <div className="fate-info">
         <span className="fate-badge">✨ Fate: {fate}</span>
-        {selectedDie === "d100" && (
+        {selectedDie === "d100" ? (
           <span className="re-roll-info">
             {fate >= 1
               ? "Click a digit die to re-roll it (costs 1 Fate)"
               : "Need at least 1 Fate to re-roll a digit"}
+          </span>
+        ) : (
+          <span className="re-roll-info">
+            {fate >= 1
+              ? `Click the die to re-roll it (costs 1 Fate)`
+              : "Need at least 1 Fate to re-roll"}
           </span>
         )}
       </div>
@@ -389,21 +579,23 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
       <button
         className="roll-button"
         onClick={handleRoll}
-        disabled={rollState.isRolling || !!reRollingDigit}
+        disabled={rollState.isRolling || !!reRollingDigit || !!reRollingSingle}
       >
-        {rollState.isRolling || reRollingDigit
+        {rollState.isRolling || reRollingDigit || reRollingSingle
           ? reRollingDigit
             ? `Re-rolling ${reRollingDigit}...`
-            : "Rolling..."
+            : reRollingSingle
+              ? `Re-rolling ${reRollingSingle.toUpperCase()}...`
+              : "Rolling..."
           : `Roll ${selectedDie.toUpperCase()}`}
       </button>
 
       {/* Roll history */}
-      {rollState.rollHistory.length > 0 && (
+      {displayedHistory.length > 0 && (
         <div className="roll-history">
           <h4>Recent Rolls</h4>
           <div className="history-list">
-            {rollState.rollHistory.map((roll, idx) => (
+            {displayedHistory.map((roll, idx) => (
               <div key={idx} className="history-item">
                 <span className="history-die">
                   {roll.dieType.toUpperCase()}

@@ -74,6 +74,40 @@ interface EncounterResult {
   abilities: string;
 }
 
+interface Quest {
+  id: number;
+  quest_name: string;
+  quest_description: string;
+  d100_min: number;
+  d100_max: number;
+  encounter_modifier: number;
+  quest_details: Array<{
+    quest_type: string;
+    item_type?: string[];
+    quantity?: number;
+    success_gold: number;
+    success_rep?: number;
+    failure_gold?: string;
+    failure_dex?: number;
+    failure_str?: number;
+    failure_int?: number;
+    area_type?: string[];
+    table?: string;
+    min_roll?: number;
+    failure_rep?: number;
+    failure_skill?: number;
+    treasure_table?: string[];
+    encounter_marker?: string;
+    item_rarity?: string;
+    monster_roll_min?: number;
+    monster_roll_max?: number;
+    special_rules?: string[];
+    objective_number?: number;
+    objective_type?: string;
+    roll_number?: number;
+  }>;
+}
+
 interface ActionLogEntry {
   id: string;
   timestamp: Date;
@@ -169,9 +203,21 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   adventurer,
   onAdventurerUpdate,
 }) => {
-  const [lastD100Roll, setLastD100Roll] = useState<number | null>(null);
-
   const storagePrefix = `gameplay-${adventurer.id}`;
+
+  const [lastD100Roll, setLastD100Roll] = useState<number | null>(() => {
+    try {
+      const stored = localStorage.getItem(`${storagePrefix}-lastD100Roll`);
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Track effective result (raw roll + modifier) for lookups
+  const [effectiveD100Roll, setEffectiveD100Roll] = useState<number | null>(
+    () => lastD100Roll,
+  );
 
   // Persisted rolled items - survive page navigation
   const [rolledArmor, setRolledArmor] = useState<Armor | null>(() => {
@@ -218,6 +264,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   });
   const [itemError, setItemError] = useState<string | null>(null);
   const [isFetchingItem, setIsFetchingItem] = useState(false);
+
+  const [rolledQuest, setRolledQuest] = useState<Quest | null>(() => {
+    try {
+      const stored = localStorage.getItem(`${storagePrefix}-rolledQuest`);
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [questError, setQuestError] = useState<string | null>(null);
+  const [isFetchingQuest, setIsFetchingQuest] = useState(false);
 
   const [draggedItem, setDraggedItem] = useState<DragItem | null>(null);
   const storageKey = `actionLog-${adventurer.id}`;
@@ -317,6 +374,38 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     }
   }, [rolledItem, storagePrefix]);
 
+  // Persist rolled quest
+  useEffect(() => {
+    try {
+      if (rolledQuest) {
+        localStorage.setItem(
+          `${storagePrefix}-rolledQuest`,
+          JSON.stringify(rolledQuest),
+        );
+      } else {
+        localStorage.removeItem(`${storagePrefix}-rolledQuest`);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [rolledQuest, storagePrefix]);
+
+  // Persist lastD100Roll
+  useEffect(() => {
+    try {
+      if (lastD100Roll !== null) {
+        localStorage.setItem(
+          `${storagePrefix}-lastD100Roll`,
+          JSON.stringify(lastD100Roll),
+        );
+      } else {
+        localStorage.removeItem(`${storagePrefix}-lastD100Roll`);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [lastD100Roll, storagePrefix]);
+
   const addActionLogEntry = useCallback(
     (message: string, type: ActionLogEntry["type"] = "info") => {
       const entry: ActionLogEntry = {
@@ -340,7 +429,8 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   }, [storageKey]);
 
   const handleRollComplete = useCallback(
-    (result: number, dieType: DieType) => {
+    (result: number, dieType: DieType, isFateReRoll?: boolean) => {
+      const suffix = isFateReRoll ? " (Fate re-roll)" : "";
       if (dieType === "d100") {
         setLastD100Roll(result);
         // Don't clear encounter/items during active combat
@@ -351,33 +441,36 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           setWeaponError(null);
           setRolledEncounter(null);
           setEncounterError(null);
+          setRolledQuest(null);
+          setQuestError(null);
           setRolledItem(null);
           setItemError(null);
         }
-        addActionLogEntry(`Rolled d100: ${result}`, "roll");
+        addActionLogEntry(`Rolled d100: ${result}${suffix}`, "roll");
       } else if (dieType === "d10") {
         setLastD10Roll(result);
-        addActionLogEntry(`Rolled d10: ${result}`, "roll");
+        addActionLogEntry(`Rolled d10: ${result}${suffix}`, "roll");
       } else if (dieType === "d6") {
         setLastD6Roll(result);
-        addActionLogEntry(`Rolled d6: ${result}`, "roll");
+        addActionLogEntry(`Rolled d6: ${result}${suffix}`, "roll");
       }
     },
     [addActionLogEntry, isCombatActive],
   );
 
   const handleGetEncounter = useCallback(async () => {
-    if (lastD100Roll === null) return;
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
     setIsFetchingEncounter(true);
     setEncounterError(null);
     setRolledEncounter(null);
     try {
       const encounter = await get<EncounterResult>(
-        `/encounters/roll/${lastD100Roll}`,
+        `/encounters/roll/${rollToUse}`,
       );
       setRolledEncounter(encounter);
       addActionLogEntry(
-        `Encounter: ${encounter.monster_name} (roll ${lastD100Roll})`,
+        `Encounter: ${encounter.monster_name} (roll ${rollToUse})`,
         "info",
       );
     } catch (err: unknown) {
@@ -389,14 +482,15 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingEncounter(false);
     }
-  }, [lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
 
   const handleGetArmor = useCallback(async () => {
-    if (lastD100Roll === null) return;
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
     setIsFetchingArmor(true);
     setArmorError(null);
     try {
-      const armor = await get<Armor>(`/armor/roll/${lastD100Roll}`);
+      const armor = await get<Armor>(`/armor/roll/${rollToUse}`);
 
       // Calculate initial damage tracks: roll 1-6, halve, round up
       const randomRoll = Math.floor(Math.random() * 6) + 1;
@@ -421,14 +515,15 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingArmor(false);
     }
-  }, [lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
 
   const handleGetWeapon = useCallback(async () => {
-    if (lastD100Roll === null) return;
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
     setIsFetchingWeapon(true);
     setWeaponError(null);
     try {
-      const weapon = await get<Weapon>(`/weapons/roll/${lastD100Roll}`);
+      const weapon = await get<Weapon>(`/weapons/roll/${rollToUse}`);
 
       // Calculate initial damage tracks: roll 1-6, halve, round up
       const randomRoll = Math.floor(Math.random() * 6) + 1;
@@ -457,19 +552,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingWeapon(false);
     }
-  }, [lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
 
   const handleGetItem = useCallback(async () => {
-    if (lastD100Roll === null) return;
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
     setIsFetchingItem(true);
     setItemError(null);
     try {
-      const item = await get<Item>(`/items/roll/${lastD100Roll}`);
+      const item = await get<Item>(`/items/roll/${rollToUse}`);
       setRolledItem(item);
-      addActionLogEntry(
-        `Found Item: ${item.name} (roll ${lastD100Roll})`,
-        "info",
-      );
+      addActionLogEntry(`Found Item: ${item.name} (roll ${rollToUse})`, "info");
     } catch (err: unknown) {
       const apiErr = err as { message?: string; detail?: string };
       const msg = apiErr.detail ?? apiErr.message ?? "Failed to fetch item";
@@ -479,7 +572,30 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingItem(false);
     }
-  }, [lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
+
+  const handleGetQuest = useCallback(async () => {
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
+    setIsFetchingQuest(true);
+    setQuestError(null);
+    setRolledQuest(null);
+    try {
+      const quest = await get<Quest>(`/quests/roll/${rollToUse}`);
+      setRolledQuest(quest);
+      addActionLogEntry(
+        `Quest: ${quest.quest_name} (roll ${rollToUse})`,
+        "info",
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      const msg = apiErr.detail ?? apiErr.message ?? "Failed to fetch quest";
+      setQuestError(msg);
+      addActionLogEntry(msg, "error");
+    } finally {
+      setIsFetchingQuest(false);
+    }
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
 
   const handleEquip = useCallback(
     (itemName: string, slotLabel: string, itemType?: string) => {
@@ -524,8 +640,11 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     },
     [addActionLogEntry, onAdventurerUpdate],
   );
+  const hasRecentRoll = effectiveD100Roll !== null;
 
-  const hasRecentRoll = lastD100Roll !== null;
+  const handleEffectiveResultChange = useCallback((effectiveResult: number) => {
+    setEffectiveD100Roll(effectiveResult);
+  }, []);
 
   return (
     <div className="gameplay-page">
@@ -679,6 +798,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           fate={adventurer.fate}
           onFateUpdated={onAdventurerUpdate}
           onRollComplete={handleRollComplete}
+          onEffectiveResultChange={handleEffectiveResultChange}
         />
 
         {/* Action buttons row */}
@@ -741,6 +861,19 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
             }
           >
             {isFetchingItem ? "Fetching..." : "🎒"}
+          </button>
+
+          <button
+            className="game-button primary"
+            onClick={handleGetQuest}
+            disabled={!hasRecentRoll || isFetchingQuest}
+            title={
+              hasRecentRoll
+                ? `Get quest for d100 roll ${lastD100Roll}`
+                : "Roll d100 first to enable"
+            }
+          >
+            {isFetchingQuest ? "Fetching..." : "📜"}
           </button>
         </div>
 
@@ -1344,6 +1477,214 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                   />
                 </div>
               )}
+          </div>
+        )}
+
+        {/* Quest result card */}
+        {questError && (
+          <div className="dice-error" style={{ marginTop: "0.75rem" }}>
+            {questError}
+          </div>
+        )}
+
+        {rolledQuest && (
+          <div
+            style={{
+              marginTop: "1rem",
+              border: "1px solid var(--border)",
+              borderRadius: "8px",
+              overflow: "hidden",
+              fontSize: "0.85rem",
+            }}
+          >
+            {/* Header */}
+            <div
+              style={{
+                padding: "0.75rem 1rem",
+                background: "var(--accent)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <h3 style={{ margin: 0, color: "white", fontSize: "1rem" }}>
+                📜 {rolledQuest.quest_name}
+              </h3>
+              <span
+                style={{
+                  fontSize: "0.7rem",
+                  color: "rgba(255,255,255,0.85)",
+                  fontFamily: "var(--mono)",
+                  fontWeight: 600,
+                }}
+              >
+                Roll {rolledQuest.d100_min}–{rolledQuest.d100_max}
+              </span>
+            </div>
+
+            {/* Description */}
+            <div
+              style={{
+                padding: "0.75rem 1rem",
+                background: "var(--surface)",
+                borderBottom: "1px solid var(--border-light)",
+              }}
+            >
+              <p
+                style={{
+                  margin: 0,
+                  color: "var(--text-secondary)",
+                  fontSize: "0.85rem",
+                }}
+              >
+                {rolledQuest.quest_description}
+              </p>
+            </div>
+
+            {/* Details */}
+            {rolledQuest.quest_details.length > 0 && (
+              <div
+                style={{
+                  padding: "0.75rem 1rem",
+                  background: "var(--surface-raised)",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "0.7rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.5px",
+                    fontWeight: 700,
+                    color: "var(--accent)",
+                    marginBottom: "0.5rem",
+                  }}
+                >
+                  Quest Details
+                </div>
+                {rolledQuest.quest_details.map((detail, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      padding: "0.5rem",
+                      marginBottom: "0.5rem",
+                      border: "1px solid var(--border-light)",
+                      borderRadius: "6px",
+                      background: "var(--surface)",
+                      fontSize: "0.8rem",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        color: "var(--text-h)",
+                        marginBottom: "0.25rem",
+                      }}
+                    >
+                      {detail.quest_type}
+                    </div>
+                    <div style={{ color: "var(--text-secondary)" }}>
+                      {detail.quantity && (
+                        <span>Quantity: {detail.quantity}</span>
+                      )}
+                      {detail.success_gold > 0 && (
+                        <span>
+                          {" "}
+                          — 🪙 {detail.success_gold} gold
+                          {detail.success_rep
+                            ? `, ⭐ +${detail.success_rep} rep`
+                            : ""}
+                        </span>
+                      )}
+                      {detail.table && <span> — Table: {detail.table}</span>}
+                      {detail.min_roll && (
+                        <span> — Min roll: {detail.min_roll}</span>
+                      )}
+                      {detail.area_type && (
+                        <span> — Areas: {detail.area_type.join(", ")}</span>
+                      )}
+                      {detail.treasure_table && (
+                        <span>
+                          {" "}
+                          — Treasure: {detail.treasure_table.join(", ")}
+                        </span>
+                      )}
+                      {detail.encounter_marker && (
+                        <span> — Marker: {detail.encounter_marker}</span>
+                      )}
+                      {detail.item_rarity && (
+                        <span> — Rarity: {detail.item_rarity}</span>
+                      )}
+                      {detail.monster_roll_min !== undefined &&
+                        detail.monster_roll_max !== undefined && (
+                          <span>
+                            {" "}
+                            — Monster roll: {detail.monster_roll_min}–
+                            {detail.monster_roll_max}
+                          </span>
+                        )}
+                      {detail.special_rules &&
+                        detail.special_rules.length > 0 && (
+                          <div style={{ marginTop: "0.25rem" }}>
+                            <span
+                              style={{
+                                fontWeight: 600,
+                                color: "var(--health)",
+                              }}
+                            >
+                              Special:{" "}
+                            </span>
+                            {detail.special_rules.join(", ")}
+                          </div>
+                        )}
+                      {detail.failure_gold && (
+                        <div
+                          style={{
+                            marginTop: "0.25rem",
+                            color: "var(--health)",
+                          }}
+                        >
+                          ❌ Failure: {detail.failure_gold}
+                          {detail.failure_dex
+                            ? `, -${detail.failure_dex} DEX`
+                            : ""}
+                          {detail.failure_str
+                            ? `, -${detail.failure_str} STR`
+                            : ""}
+                          {detail.failure_int
+                            ? `, -${detail.failure_int} INT`
+                            : ""}
+                          {detail.failure_rep
+                            ? `, -${detail.failure_rep} rep`
+                            : ""}
+                          {detail.failure_skill
+                            ? `, -${detail.failure_skill} skill`
+                            : ""}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Encounter modifier */}
+            {rolledQuest.encounter_modifier !== 0 && (
+              <div
+                style={{
+                  padding: "0.5rem 1rem",
+                  background: "var(--surface)",
+                  borderTop: "1px solid var(--border-light)",
+                  fontSize: "0.75rem",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                Encounter Modifier:{" "}
+                <span style={{ fontWeight: 700, color: "var(--str-color)" }}>
+                  {rolledQuest.encounter_modifier > 0 ? "+" : ""}
+                  {rolledQuest.encounter_modifier}
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>

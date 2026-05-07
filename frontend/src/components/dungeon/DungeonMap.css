@@ -65,7 +65,9 @@
   font-size: 11px;
   cursor: pointer;
 }
-.new-map-btn:hover { background: #2563eb; }
+.new-map-btn:hover {
+  background: #2563eb;
+}
 
 .new-map-form {
   display: flex;
@@ -113,10 +115,27 @@
   font-size: 13px;
   color: #cbd5e1;
 }
-.map-list-item:hover { background: #1e3a5f; }
-.map-list-item.active { background: #1e3a5f; color: #93c5fd; font-weight: 600; }
-.map-list-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map-area-count { font-size: 11px; color: #64748b; margin: 0 6px; flex-shrink: 0; }
+.map-list-item:hover {
+  background: #1e3a5f;
+}
+.map-list-item.active {
+  background: #1e3a5f;
+  color: #93c5fd;
+  font-weight: 600;
+}
+.map-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-area-count {
+  font-size: 11px;
+  color: #64748b;
+  margin: 0 6px;
+  flex-shrink: 0;
+}
 
 .map-delete-btn {
   background: none;
@@ -128,10 +147,16 @@
   border-radius: 3px;
   flex-shrink: 0;
   opacity: 0;
-  transition: opacity 0.15s, color 0.15s;
+  transition:
+    opacity 0.15s,
+    color 0.15s;
 }
-.map-list-item:hover .map-delete-btn { opacity: 1; }
-.map-delete-btn:hover { color: #ef4444; }
+.map-list-item:hover .map-delete-btn {
+  opacity: 1;
+}
+.map-delete-btn:hover {
+  color: #ef4444;
+}
 
 .map-delete-confirm {
   display: flex;
@@ -139,18 +164,32 @@
   gap: 4px;
   flex-shrink: 0;
 }
-.map-delete-confirm-label { font-size: 11px; color: #ef4444; }
-.map-delete-yes, .map-delete-no {
+.map-delete-confirm-label {
+  font-size: 11px;
+  color: #ef4444;
+}
+.map-delete-yes,
+.map-delete-no {
   border: none;
   border-radius: 3px;
   cursor: pointer;
   font-size: 11px;
   padding: 2px 6px;
 }
-.map-delete-yes { background: #ef4444; color: #fff; }
-.map-delete-yes:hover { background: #dc2626; }
-.map-delete-no { background: #334155; color: #cbd5e1; }
-.map-delete-no:hover { background: #475569; }
+.map-delete-yes {
+  background: #ef4444;
+  color: #fff;
+}
+.map-delete-yes:hover {
+  background: #dc2626;
+}
+.map-delete-no {
+  background: #334155;
+  color: #cbd5e1;
+}
+.map-delete-no:hover {
+  background: #475569;
+}
 
 /* ============================================================
    Tile Roller
@@ -188,9 +227,14 @@
   cursor: pointer;
   width: 100%;
 }
-.roll-btn:hover { background: #6d28d9; }
+.roll-btn:hover {
+  background: #6d28d9;
+}
 
-.manual-input { display: flex; gap: 6px; }
+.manual-input {
+  display: flex;
+  gap: 6px;
+}
 .manual-input input {
   flex: 1;
   background: #0f3460;
@@ -209,9 +253,16 @@
   font-size: 12px;
   cursor: pointer;
 }
-.manual-input button:hover { background: #475569; }
+.manual-input button:hover {
+  background: #475569;
+}
 
-.tile-roller-loading { font-size: 12px; color: #64748b; text-align: center; padding: 8px 0; }
+.tile-roller-loading {
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
+  padding: 8px 0;
+}
 
 .tile-roller-result {
   border-radius: 8px;
@@ -221,11 +272,30 @@
   gap: 10px;
 }
 
-.tile-result-top { display: flex; gap: 10px; align-items: flex-start; }
-.tile-result-info { flex: 1; }
-.tile-number      { font-size: 16px; font-weight: 700; color: #1e293b; }
-.tile-color-label { font-size: 12px; font-weight: 600; color: #374151; margin-top: 2px; }
-.tile-description { font-size: 11px; color: #4b5563; margin-top: 4px; }
+.tile-result-top {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.tile-result-info {
+  flex: 1;
+}
+.tile-number {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+}
+.tile-color-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  margin-top: 2px;
+}
+.tile-description {
+  font-size: 11px;
+  color: #4b5563;
+  margin-top: 4px;
+}
 
 .place-btn {
   background: #059669;
@@ -238,7 +308,9 @@
   cursor: pointer;
   width: 100%;
 }
-.place-btn:hover { background: #047857; }
+.place-btn:hover {
+  background: #047857;
+}
 
 /* ============================================================
    Area Detail Panel
@@ -258,9 +330,20 @@
   justify-content: space-between;
 }
 
-.area-detail-title { display: flex; gap: 10px; align-items: center; }
-.area-tile-number  { font-size: 14px; font-weight: 700; color: #e2e8f0; }
-.area-position     { font-size: 11px; color: #64748b; }
+.area-detail-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.area-tile-number {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.area-position {
+  font-size: 11px;
+  color: #64748b;
+}
 
 .panel-close-btn {
   background: none;
@@ -271,9 +354,15 @@
   line-height: 1;
   padding: 0 4px;
 }
-.panel-close-btn:hover { color: #e2e8f0; }
+.panel-close-btn:hover {
+  color: #e2e8f0;
+}
 
-.area-quick-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.area-quick-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 
 .quick-toggle {
   background: #1e3a5f;
@@ -285,10 +374,20 @@
   cursor: pointer;
   flex: 1;
 }
-.quick-toggle:hover { background: #243f6a; }
-.quick-toggle.active { background: #1d4ed8; color: #fff; border-color: #3b82f6; }
+.quick-toggle:hover {
+  background: #243f6a;
+}
+.quick-toggle.active {
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #3b82f6;
+}
 
-.area-section { display: flex; flex-direction: column; gap: 6px; }
+.area-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 
 .area-section-label {
   font-size: 11px;
@@ -298,7 +397,10 @@
   color: #64748b;
 }
 
-.rotation-options { display: flex; gap: 4px; }
+.rotation-options {
+  display: flex;
+  gap: 4px;
+}
 .rotation-btn {
   flex: 1;
   background: #1e3a5f;
@@ -309,12 +411,26 @@
   font-size: 11px;
   cursor: pointer;
 }
-.rotation-btn:hover { background: #243f6a; }
-.rotation-btn.active { background: #1d4ed8; color: #fff; border-color: #3b82f6; }
+.rotation-btn:hover {
+  background: #243f6a;
+}
+.rotation-btn.active {
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #3b82f6;
+}
 
-.exits-grid { display: flex; flex-direction: column; gap: 4px; }
+.exits-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 
-.exit-row { display: flex; align-items: center; gap: 6px; }
+.exit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
 .exit-btn {
   display: flex;
@@ -329,19 +445,48 @@
   width: 120px;
   color: #e2e8f0;
 }
-.exit-btn:hover    { background: #243f6a; }
-.exit-btn.exit-open { border-color: #4ade80; color: #4ade80; }
-.exit-btn.exit-wall { border-color: #ef4444; color: #ef4444; }
-.exit-btn.exit-door { border-color: #f59e0b; color: #f59e0b; }
+.exit-btn:hover {
+  background: #243f6a;
+}
+.exit-btn.exit-open {
+  border-color: #4ade80;
+  color: #4ade80;
+}
+.exit-btn.exit-wall {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+.exit-btn.exit-door {
+  border-color: #f59e0b;
+  color: #f59e0b;
+}
 
-.exit-dir-arrow { font-size: 14px; }
-.exit-icon      { font-size: 12px; }
-.exit-label     { font-size: 11px; }
+.exit-dir-arrow {
+  font-size: 14px;
+}
+.exit-icon {
+  font-size: 12px;
+}
+.exit-label {
+  font-size: 11px;
+}
 
-.door-detail { display: flex; align-items: center; gap: 6px; flex: 1; }
-.door-status         { font-size: 10px; font-weight: 600; }
-.door-status.opened  { color: #4ade80; }
-.door-status.closed  { color: #f59e0b; }
+.door-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.door-status {
+  font-size: 10px;
+  font-weight: 600;
+}
+.door-status.opened {
+  color: #4ade80;
+}
+.door-status.closed {
+  color: #f59e0b;
+}
 
 .door-toggle-btn {
   background: #334155;
@@ -352,7 +497,9 @@
   font-size: 11px;
   cursor: pointer;
 }
-.door-toggle-btn:hover { background: #475569; }
+.door-toggle-btn:hover {
+  background: #475569;
+}
 
 .door-ref {
   font-size: 10px;
@@ -374,7 +521,10 @@
   font-size: 11px;
 }
 
-.area-input-row { display: flex; gap: 6px; }
+.area-input-row {
+  display: flex;
+  gap: 6px;
+}
 .area-input-row input {
   flex: 1;
   background: #0f3460;
@@ -393,7 +543,9 @@
   font-size: 11px;
   cursor: pointer;
 }
-.area-input-row button:hover { background: #475569; }
+.area-input-row button:hover {
+  background: #475569;
+}
 
 .area-checkbox {
   display: flex;
@@ -427,9 +579,13 @@
   cursor: pointer;
   align-self: flex-end;
 }
-.area-section button:hover { background: #475569; }
+.area-section button:hover {
+  background: #475569;
+}
 
-.area-danger { margin-top: 4px; }
+.area-danger {
+  margin-top: 4px;
+}
 
 .remove-tile-btn {
   background: #7f1d1d !important;
@@ -441,7 +597,9 @@
   border-radius: 4px;
   cursor: pointer;
 }
-.remove-tile-btn:hover { background: #991b1b !important; }
+.remove-tile-btn:hover {
+  background: #991b1b !important;
+}
 
 /* ============================================================
    Main Map Area
@@ -464,7 +622,12 @@
   flex-shrink: 0;
 }
 
-.dungeon-map-title { font-size: 16px; font-weight: 700; margin: 0; color: #e2e8f0; }
+.dungeon-map-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+  color: #e2e8f0;
+}
 
 .dungeon-legend {
   display: flex;
@@ -481,10 +644,93 @@
   border-radius: 50%;
   margin-right: 3px;
 }
-.legend-dot.yellow { background: #d4a017; }
-.legend-dot.red    { background: #c0392b; }
-.legend-dot.green  { background: #27ae60; }
-.legend-dot.blue   { background: #2980b9; }
+.legend-dot.yellow {
+  background: #d4a017;
+}
+.legend-dot.red {
+  background: #c0392b;
+}
+.legend-dot.green {
+  background: #27ae60;
+}
+.legend-dot.blue {
+  background: #2980b9;
+}
+
+/* ============================================================
+   Tile Preview Modal
+   ============================================================ */
+
+.tile-preview-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.tile-preview-modal {
+  background: #16213e;
+  border: 1px solid #3b4f6b;
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.tile-preview-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 24px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 4px;
+  z-index: 1;
+}
+.tile-preview-close:hover {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tile-preview-image-wrapper {
+  flex-shrink: 0;
+}
+
+.tile-preview-info {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.tile-preview-number {
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.tile-preview-color {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.tile-preview-rotation {
+  font-size: 12px;
+  color: #94a3b8;
+  background: #1e3a5f;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
 
 .placement-banner {
   background: #78350f;
@@ -517,8 +763,14 @@
   color: #475569;
   gap: 8px;
 }
-.dungeon-empty-state h3 { margin: 0; font-size: 18px; }
-.dungeon-empty-state p  { margin: 0; font-size: 13px; }
+.dungeon-empty-state h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.dungeon-empty-state p {
+  margin: 0;
+  font-size: 13px;
+}
 
 /* ============================================================
    Dungeon Grid
@@ -547,13 +799,27 @@
   border: 1px dashed #3b82f6;
   cursor: crosshair;
 }
-.grid-cell.empty.pending-drop:hover { background: #243f6a; border-color: #60a5fa; }
-.grid-cell.empty:not(.pending-drop):hover { background: #0f2a4a; }
+.grid-cell.empty.pending-drop:hover {
+  background: #243f6a;
+  border-color: #60a5fa;
+}
+.grid-cell.empty:not(.pending-drop):hover {
+  background: #0f2a4a;
+}
 
-.grid-cell.occupied { border: 1px solid transparent; }
-.grid-cell.occupied:hover  { opacity: 0.85; }
-.grid-cell.occupied.selected { border-color: #3b82f6; box-shadow: 0 0 0 2px #3b82f680; }
-.grid-cell.occupied.current-loc { box-shadow: 0 0 0 2px #fbbf24; }
+.grid-cell.occupied {
+  border: 1px solid transparent;
+}
+.grid-cell.occupied:hover {
+  opacity: 0.85;
+}
+.grid-cell.occupied.selected {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px #3b82f680;
+}
+.grid-cell.occupied.current-loc {
+  box-shadow: 0 0 0 2px #fbbf24;
+}
 
 .selected-ring {
   position: absolute;
@@ -571,7 +837,291 @@
   padding: 1px 3px;
   line-height: 1;
 }
-.badge-current   { top: 2px;    right: 2px; background: #fbbf24; color: #1c1917; }
-.badge-searched  { top: 2px;    left: 2px;  background: #6b7280; color: #fff; }
-.badge-encounter { bottom: 2px; left: 2px;  background: #dc2626; color: #fff; }
-.badge-feature   { bottom: 2px; right: 2px; background: #16a34a; color: #fff; }
+.badge-current {
+  top: 2px;
+  right: 2px;
+  background: #fbbf24;
+  color: #1c1917;
+}
+.badge-searched {
+  top: 2px;
+  left: 2px;
+  background: #6b7280;
+  color: #fff;
+}
+.badge-encounter {
+  bottom: 2px;
+  left: 2px;
+  background: #dc2626;
+  color: #fff;
+}
+.badge-feature {
+  bottom: 2px;
+  right: 2px;
+  background: #16a34a;
+  color: #fff;
+}
+
+/* ============================================================
+   Dungeon Dice Panel (right side)
+   ============================================================ */
+
+.dungeon-dice-panel {
+  width: 320px;
+  min-width: 320px;
+  background: #16213e;
+  border-left: 1px solid #2d3748;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Override dice roller styles to match dungeon dark theme */
+.dungeon-dice-panel .dice-roller-panel {
+  background: #0f3460;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.dungeon-dice-panel .dice-tab {
+  background: #1e3a5f;
+  color: #94a3b8;
+  border: 1px solid #3b4f6b;
+}
+
+.dungeon-dice-panel .dice-tab.active {
+  background: #3b82f6;
+  color: #fff;
+  border-color: #3b82f6;
+}
+
+.dungeon-dice-panel .roll-button {
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+}
+
+.dungeon-dice-panel .roll-button:hover:not(:disabled) {
+  background: #6d28d9;
+}
+
+.dungeon-dice-panel .die-face {
+  background: #1e3a5f;
+  border: 1px solid #3b4f6b;
+  border-radius: 8px;
+}
+
+.dungeon-dice-panel .die-face.re-rollable:hover {
+  border-color: #f59e0b;
+  background: #243f6a;
+}
+
+.dungeon-dice-panel .die-number {
+  color: #e2e8f0;
+}
+
+.dungeon-dice-panel .die-label {
+  color: #94a3b8;
+}
+
+.dungeon-dice-panel .roll-history {
+  background: #0f3460;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.dungeon-dice-panel .roll-history h4 {
+  color: #94a3b8;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.dungeon-dice-panel .history-item {
+  border-bottom: 1px solid #1e3a5f;
+}
+
+.dungeon-dice-panel .fate-info {
+  color: #94a3b8;
+}
+
+.dungeon-dice-panel .fate-badge {
+  background: #1e3a5f;
+  color: #e2e8f0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.dungeon-dice-panel .dice-error {
+  color: #fca5a5;
+  background: #7f1d1d;
+  border: 1px solid #b91c1c;
+  border-radius: 4px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.dungeon-dice-panel .d100-result {
+  border-top: 1px solid #3b4f6b;
+  padding-top: 8px;
+}
+
+.dungeon-dice-panel .result-number {
+  color: #fbbf24;
+  font-size: 24px;
+}
+
+.dungeon-dice-panel .result-label {
+  color: #94a3b8;
+}
+
+/* ============================================================
+   Door Lookup Section (in dungeon dice panel)
+   ============================================================ */
+
+.door-lookup-section {
+  background: #0f3460;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.door-lookup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.door-lookup-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.door-lookup-btn {
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1;
+}
+.door-lookup-btn:hover:not(:disabled) {
+  background: #6d28d9;
+}
+.door-lookup-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.door-error-msg {
+  color: #fca5a5;
+  background: #7f1d1d;
+  border: 1px solid #b91c1c;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.door-result-card {
+  background: #1e3a5f;
+  border: 1px solid #3b4f6b;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.door-result-code {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.door-result-type {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.door-result-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+/* ============================================================
+   Door Result Banner (in Area Detail Panel)
+   ============================================================ */
+
+.door-result-banner {
+  background: #78350f;
+  border: 1px solid #b45309;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.door-banner-code {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.door-banner-desc {
+  font-size: 11px;
+  color: #fde68a;
+  line-height: 1.3;
+}
+
+.door-apply-btn {
+  background: #d97706;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.door-apply-btn:hover {
+  background: #b45309;
+}
+
+/* ============================================================
+   Surface Indicator (first tile only)
+   ============================================================ */
+
+.surface-indicator {
+  position: absolute;
+  bottom: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10b981;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 3px;
+  line-height: 1.4;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}

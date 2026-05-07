@@ -48,6 +48,7 @@ def init_db():
     from data.seed_data.find import seed_finds
     from data.seed_data.needed import seed_needed
     from data.seed_data.map_tiles import seed_map_tiles
+    from data.seed_data.quests import seed_quests
 
     seed_armor()
     seed_weapons()
@@ -59,3 +60,4 @@ def init_db():
     seed_finds()
     seed_needed()
     seed_map_tiles()
+    seed_quests()

@@ -1,16 +1,89 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dungeonMapsApi, mapAreasApi } from "@/api/maps";
+import { get } from "@/api/client";
 import { DungeonGrid } from "./DungeonGrid";
 import { TileRoller } from "./TileRoller";
 import { AreaDetailPanel } from "./AreaDetailPanel";
+import { DiceRollerPanel } from "../gameplay/DiceRollerPanel";
 import type { MapArea, MapTile, DungeonMap } from "@/types/map";
+import type { DieType, RollHistoryEntry } from "../gameplay/DiceRollerPanel";
+
+interface ActionLogEntry {
+  id: string;
+  timestamp: Date;
+  message: string;
+  type: "equip" | "roll" | "error" | "info";
+}
+
+interface Adventurer {
+  id: string;
+  fate: number;
+}
+
+interface DoorResult {
+  id: number;
+  door_type: string;
+  description: string;
+  code: string;
+  d100_min: number;
+  d100_max: number;
+  check_details: Array<{
+    test: string;
+    test_modifier?: number;
+    skills?: string;
+    success?: string;
+    picks_lost?: number;
+    time_tracks?: number;
+    health_lost?: number;
+  }>;
+}
 
 interface DungeonMapPageProps {
   adventurerId: string;
+  adventurer?: Adventurer;
+  onAdventurerUpdate?: () => void;
 }
 
-export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) => {
+function getActionLogStorageKey(adventurerId: string): string {
+  return `actionLog-${adventurerId}`;
+}
+
+function addDungeonRollToActionLog(
+  adventurerId: string,
+  message: string,
+  type: ActionLogEntry["type"] = "roll",
+) {
+  const key = getActionLogStorageKey(adventurerId);
+  try {
+    const stored = localStorage.getItem(key);
+    let log: ActionLogEntry[] = stored ? JSON.parse(stored) : [];
+    const entry: ActionLogEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      timestamp: new Date(),
+      message,
+      type,
+    };
+    log = [entry, ...log].slice(0, 50);
+    localStorage.setItem(key, JSON.stringify(log));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getRollHistoryKey(adventurerId: string): string {
+  return `dungeon-rollHistory-${adventurerId}`;
+}
+
+function getLastD100RollKey(adventurerId: string): string {
+  return `dungeon-lastD100Roll-${adventurerId}`;
+}
+
+export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
+  adventurerId,
+  adventurer,
+  onAdventurerUpdate,
+}) => {
   const queryClient = useQueryClient();
   const [activeMapId, setActiveMapId] = useState<number | null>(null);
   const [pendingTile, setPendingTile] = useState<MapTile | null>(null);
@@ -18,6 +91,69 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
   const [newMapName, setNewMapName] = useState("");
   const [showNewMapForm, setShowNewMapForm] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+
+  // Persistent roll history — survives page navigation
+  const [rollHistory, setRollHistory] = useState<RollHistoryEntry[]>(() => {
+    try {
+      const stored = localStorage.getItem(getRollHistoryKey(adventurerId));
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Persist roll history to localStorage whenever it changes
+  const persistRollHistory = (history: RollHistoryEntry[]) => {
+    setRollHistory(history);
+    try {
+      localStorage.setItem(
+        getRollHistoryKey(adventurerId),
+        JSON.stringify(history),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  // Persistent last d100 roll — survives page navigation
+  const [lastD100Roll, setLastD100Roll] = useState<number | null>(() => {
+    try {
+      const stored = localStorage.getItem(getLastD100RollKey(adventurerId));
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Track effective result (raw roll + modifier) for door lookups
+  const [effectiveD100Roll, setEffectiveD100Roll] = useState<number | null>(
+    () => lastD100Roll,
+  );
+
+  const persistLastD100Roll = (roll: number | null) => {
+    setLastD100Roll(roll);
+    try {
+      if (roll !== null) {
+        localStorage.setItem(
+          getLastD100RollKey(adventurerId),
+          JSON.stringify(roll),
+        );
+      } else {
+        localStorage.removeItem(getLastD100RollKey(adventurerId));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleEffectiveResultChange = useCallback((effectiveResult: number) => {
+    setEffectiveD100Roll(effectiveResult);
+  }, []);
+
+  // Door lookup result
+  const [doorResult, setDoorResult] = useState<DoorResult | null>(null);
+  const [isFetchingDoor, setIsFetchingDoor] = useState(false);
+  const [doorError, setDoorError] = useState<string | null>(null);
 
   const { data: maps = [], isLoading: mapsLoading } = useQuery({
     queryKey: ["dungeon-maps", adventurerId],
@@ -36,9 +172,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
 
   const createMapMutation = useMutation({
     mutationFn: () =>
-      dungeonMapsApi.create({ adventurer_id: adventurerId, name: newMapName.trim() || "Dungeon Map" }),
+      dungeonMapsApi.create({
+        adventurer_id: adventurerId,
+        name: newMapName.trim() || "Dungeon Map",
+      }),
     onSuccess: (map) => {
-      queryClient.invalidateQueries({ queryKey: ["dungeon-maps", adventurerId] });
+      queryClient.invalidateQueries({
+        queryKey: ["dungeon-maps", adventurerId],
+      });
       setActiveMapId(map.id);
       setNewMapName("");
       setShowNewMapForm(false);
@@ -48,7 +189,9 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
   const deleteMapMutation = useMutation({
     mutationFn: (mapId: number) => dungeonMapsApi.delete(mapId),
     onSuccess: (_, mapId) => {
-      queryClient.invalidateQueries({ queryKey: ["dungeon-maps", adventurerId] });
+      queryClient.invalidateQueries({
+        queryKey: ["dungeon-maps", adventurerId],
+      });
       if (activeMapId === mapId) {
         setActiveMapId(null);
         setSelectedArea(null);
@@ -60,7 +203,11 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
 
   const placeAreaMutation = useMutation({
     mutationFn: ({ x, y }: { x: number; y: number }) =>
-      mapAreasApi.place(activeMapId!, { grid_x: x, grid_y: y, tile_number: pendingTile!.tile_number }),
+      mapAreasApi.place(activeMapId!, {
+        grid_x: x,
+        grid_y: y,
+        tile_number: pendingTile!.tile_number,
+      }),
     onSuccess: (newArea) => {
       queryClient.invalidateQueries({ queryKey: ["dungeon-map", activeMapId] });
       setPendingTile(null);
@@ -86,7 +233,86 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
     }
   }, [activeMap]);
 
+  // When a map is loaded and no area is selected, auto-select the "current location" area if one exists
+  React.useEffect(() => {
+    if (activeMap && !selectedArea) {
+      const currentLoc = activeMap.areas.find((a) => a.is_current_location);
+      if (currentLoc) setCurrentLocArea(currentLoc);
+    }
+  }, [activeMap, selectedArea]);
+
+  // Helper to set selected area with proper handling
+  const setCurrentLocArea = (area: MapArea) => {
+    setSelectedArea(area);
+  };
+
+  const handleRollComplete = (
+    result: number,
+    dieType: DieType,
+    isFateReRoll?: boolean,
+  ) => {
+    const suffix = isFateReRoll ? " (Fate re-roll)" : "";
+    addDungeonRollToActionLog(
+      adventurerId,
+      `Rolled ${dieType}: ${result}${suffix} (on Dungeon Map)`,
+      "roll",
+    );
+
+    // Track the last d100 roll
+    if (dieType === "d100") {
+      persistLastD100Roll(result);
+    }
+
+    // Build the history entry — use the tens/ones from the roll result
+    // (we don't have the tens/ones digits here, but the DiceRollerPanel handles that)
+    const newEntry: RollHistoryEntry = {
+      dieType,
+      result,
+      timestamp: Date.now(),
+    };
+
+    // For d100, we can reconstruct tens/ones
+    if (dieType === "d100") {
+      if (result === 100) {
+        newEntry.tensDigit = 0;
+        newEntry.onesDigit = 0;
+      } else {
+        newEntry.tensDigit = Math.floor(result / 10);
+        newEntry.onesDigit = result % 10;
+      }
+    }
+
+    const updated = [newEntry, ...rollHistory].slice(0, 10);
+    persistRollHistory(updated);
+  };
+
+  const handleGetDoor = async () => {
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
+    setIsFetchingDoor(true);
+    setDoorError(null);
+    setDoorResult(null);
+    try {
+      const door = await get<DoorResult>(`/doors/roll/${rollToUse}`);
+      setDoorResult(door);
+      addDungeonRollToActionLog(
+        adventurerId,
+        `Door: ${door.code} — ${door.description} (roll ${rollToUse})`,
+        "info",
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      const msg = apiErr.detail ?? apiErr.message ?? "Failed to fetch door";
+      setDoorError(msg);
+      addDungeonRollToActionLog(adventurerId, msg, "error");
+    } finally {
+      setIsFetchingDoor(false);
+    }
+  };
+
   if (mapsLoading) return <div className="dungeon-loading">Loading maps…</div>;
+
+  const hasRecentRoll = (effectiveD100Roll ?? lastD100Roll) !== null;
 
   return (
     <div className="dungeon-map-page">
@@ -95,7 +321,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
         <div className="map-selector">
           <div className="map-selector-header">
             <span className="map-selector-title">Maps</span>
-            <button className="new-map-btn" onClick={() => setShowNewMapForm((v) => !v)}>
+            <button
+              className="new-map-btn"
+              onClick={() => setShowNewMapForm((v) => !v)}
+            >
               + New
             </button>
           </div>
@@ -107,14 +336,18 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
                 placeholder="Map name…"
                 value={newMapName}
                 onChange={(e) => setNewMapName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && createMapMutation.mutate()}
+                onKeyDown={(e) =>
+                  e.key === "Enter" && createMapMutation.mutate()
+                }
               />
               <button onClick={() => createMapMutation.mutate()}>Create</button>
             </div>
           )}
 
           {maps.length === 0 && !showNewMapForm && (
-            <p className="no-maps-hint">No maps yet. Create one to start exploring.</p>
+            <p className="no-maps-hint">
+              No maps yet. Create one to start exploring.
+            </p>
           )}
 
           <ul className="map-list">
@@ -122,38 +355,74 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
               <li
                 key={m.id}
                 className={`map-list-item ${m.id === activeMapId ? "active" : ""}`}
-                onClick={() => { setActiveMapId(m.id); setSelectedArea(null); setPendingTile(null); setConfirmDeleteId(null); }}
+                onClick={() => {
+                  setActiveMapId(m.id);
+                  setSelectedArea(null);
+                  setPendingTile(null);
+                  setConfirmDeleteId(null);
+                }}
               >
                 <span className="map-list-name">{m.name}</span>
                 <span className="map-area-count">{m.areas.length} areas</span>
                 {confirmDeleteId === m.id ? (
-                  <span className="map-delete-confirm" onClick={(e) => e.stopPropagation()}>
+                  <span
+                    className="map-delete-confirm"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <span className="map-delete-confirm-label">Delete?</span>
                     <button
                       className="map-delete-yes"
-                      onClick={(e) => { e.stopPropagation(); deleteMapMutation.mutate(m.id); }}
-                    >Yes</button>
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteMapMutation.mutate(m.id);
+                      }}
+                    >
+                      Yes
+                    </button>
                     <button
                       className="map-delete-no"
-                      onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
-                    >No</button>
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDeleteId(null);
+                      }}
+                    >
+                      No
+                    </button>
                   </span>
                 ) : (
                   <button
                     className="map-delete-btn"
                     title="Delete map"
-                    onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(m.id); }}
-                  >✕</button>
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmDeleteId(m.id);
+                    }}
+                  >
+                    ✕
+                  </button>
                 )}
               </li>
             ))}
           </ul>
         </div>
 
-        {activeMapId && <TileRoller onSelectTile={(tile) => { setPendingTile(tile); setSelectedArea(null); }} />}
+        {activeMapId && (
+          <TileRoller
+            onSelectTile={(tile) => {
+              setPendingTile(tile);
+              setSelectedArea(null);
+            }}
+          />
+        )}
 
         {selectedArea && activeMap && (
-          <AreaDetailPanel area={selectedArea} mapId={activeMap.id} onClose={() => setSelectedArea(null)} />
+          <AreaDetailPanel
+            area={selectedArea}
+            mapId={activeMap.id}
+            onClose={() => setSelectedArea(null)}
+            doorResult={doorResult}
+            onDoorCodeApplied={() => setDoorResult(null)}
+          />
         )}
       </div>
 
@@ -163,7 +432,12 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
           <div className="placement-banner">
             Placing Tile #{pendingTile.tile_number} ({pendingTile.color_type}) —
             click any empty cell to place, or{" "}
-            <button className="cancel-link" onClick={() => setPendingTile(null)}>cancel</button>
+            <button
+              className="cancel-link"
+              onClick={() => setPendingTile(null)}
+            >
+              cancel
+            </button>
           </div>
         )}
 
@@ -191,6 +465,51 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({ adventurerId }) 
               onAreaClick={handleAreaClick}
             />
           </>
+        )}
+      </div>
+
+      {/* Dice Roller Panel (right side) */}
+      <div className="dungeon-dice-panel">
+        <DiceRollerPanel
+          adventurerId={adventurerId}
+          fate={adventurer?.fate ?? 0}
+          onFateUpdated={() => {
+            onAdventurerUpdate?.();
+          }}
+          onRollComplete={handleRollComplete}
+          externalRollHistory={rollHistory}
+          onEffectiveResultChange={handleEffectiveResultChange}
+        />
+
+        {/* Door lookup button & result */}
+        {rollHistory.some((r) => r.dieType === "d100") && (
+          <div className="door-lookup-section">
+            <div className="door-lookup-header">
+              <span className="door-lookup-label">Door from Roll</span>
+              <button
+                className="game-button door-lookup-btn"
+                onClick={handleGetDoor}
+                disabled={!hasRecentRoll || isFetchingDoor}
+                title={
+                  hasRecentRoll
+                    ? `Look up door for d100 roll ${lastD100Roll}`
+                    : "Roll d100 first to enable"
+                }
+              >
+                {isFetchingDoor ? "Fetching..." : "🚪"}
+              </button>
+            </div>
+
+            {doorError && <div className="door-error-msg">{doorError}</div>}
+
+            {doorResult && (
+              <div className="door-result-card">
+                <div className="door-result-code">{doorResult.code}</div>
+                <div className="door-result-type">{doorResult.door_type}</div>
+                <div className="door-result-desc">{doorResult.description}</div>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

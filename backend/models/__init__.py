@@ -19,6 +19,7 @@ from .map_tile import MapTile
 from .dungeon_map import DungeonMap
 from .map_area import MapArea
 from .map_area_door import MapAreaDoor
+from .quests import Quests
 
 __all__ = [
     "Adventurer",
@@ -42,4 +43,5 @@ __all__ = [
     "DungeonMap",
     "MapArea",
     "MapAreaDoor",
+    "Quests",
 ]

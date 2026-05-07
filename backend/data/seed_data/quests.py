@@ -152,13 +152,12 @@ quests_table = [
         "quest_details": [
             {
             "quest_type": "collect", 
-            "item_type": "objective_item", 
+            "item_type": ["objective_item"], 
             "quantity": 2, 
             "success_gold": 300, 
-            "failure_gold": 
-            "lose_half_gold"
+            "failure_gold": "lose_half_gold"
             }
-            ]
+        ]
     },
         {
         "quest_name": "Rescue the Villagers",
@@ -315,7 +314,7 @@ quests_table = [
         "d100_max": 40,
         "encounter_modifier": 0,
         "quest_details": [
-            {""
+            {
             "quest_type": "collect", 
             "item_type": ["objective_item"], 
             "quantity": 1, 
@@ -427,7 +426,7 @@ quests_table = [
                 "quantity": 1, 
                 "monster_roll_min": 69, 
                 "monster_roll_max": 70,  
-                "special_rules": [{"no_escape"}], 
+                "special_rules": ["no_escape"], 
                 "success_gold": 1000, 
                 "success_rep": 1, 
                 "failure_skill": -5, 
@@ -561,12 +560,15 @@ quests_table = [
                 "table": "encounter", 
                 "quantity": 1, 
                 "monster_roll_min": 78,
-                "monster_roll_max": 78, 
+                "monster_roll_max": 78,
+                "success_gold": 1500,
+                "failure_skill": -10,
+                "failure_rep": -1,
             },
             {
                 "quest_type": "kill",
                 "objective_type": "area",
-                "objective_number": 1,
+                "objective_number": 2,
                 "table": "encounter",
                 "quantity": 1,
                 "monster_roll_min": 83,
@@ -820,7 +822,7 @@ quests_table = [
         [
             {
                 "quest_type": "collect", 
-                "item_type": "legendary_weapon", 
+                "item_type": ["legendary_weapon"], 
                 "quantity": 1, 
                 "success_gold": 3400, 
                 "success_rep": 1, 
@@ -843,7 +845,7 @@ quests_table = [
                 "quantity": 1, 
                 "min_roll": 83, 
                 "success_gold": 3800, 
-                "special_rules": [{"geographic_green", "below_5_trap", "above_6_normal"}],
+                "special_rules": ["geographic_green", "below_5_trap", "above_6_normal"],
                 "failure_int": -3
             }
         ]
@@ -861,7 +863,7 @@ quests_table = [
                 "table": "encounter", 
                 "quantity": 1, 
                 "monster_roll_min": 94,
-                "special_rules": [{"no_escape"}],
+                "special_rules": ["no_escape"],
                 "success_gold": 4500, 
                 "success_rep": 1, 
                 "failure_skill": -5, 
@@ -880,7 +882,7 @@ quests_table = [
         [
             {
                 "quest_type": "collect", 
-                "item_type": "legendary_armor", 
+                "item_type": ["legendary_armor"], 
                 "quantity": 1, 
                 "success_gold": 5000,
                 "success_rep": 1, 
@@ -890,3 +892,12 @@ quests_table = [
         ]
     }
 ]
+
+def seed_quests():
+    db = SessionLocal()
+    try:
+        if db.query(Quests).count() == 0:
+            db.add_all([Quests(**entry) for entry in quests_table])
+            db.commit()
+    finally:
+        db.close()
