@@ -49,6 +49,14 @@ def init_db():
     from data.seed_data.needed import seed_needed
     from data.seed_data.map_tiles import seed_map_tiles
     from data.seed_data.quests import seed_quests
+    from data.seed_data.treasure_a import seed_treasure_a
+    from data.seed_data.treasure_b import seed_treasure_b
+    from data.seed_data.treasure_c import seed_treasure_c
+    from data.seed_data.parts_1 import seed_parts_1
+    from data.seed_data.parts_2 import seed_parts_2
+    from data.seed_data.parts_3 import seed_parts_3
+    from data.seed_data.parts_4 import seed_parts_4
+    from data.seed_data.legends import seed_legends
 
     seed_armor()
     seed_weapons()
@@ -61,3 +69,11 @@ def init_db():
     seed_needed()
     seed_map_tiles()
     seed_quests()
+    seed_treasure_a()
+    seed_treasure_b()
+    seed_treasure_c()
+    seed_parts_1()
+    seed_parts_2()
+    seed_parts_3()
+    seed_parts_4()
+    seed_legends()
