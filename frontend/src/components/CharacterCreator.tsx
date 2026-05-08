@@ -52,6 +52,42 @@ interface PathModifiers {
 
 import type { Adventurer } from "./CharacterDisplay";
 
+interface QuestDetail {
+  quest_type: string;
+  item_type?: string[];
+  quantity?: number;
+  success_gold: number;
+  success_rep?: number;
+  failure_gold?: string;
+  failure_dex?: number;
+  failure_str?: number;
+  failure_int?: number;
+  area_type?: string[];
+  table?: string;
+  min_roll?: number;
+  failure_rep?: number;
+  failure_skill?: number;
+  treasure_table?: string[];
+  encounter_marker?: string;
+  item_rarity?: string;
+  monster_roll_min?: number;
+  monster_roll_max?: number;
+  special_rules?: string[];
+  objective_number?: number;
+  objective_type?: string;
+  roll_number?: number;
+}
+
+interface QuestResponse {
+  id: number;
+  quest_name: string;
+  quest_description: string;
+  d100_min: number;
+  d100_max: number;
+  encounter_modifier: number;
+  quest_details: QuestDetail[];
+}
+
 interface CharacterCreatorProps {
   onCharacterCreated?: (adventurer: Adventurer) => void;
 }
@@ -102,6 +138,13 @@ export default function CharacterCreator({
   >(null);
   const [step, setStep] = useState(1);
 
+  // Introductory quest state
+  const [useIntroQuest, setUseIntroQuest] = useState<boolean | null>(null);
+  const [introQuest, setIntroQuest] = useState<QuestResponse | null>(null);
+  const [questConfirmed, setQuestConfirmed] = useState(false);
+  const [questLoading, setQuestLoading] = useState(false);
+  const [questError, setQuestError] = useState<string | null>(null);
+
   // Fetch hero path modifiers
   const { data: pathModifiers, isLoading: loadingModifiers } = useQuery({
     queryKey: ["hero-paths"],
@@ -113,8 +156,21 @@ export default function CharacterCreator({
   const { mutate: createAdventurer, isPending: creating } = useMutation({
     mutationFn: (data: AdventurerCreate) =>
       post<Adventurer>("/adventurers", data),
-    onSuccess: (createdAdventurer) => {
+    onSuccess: async (createdAdventurer) => {
       queryClient.invalidateQueries({ queryKey: ["adventurers"] });
+
+      // If user chose introductory quest and confirmed, add it to quest log
+      if (useIntroQuest && questConfirmed && introQuest) {
+        try {
+          await post(`/adventurers/${createdAdventurer.id}/quest-log`, {
+            d100_roll: 1,
+          });
+        } catch (err) {
+          console.error("Failed to add introductory quest:", err);
+          // Character was created successfully, so we still proceed
+        }
+      }
+
       alert("Character created successfully!");
       if (onCharacterCreated) {
         onCharacterCreated(createdAdventurer);
@@ -188,6 +244,20 @@ export default function CharacterCreator({
     }));
   };
 
+  const handleFetchIntroQuest = async () => {
+    setQuestLoading(true);
+    setQuestError(null);
+    try {
+      const quest = await get<QuestResponse>("/quests/roll/1");
+      setIntroQuest(quest);
+    } catch (err) {
+      console.error("Failed to fetch introductory quest:", err);
+      setQuestError("Failed to load the introductory quest. Please try again.");
+    } finally {
+      setQuestLoading(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     createAdventurer(formData);
@@ -246,7 +316,7 @@ export default function CharacterCreator({
           flexWrap: "wrap",
         }}
       >
-        {[1, 2, 3, 4, 5].map((s) => (
+        {[1, 2, 3, 4].map((s) => (
           <div
             key={s}
             style={{
@@ -647,31 +717,386 @@ export default function CharacterCreator({
           </div>
         )}
 
-        {/* Placeholder for remaining steps */}
-        {step > 2 && (
+        {/* Step 3: Review / Additional Setup */}
+        {step === 3 && (
           <div
             style={{
               background: "#f8f9fa",
               padding: "2rem",
               borderRadius: "8px",
               marginBottom: "2rem",
-              textAlign: "center",
             }}
           >
-            <h2>Step {step}</h2>
-            <p>Additional character creation steps will be implemented here.</p>
+            <h2>Step 3: Review Character</h2>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "1rem",
+                marginTop: "1rem",
+                background: "white",
+                padding: "1.5rem",
+                borderRadius: "8px",
+                border: "1px solid #ddd",
+              }}
+            >
+              <div>
+                <strong>Name:</strong>{" "}
+                {formData.first_name +
+                  (formData.last_name ? ` ${formData.last_name}` : "")}
+              </div>
+              <div>
+                <strong>Race:</strong> {formData.race}
+              </div>
+              <div>
+                <strong>Hero Path:</strong> {formData.hero_path}
+              </div>
+              {formData.descriptor && (
+                <div>
+                  <strong>Background:</strong> {formData.descriptor}
+                </div>
+              )}
+              <div>
+                <strong>Primary:</strong>{" "}
+                {primaryCharacteristic
+                  ? `${primaryCharacteristic.charAt(0).toUpperCase() + primaryCharacteristic.slice(1)} (50)`
+                  : "—"}
+              </div>
+              <div>
+                <strong>Secondary:</strong>{" "}
+                {secondaryCharacteristic
+                  ? `${secondaryCharacteristic.charAt(0).toUpperCase() + secondaryCharacteristic.slice(1)} (40)`
+                  : "—"}
+              </div>
+              <div>
+                <strong>Tertiary:</strong>{" "}
+                {tertiaryCharacteristic
+                  ? `${tertiaryCharacteristic.charAt(0).toUpperCase() + tertiaryCharacteristic.slice(1)} (30)`
+                  : "—"}
+              </div>
+            </div>
 
             <div
               style={{
                 marginTop: "2rem",
                 display: "flex",
                 gap: "1rem",
-                justifyContent: "center",
+                justifyContent: "space-between",
               }}
             >
               <button
                 type="button"
-                onClick={() => setStep(step - 1)}
+                onClick={() => setStep(2)}
+                style={{
+                  padding: "0.75rem 1.5rem",
+                  backgroundColor: "#6c757d",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "4px",
+                  cursor: "pointer",
+                }}
+              >
+                ← Back
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(4)}
+                style={{
+                  padding: "0.75rem 1.5rem",
+                  backgroundColor: "#007bff",
+                  color: "white",
+                  border: "none",
+                  borderRadius: "4px",
+                  cursor: "pointer",
+                }}
+              >
+                Continue to Final Step →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 4: Final Step - Introductory Quest */}
+        {step === 4 && (
+          <div
+            style={{
+              background: "#f8f9fa",
+              padding: "2rem",
+              borderRadius: "8px",
+              marginBottom: "2rem",
+            }}
+          >
+            <h2>Step 4: Introductory Training Quest</h2>
+            <p>
+              Would you like to begin with the Introductory Quests for training?
+            </p>
+
+            {useIntroQuest === null && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: "1rem",
+                  justifyContent: "center",
+                  marginTop: "1.5rem",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseIntroQuest(true);
+                    handleFetchIntroQuest();
+                  }}
+                  style={{
+                    padding: "0.75rem 2rem",
+                    backgroundColor: "#28a745",
+                    color: "white",
+                    border: "none",
+                    borderRadius: "4px",
+                    cursor: "pointer",
+                    fontWeight: "bold",
+                    fontSize: "1rem",
+                  }}
+                >
+                  Yes, give me an Introductory Quest
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUseIntroQuest(false)}
+                  style={{
+                    padding: "0.75rem 2rem",
+                    backgroundColor: "#6c757d",
+                    color: "white",
+                    border: "none",
+                    borderRadius: "4px",
+                    cursor: "pointer",
+                    fontWeight: "bold",
+                    fontSize: "1rem",
+                  }}
+                >
+                  No, I'll roll for my quest later
+                </button>
+              </div>
+            )}
+
+            {/* Loading state */}
+            {questLoading && (
+              <div
+                style={{
+                  textAlign: "center",
+                  padding: "2rem",
+                  color: "#666",
+                }}
+              >
+                Loading introductory quest...
+              </div>
+            )}
+
+            {/* Error state */}
+            {questError && (
+              <div
+                style={{
+                  textAlign: "center",
+                  padding: "2rem",
+                  color: "#dc3545",
+                }}
+              >
+                <p>{questError}</p>
+                <button
+                  type="button"
+                  onClick={handleFetchIntroQuest}
+                  style={{
+                    padding: "0.5rem 1.5rem",
+                    backgroundColor: "#dc3545",
+                    color: "white",
+                    border: "none",
+                    borderRadius: "4px",
+                    cursor: "pointer",
+                    marginTop: "0.5rem",
+                  }}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {/* Quest info display */}
+            {introQuest && !questLoading && !questError && (
+              <div
+                style={{
+                  marginTop: "1.5rem",
+                  padding: "1.5rem",
+                  background: "white",
+                  borderRadius: "8px",
+                  border: "2px solid #28a745",
+                }}
+              >
+                <h3 style={{ margin: "0 0 0.5rem 0", color: "#28a745" }}>
+                  🎯 {introQuest.quest_name}
+                </h3>
+                <p style={{ color: "#555", lineHeight: "1.5" }}>
+                  {introQuest.quest_description}
+                </p>
+
+                {introQuest.encounter_modifier !== 0 && (
+                  <p style={{ fontSize: "0.9rem", color: "#666" }}>
+                    <strong>Encounter Modifier:</strong>{" "}
+                    {introQuest.encounter_modifier > 0 ? "+" : ""}
+                    {introQuest.encounter_modifier}
+                  </p>
+                )}
+
+                {introQuest.quest_details.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: "1rem",
+                      padding: "1rem",
+                      background: "#f8f9fa",
+                      borderRadius: "6px",
+                    }}
+                  >
+                    <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem" }}>
+                      Quest Details
+                    </h4>
+                    {introQuest.quest_details.map((detail, idx) => (
+                      <div
+                        key={idx}
+                        style={{ fontSize: "0.9rem", color: "#555" }}
+                      >
+                        <strong>Type:</strong> {detail.quest_type}
+                        {detail.quantity && (
+                          <span>
+                            {" "}
+                            | <strong>Quantity:</strong> {detail.quantity}
+                          </span>
+                        )}
+                        {detail.item_type && detail.item_type.length > 0 && (
+                          <span>
+                            {" "}
+                            | <strong>Items:</strong>{" "}
+                            {detail.item_type.join(", ")}
+                          </span>
+                        )}
+                        <div style={{ marginTop: "0.25rem" }}>
+                          <strong>Success Reward:</strong> 🪙{" "}
+                          {detail.success_gold} gp
+                          {detail.success_rep
+                            ? `, ⭐ +${detail.success_rep} rep`
+                            : ""}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    marginTop: "1.5rem",
+                    textAlign: "center",
+                  }}
+                >
+                  {!questConfirmed ? (
+                    <div>
+                      <p
+                        style={{ fontWeight: "bold", marginBottom: "0.75rem" }}
+                      >
+                        Do you accept this quest?
+                      </p>
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "1rem",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuestConfirmed(true);
+                            // Reset useIntroQuest to keep the flow clean
+                          }}
+                          style={{
+                            padding: "0.75rem 2rem",
+                            backgroundColor: "#28a745",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "4px",
+                            cursor: "pointer",
+                            fontWeight: "bold",
+                          }}
+                        >
+                          ✓ Accept Quest
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseIntroQuest(false);
+                            setIntroQuest(null);
+                            setQuestConfirmed(false);
+                          }}
+                          style={{
+                            padding: "0.75rem 2rem",
+                            backgroundColor: "#dc3545",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "4px",
+                            cursor: "pointer",
+                            fontWeight: "bold",
+                          }}
+                        >
+                          ✕ Decline
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: "1rem",
+                        background: "#d4edda",
+                        borderRadius: "6px",
+                        color: "#155724",
+                        fontWeight: "bold",
+                      }}
+                    >
+                      ✅ Quest accepted! It will be added to your Quest Log.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* No intro quest message */}
+            {useIntroQuest === false && !introQuest && (
+              <div
+                style={{
+                  marginTop: "1.5rem",
+                  padding: "1.5rem",
+                  background: "white",
+                  borderRadius: "8px",
+                  border: "1px solid #ffc107",
+                  textAlign: "center",
+                }}
+              >
+                <p style={{ fontSize: "1.1rem", color: "#856404" }}>
+                  You will need to roll your quest from the{" "}
+                  <strong>Game Play</strong> screen when you are ready to begin
+                  adventuring.
+                </p>
+              </div>
+            )}
+
+            {/* Navigation / Submit buttons */}
+            <div
+              style={{
+                marginTop: "2rem",
+                display: "flex",
+                gap: "1rem",
+                justifyContent: "space-between",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setStep(3)}
                 style={{
                   padding: "0.75rem 1.5rem",
                   backgroundColor: "#6c757d",
@@ -684,22 +1109,12 @@ export default function CharacterCreator({
                 ← Back
               </button>
 
-              {step < 5 ? (
-                <button
-                  type="button"
-                  onClick={() => setStep(step + 1)}
-                  style={{
-                    padding: "0.75rem 1.5rem",
-                    backgroundColor: "#007bff",
-                    color: "white",
-                    border: "none",
-                    borderRadius: "4px",
-                    cursor: "pointer",
-                  }}
-                >
-                  Continue →
-                </button>
-              ) : (
+              {/* Show submit button only if the intro quest flow is resolved:
+                  - User said no to intro quest, OR
+                  - User said yes and has confirmed the quest
+              */}
+              {(useIntroQuest === false ||
+                (useIntroQuest === true && questConfirmed)) && (
                 <button
                   type="submit"
                   disabled={creating}
@@ -711,6 +1126,7 @@ export default function CharacterCreator({
                     borderRadius: "4px",
                     cursor: creating ? "not-allowed" : "pointer",
                     fontWeight: "bold",
+                    fontSize: "1rem",
                   }}
                 >
                   {creating ? "Creating Character..." : "✓ Create Character"}

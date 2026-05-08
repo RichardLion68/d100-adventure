@@ -140,7 +140,10 @@ export interface CombatPanelProps {
   lastD6Roll: number | null;
   onCombatEnd: (outcome: string, monsterName: string) => void;
   onAdventurerUpdate: () => void;
-  addToActionLog: (msg: string, type?: "equip" | "roll" | "error" | "info") => void;
+  addToActionLog: (
+    msg: string,
+    type?: "equip" | "roll" | "error" | "info",
+  ) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -222,15 +225,60 @@ function getDeflectOptions(adv: Adventurer): DeflectOption[] {
     tracksKey: TracksKey;
     item: ArmorItem | undefined;
   }> = [
-    { slot: "Off Hand", fieldKey: "armor_off_hand_damage_tracks", tracksKey: "armor_off_hand_damage_tracks", item: adv.armor_off_hand },
-    { slot: "Head", fieldKey: "armor_head_damage_tracks", tracksKey: "armor_head_damage_tracks", item: adv.armor_head },
-    { slot: "Torso", fieldKey: "armor_torso_damage_tracks", tracksKey: "armor_torso_damage_tracks", item: adv.armor_torso },
-    { slot: "Back", fieldKey: "armor_back_damage_tracks", tracksKey: "armor_back_damage_tracks", item: adv.armor_back },
-    { slot: "Arms", fieldKey: "armor_arms_damage_tracks", tracksKey: "armor_arms_damage_tracks", item: adv.armor_arms },
-    { slot: "Hands", fieldKey: "armor_hands_damage_tracks", tracksKey: "armor_hands_damage_tracks", item: adv.armor_hands },
-    { slot: "Waist", fieldKey: "armor_waist_damage_tracks", tracksKey: "armor_waist_damage_tracks", item: adv.armor_waist },
-    { slot: "Legs", fieldKey: "armor_legs_damage_tracks", tracksKey: "armor_legs_damage_tracks", item: adv.armor_legs },
-    { slot: "Feet", fieldKey: "armor_feet_damage_tracks", tracksKey: "armor_feet_damage_tracks", item: adv.armor_feet },
+    {
+      slot: "Off Hand",
+      fieldKey: "armor_off_hand_damage_tracks",
+      tracksKey: "armor_off_hand_damage_tracks",
+      item: adv.armor_off_hand,
+    },
+    {
+      slot: "Head",
+      fieldKey: "armor_head_damage_tracks",
+      tracksKey: "armor_head_damage_tracks",
+      item: adv.armor_head,
+    },
+    {
+      slot: "Torso",
+      fieldKey: "armor_torso_damage_tracks",
+      tracksKey: "armor_torso_damage_tracks",
+      item: adv.armor_torso,
+    },
+    {
+      slot: "Back",
+      fieldKey: "armor_back_damage_tracks",
+      tracksKey: "armor_back_damage_tracks",
+      item: adv.armor_back,
+    },
+    {
+      slot: "Arms",
+      fieldKey: "armor_arms_damage_tracks",
+      tracksKey: "armor_arms_damage_tracks",
+      item: adv.armor_arms,
+    },
+    {
+      slot: "Hands",
+      fieldKey: "armor_hands_damage_tracks",
+      tracksKey: "armor_hands_damage_tracks",
+      item: adv.armor_hands,
+    },
+    {
+      slot: "Waist",
+      fieldKey: "armor_waist_damage_tracks",
+      tracksKey: "armor_waist_damage_tracks",
+      item: adv.armor_waist,
+    },
+    {
+      slot: "Legs",
+      fieldKey: "armor_legs_damage_tracks",
+      tracksKey: "armor_legs_damage_tracks",
+      item: adv.armor_legs,
+    },
+    {
+      slot: "Feet",
+      fieldKey: "armor_feet_damage_tracks",
+      tracksKey: "armor_feet_damage_tracks",
+      item: adv.armor_feet,
+    },
   ];
   return slotMap
     .filter((s) => s.item && (s.item.as_value ?? 0) > 0)
@@ -246,7 +294,7 @@ function getDeflectOptions(adv: Adventurer): DeflectOption[] {
 
 function applyDmgToMonsters(
   damage: number,
-  hpList: number[]
+  hpList: number[],
 ): { updatedHp: number[]; allDead: boolean; summary: string } {
   const order = [...hpList.keys()].sort((a, b) => hpList[b] - hpList[a]);
   const updated = [...hpList];
@@ -272,7 +320,7 @@ function makeId(): string {
 function logEntry(
   round: number,
   message: string,
-  type: CombatLogEntry["type"] = "system"
+  type: CombatLogEntry["type"] = "system",
 ): CombatLogEntry {
   return { id: makeId(), round, message, type };
 }
@@ -293,11 +341,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 }) => {
   const monsterHpInit = parseMonsterHp(encounter.health_points);
   const monsterAtkBase = parseInt(encounter.attack_value, 10) || 0;
-  const isPack = encounter.abilities?.toLowerCase().includes("pack") || monsterHpInit.length > 1;
-
   const logEndRef = useRef<HTMLDivElement>(null);
+  const storageKey = `combat-state-${adventurer.id}-${encounter.id}`;
 
-  const [cs, setCs] = useState<CombatState>(() => ({
+  const buildInitialState = (): CombatState => ({
     phase: "reaction_pending",
     round: 1,
     monsterHpList: monsterHpInit,
@@ -312,10 +359,34 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     pendingMonHitLoc: null,
     outcome: null,
     log: [
-      logEntry(1, `⚔️ Round 1 — Combat started against ${encounter.monster_name}!`),
+      logEntry(
+        1,
+        `⚔️ Round 1 — Combat started against ${encounter.monster_name}!`,
+      ),
       logEntry(1, `Roll a d10 to check the monster's reaction.`),
     ],
-  }));
+  });
+
+  const [cs, setCs] = useState<CombatState>(() => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        return JSON.parse(stored) as CombatState;
+      }
+    } catch {
+      // ignore parse errors
+    }
+    return buildInitialState();
+  });
+
+  // Persist combat state whenever it changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(cs));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cs, storageKey]);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -342,12 +413,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         log: [
           ...prev.log,
           logEntry(r, `⚔️ Round ${r} begins.`),
-          logEntry(r, `Roll a d10 to check ${encounter.monster_name}'s reaction.`),
+          logEntry(
+            r,
+            `Roll a d10 to check ${encounter.monster_name}'s reaction.`,
+          ),
         ],
       };
     });
   }, [encounter.monster_name]);
-
 
   // ---------------------------------------------------------------------------
   // 1. Monster reaction
@@ -402,15 +475,31 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             log: [
               ...prev.log,
               ...base,
-              logEntry(prev.round, `⚠️ ${encounter.monster_name} attempts to escape! Choose your response.`, "escape"),
+              logEntry(
+                prev.round,
+                `⚠️ ${encounter.monster_name} attempts to escape! Choose your response.`,
+                "escape",
+              ),
             ],
           };
         }
         const extra: CombatLogEntry[] = [];
         if (bonusAtk > 0) {
-          extra.push(logEntry(prev.round, `⚡ +${bonusAtk} to ${encounter.monster_name}'s Attack this round.`, "reaction"));
+          extra.push(
+            logEntry(
+              prev.round,
+              `⚡ +${bonusAtk} to ${encounter.monster_name}'s Attack this round.`,
+              "reaction",
+            ),
+          );
         }
-        extra.push(logEntry(prev.round, `Do you want to escape, attack, or use a belt item?`, "system"));
+        extra.push(
+          logEntry(
+            prev.round,
+            `Do you want to escape, attack, or use a belt item?`,
+            "system",
+          ),
+        );
         return {
           ...prev,
           phase: "adventurer_escape_decision",
@@ -419,7 +508,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         };
       });
     },
-    [cs.monsterHpList, cs.monsterMaxHpList, cs.damagedLastRound, encounter.monster_name]
+    [
+      cs.monsterHpList,
+      cs.monsterMaxHpList,
+      cs.damagedLastRound,
+      encounter.monster_name,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -430,7 +524,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       ...prev,
       phase: "combat_over",
       outcome: "monster_escaped",
-      log: [...prev.log, logEntry(prev.round, `🏃 You allowed ${encounter.monster_name} to escape.`, "outcome")],
+      log: [
+        ...prev.log,
+        logEntry(
+          prev.round,
+          `🏃 You allowed ${encounter.monster_name} to escape.`,
+          "outcome",
+        ),
+      ],
     }));
     onCombatEnd("monster_escaped", encounter.monster_name);
   }, [encounter.monster_name, onCombatEnd]);
@@ -439,7 +540,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     setCs((prev) => ({
       ...prev,
       phase: "monster_escape_kill_roll",
-      log: [...prev.log, logEntry(prev.round, `Roll d100 to kill ${encounter.monster_name} before it escapes. Target: ${advAtk}.`, "escape")],
+      log: [
+        ...prev.log,
+        logEntry(
+          prev.round,
+          `Roll d100 to kill ${encounter.monster_name} before it escapes. Target: ${advAtk}.`,
+          "escape",
+        ),
+      ],
     }));
   }, [encounter.monster_name, advAtk]);
 
@@ -448,7 +556,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     setCs((prev) => ({
       ...prev,
       phase: "monster_escape_block_roll",
-      log: [...prev.log, logEntry(prev.round, `Roll d100 to block escape. Target: STR-10 = ${thr}.`, "escape")],
+      log: [
+        ...prev.log,
+        logEntry(
+          prev.round,
+          `Roll d100 to block escape. Target: STR-10 = ${thr}.`,
+          "escape",
+        ),
+      ],
     }));
   }, [adventurer.characteristics.strength]);
 
@@ -459,29 +574,77 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const hit = roll <= advAtk;
       const logs: CombatLogEntry[] = [
-        logEntry(cs.round, `🎲 Kill attempt: ${roll} vs ${advAtk} — ${hit ? "✓ HIT" : "✗ MISS"}`, "escape"),
+        logEntry(
+          cs.round,
+          `🎲 Kill attempt: ${roll} vs ${advAtk} — ${hit ? "✓ HIT" : "✗ MISS"}`,
+          "escape",
+        ),
       ];
       if (!hit) {
-        logs.push(logEntry(cs.round, `Missed — ${encounter.monster_name} escapes.`, "outcome"));
-        setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", log: [...prev.log, ...logs] }));
+        logs.push(
+          logEntry(
+            cs.round,
+            `Missed — ${encounter.monster_name} escapes.`,
+            "outcome",
+          ),
+        );
+        setCs((prev) => ({
+          ...prev,
+          phase: "combat_over",
+          outcome: "monster_escaped",
+          log: [...prev.log, ...logs],
+        }));
         onCombatEnd("monster_escaped", encounter.monster_name);
         return;
       }
       const d6 = Math.floor(Math.random() * 6) + 1;
       const dmg = Math.max(0, d6 + advWpnDmg - encounter.defense_value);
-      logs.push(logEntry(cs.round, `💥 d6(${d6}) + weapon(${advWpnDmg}) - DEF(${encounter.defense_value}) = ${dmg} damage`, "damage"));
-      const { updatedHp, allDead, summary } = applyDmgToMonsters(dmg, cs.monsterHpList);
+      logs.push(
+        logEntry(
+          cs.round,
+          `💥 d6(${d6}) + weapon(${advWpnDmg}) - DEF(${encounter.defense_value}) = ${dmg} damage`,
+          "damage",
+        ),
+      );
+      const { updatedHp, allDead, summary } = applyDmgToMonsters(
+        dmg,
+        cs.monsterHpList,
+      );
       if (allDead) {
-        logs.push(logEntry(cs.round, `🎉 Victory! Slew ${encounter.monster_name} before it escaped!`, "outcome"));
-        setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "victory", monsterHpList: updatedHp, log: [...prev.log, ...logs] }));
+        logs.push(
+          logEntry(
+            cs.round,
+            `🎉 Victory! Slew ${encounter.monster_name} before it escaped!`,
+            "outcome",
+          ),
+        );
+        setCs((prev) => ({
+          ...prev,
+          phase: "combat_over",
+          outcome: "victory",
+          monsterHpList: updatedHp,
+          log: [...prev.log, ...logs],
+        }));
         onCombatEnd("victory", encounter.monster_name);
       } else {
-        logs.push(logEntry(cs.round, `Wounded but not dead (HP: ${summary}) — ${encounter.monster_name} escapes.`, "outcome"));
-        setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", monsterHpList: updatedHp, log: [...prev.log, ...logs] }));
+        logs.push(
+          logEntry(
+            cs.round,
+            `Wounded but not dead (HP: ${summary}) — ${encounter.monster_name} escapes.`,
+            "outcome",
+          ),
+        );
+        setCs((prev) => ({
+          ...prev,
+          phase: "combat_over",
+          outcome: "monster_escaped",
+          monsterHpList: updatedHp,
+          log: [...prev.log, ...logs],
+        }));
         onCombatEnd("monster_escaped", encounter.monster_name);
       }
     },
-    [cs.round, cs.monsterHpList, advAtk, advWpnDmg, encounter, onCombatEnd]
+    [cs.round, cs.monsterHpList, advAtk, advWpnDmg, encounter, onCombatEnd],
   );
 
   // ---------------------------------------------------------------------------
@@ -492,15 +655,36 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const thr = adventurer.characteristics.strength - 10;
       const ok = roll <= thr;
       const logs: CombatLogEntry[] = [
-        logEntry(cs.round, `🎲 Block escape: ${roll} vs STR-10 (${thr}) — ${ok ? "✓ BLOCKED" : "✗ FAILED"}`, "escape"),
+        logEntry(
+          cs.round,
+          `🎲 Block escape: ${roll} vs STR-10 (${thr}) — ${ok ? "✓ BLOCKED" : "✗ FAILED"}`,
+          "escape",
+        ),
       ];
       if (!ok) {
-        logs.push(logEntry(cs.round, `Block failed — ${encounter.monster_name} escapes.`, "outcome"));
-        setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", log: [...prev.log, ...logs] }));
+        logs.push(
+          logEntry(
+            cs.round,
+            `Block failed — ${encounter.monster_name} escapes.`,
+            "outcome",
+          ),
+        );
+        setCs((prev) => ({
+          ...prev,
+          phase: "combat_over",
+          outcome: "monster_escaped",
+          log: [...prev.log, ...logs],
+        }));
         onCombatEnd("monster_escaped", encounter.monster_name);
         return;
       }
-      logs.push(logEntry(cs.round, `Blocked! ${encounter.monster_name} must keep fighting but gets no attack this round.`, "escape"));
+      logs.push(
+        logEntry(
+          cs.round,
+          `Blocked! ${encounter.monster_name} must keep fighting but gets no attack this round.`,
+          "escape",
+        ),
+      );
       logs.push(logEntry(cs.round, `Choose your action.`, "system"));
       setCs((prev) => ({
         ...prev,
@@ -509,7 +693,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         log: [...prev.log, ...logs],
       }));
     },
-    [cs.round, adventurer.characteristics.strength, encounter.monster_name, onCombatEnd]
+    [
+      cs.round,
+      adventurer.characteristics.strength,
+      encounter.monster_name,
+      onCombatEnd,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -521,7 +710,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         setCs((prev) => ({
           ...prev,
           phase: "adventurer_action_choice",
-          log: [...prev.log, logEntry(prev.round, `You choose to fight. Select your action.`, "system")],
+          log: [
+            ...prev.log,
+            logEntry(
+              prev.round,
+              `You choose to fight. Select your action.`,
+              "system",
+            ),
+          ],
         }));
         return;
       }
@@ -529,10 +725,17 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       setCs((prev) => ({
         ...prev,
         phase: "adventurer_escape_roll",
-        log: [...prev.log, logEntry(prev.round, `Roll d100 to escape. Target: DEX-10 = ${thr}.`, "escape")],
+        log: [
+          ...prev.log,
+          logEntry(
+            prev.round,
+            `Roll d100 to escape. Target: DEX-10 = ${thr}.`,
+            "escape",
+          ),
+        ],
       }));
     },
-    [adventurer.characteristics.dexterity]
+    [adventurer.characteristics.dexterity],
   );
 
   const handleAdvEscapeRoll = useCallback(
@@ -540,16 +743,33 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const thr = adventurer.characteristics.dexterity - 10;
       const ok = roll <= thr;
       const logs: CombatLogEntry[] = [
-        logEntry(cs.round, `🎲 Escape: ${roll} vs DEX-10 (${thr}) — ${ok ? "✓ ESCAPED" : "✗ FAILED (-2 HP, monster attacks)"}`, "escape"),
+        logEntry(
+          cs.round,
+          `🎲 Escape: ${roll} vs DEX-10 (${thr}) — ${ok ? "✓ ESCAPED" : "✗ FAILED (-2 HP, monster attacks)"}`,
+          "escape",
+        ),
       ];
       if (ok) {
-        logs.push(logEntry(cs.round, `🏃 You escaped! ${encounter.monster_name} returned to the area.`, "outcome"));
-        setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "escaped", log: [...prev.log, ...logs] }));
+        logs.push(
+          logEntry(
+            cs.round,
+            `🏃 You escaped! ${encounter.monster_name} returned to the area.`,
+            "outcome",
+          ),
+        );
+        setCs((prev) => ({
+          ...prev,
+          phase: "combat_over",
+          outcome: "escaped",
+          log: [...prev.log, ...logs],
+        }));
         onCombatEnd("escaped", encounter.monster_name);
         return;
       }
       const newHp = cs.adventurerHp - 2;
-      patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -2 }).then(onAdventurerUpdate).catch(() => {});
+      patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -2 })
+        .then(onAdventurerUpdate)
+        .catch(() => {});
       setCs((prev) => ({
         ...prev,
         adventurerHp: newHp,
@@ -557,12 +777,29 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         log: [
           ...prev.log,
           ...logs,
-          logEntry(cs.round, `You lose 2 HP (now ${newHp}). ${encounter.monster_name} attacks.`, "escape"),
-          logEntry(cs.round, `Roll d100 for monster attack. Target: ${monsterAtkBase + cs.monsterAttackBonus}.`, "monster_attack"),
+          logEntry(
+            cs.round,
+            `You lose 2 HP (now ${newHp}). ${encounter.monster_name} attacks.`,
+            "escape",
+          ),
+          logEntry(
+            cs.round,
+            `Roll d100 for monster attack. Target: ${monsterAtkBase + cs.monsterAttackBonus}.`,
+            "monster_attack",
+          ),
         ],
       }));
     },
-    [cs.round, cs.adventurerHp, cs.monsterAttackBonus, adventurer, encounter.monster_name, monsterAtkBase, onCombatEnd, onAdventurerUpdate]
+    [
+      cs.round,
+      cs.adventurerHp,
+      cs.monsterAttackBonus,
+      adventurer,
+      encounter.monster_name,
+      monsterAtkBase,
+      onCombatEnd,
+      onAdventurerUpdate,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -572,32 +809,66 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     setCs((prev) => ({
       ...prev,
       phase: "adventurer_attack_roll",
-      log: [...prev.log, logEntry(prev.round, `Roll d100 to attack ${encounter.monster_name}. Target: ${advAtk}.`, "player_attack")],
+      log: [
+        ...prev.log,
+        logEntry(
+          prev.round,
+          `Roll d100 to attack ${encounter.monster_name}. Target: ${advAtk}.`,
+          "player_attack",
+        ),
+      ],
     }));
   }, [encounter.monster_name, advAtk]);
 
   const handleUseBeltItem = useCallback(
     (itemName: string) => {
       setCs((prev) => {
-        const logs = [logEntry(prev.round, `🎒 Used: ${itemName}. Apply item effect manually.`, "player_attack")];
+        const logs = [
+          logEntry(
+            prev.round,
+            `🎒 Used: ${itemName}. Apply item effect manually.`,
+            "player_attack",
+          ),
+        ];
         if (prev.monsterBlockedThisRound) {
           return {
             ...prev,
-            log: [...prev.log, ...logs, logEntry(prev.round, `${encounter.monster_name} was blocked — no attack this round.`, "system")],
+            log: [
+              ...prev.log,
+              ...logs,
+              logEntry(
+                prev.round,
+                `${encounter.monster_name} was blocked — no attack this round.`,
+                "system",
+              ),
+            ],
           };
         }
         const target = monsterAtkBase + prev.monsterAttackBonus;
         return {
           ...prev,
           phase: "monster_attack_roll",
-          log: [...prev.log, ...logs, logEntry(prev.round, `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`, "monster_attack")],
+          log: [
+            ...prev.log,
+            ...logs,
+            logEntry(
+              prev.round,
+              `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`,
+              "monster_attack",
+            ),
+          ],
         };
       });
       if (cs.monsterBlockedThisRound) {
         setTimeout(nextRound, 0);
       }
     },
-    [cs.monsterBlockedThisRound, encounter.monster_name, monsterAtkBase, nextRound]
+    [
+      cs.monsterBlockedThisRound,
+      encounter.monster_name,
+      monsterAtkBase,
+      nextRound,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -606,7 +877,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAdvAtkRoll = useCallback(
     (roll: number) => {
       const hit = roll <= advAtk;
-      const logs = [logEntry(cs.round, `🎲 Attack: ${roll} vs ${advAtk} — ${hit ? "✓ HIT!" : "✗ MISS"}`, "player_attack")];
+      const logs = [
+        logEntry(
+          cs.round,
+          `🎲 Attack: ${roll} vs ${advAtk} — ${hit ? "✓ HIT!" : "✗ MISS"}`,
+          "player_attack",
+        ),
+      ];
       if (!hit) {
         logs.push(logEntry(cs.round, `Your attack missed.`, "player_attack"));
         if (!cs.monsterBlockedThisRound) {
@@ -614,7 +891,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           setCs((prev) => ({
             ...prev,
             phase: "monster_attack_roll",
-            log: [...prev.log, ...logs, logEntry(prev.round, `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`, "monster_attack")],
+            log: [
+              ...prev.log,
+              ...logs,
+              logEntry(
+                prev.round,
+                `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`,
+                "monster_attack",
+              ),
+            ],
           }));
         } else {
           setCs((prev) => ({ ...prev, log: [...prev.log, ...logs] }));
@@ -625,10 +910,22 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       setCs((prev) => ({
         ...prev,
         phase: "adventurer_damage_roll",
-        log: [...prev.log, ...logs, logEntry(prev.round, `Hit! Roll d6 for damage.`, "player_attack")],
+        log: [
+          ...prev.log,
+          ...logs,
+          logEntry(prev.round, `Hit! Roll d6 for damage.`, "player_attack"),
+        ],
       }));
     },
-    [cs.round, cs.monsterBlockedThisRound, cs.monsterAttackBonus, advAtk, encounter.monster_name, monsterAtkBase, nextRound]
+    [
+      cs.round,
+      cs.monsterBlockedThisRound,
+      cs.monsterAttackBonus,
+      advAtk,
+      encounter.monster_name,
+      monsterAtkBase,
+      nextRound,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -636,23 +933,40 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
   const hasMightyBlow = adventurer.characteristics.mighty_blow_enabled === true;
 
-  const handleAdvDmgRoll = useCallback((roll: number) => {
-    if (roll === 6 && hasMightyBlow) {
-      setCs((prev) => ({
-        ...prev,
-        phase: "adventurer_mighty_blow_roll",
-        pendingAdvDmgRoll: roll,
-        log: [...prev.log, logEntry(prev.round, `🎲 Damage d6: ${roll} — Mighty Blow! Roll another d6 and add it.`, "player_attack")],
-      }));
-    } else {
-      setCs((prev) => ({
-        ...prev,
-        phase: "adventurer_hit_location_roll",
-        pendingAdvDmgRoll: roll,
-        log: [...prev.log, logEntry(prev.round, `🎲 Damage d6: ${roll}. Roll d10 for hit location.`, "player_attack")],
-      }));
-    }
-  }, [hasMightyBlow]);
+  const handleAdvDmgRoll = useCallback(
+    (roll: number) => {
+      if (roll === 6 && hasMightyBlow) {
+        setCs((prev) => ({
+          ...prev,
+          phase: "adventurer_mighty_blow_roll",
+          pendingAdvDmgRoll: roll,
+          log: [
+            ...prev.log,
+            logEntry(
+              prev.round,
+              `🎲 Damage d6: ${roll} — Mighty Blow! Roll another d6 and add it.`,
+              "player_attack",
+            ),
+          ],
+        }));
+      } else {
+        setCs((prev) => ({
+          ...prev,
+          phase: "adventurer_hit_location_roll",
+          pendingAdvDmgRoll: roll,
+          log: [
+            ...prev.log,
+            logEntry(
+              prev.round,
+              `🎲 Damage d6: ${roll}. Roll d10 for hit location.`,
+              "player_attack",
+            ),
+          ],
+        }));
+      }
+    },
+    [hasMightyBlow],
+  );
 
   const handleMightyBlowRoll = useCallback((roll: number) => {
     setCs((prev) => {
@@ -661,7 +975,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ...prev,
         phase: "adventurer_hit_location_roll",
         pendingAdvDmgRoll: total,
-        log: [...prev.log, logEntry(prev.round, `🎲 Mighty Blow bonus d6: ${roll} → total damage roll: ${total}. Roll d10 for hit location.`, "player_attack")],
+        log: [
+          ...prev.log,
+          logEntry(
+            prev.round,
+            `🎲 Mighty Blow bonus d6: ${roll} → total damage roll: ${total}. Roll d10 for hit location.`,
+            "player_attack",
+          ),
+        ],
       };
     });
   }, []);
@@ -675,7 +996,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       // Capture these from the closure for use in log strings and outside setCs
       const d6Snapshot = cs.pendingAdvDmgRoll ?? 1;
       const rawDmgSnapshot = d6Snapshot + advWpnDmg + loc.modifier;
-      const finalDmgSnapshot = Math.max(0, rawDmgSnapshot - encounter.defense_value);
+      const finalDmgSnapshot = Math.max(
+        0,
+        rawDmgSnapshot - encounter.defense_value,
+      );
       const blockedSnapshot = cs.monsterBlockedThisRound;
       const targetSnapshot = monsterAtkBase + cs.monsterAttackBonus;
 
@@ -683,12 +1007,23 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       // prev.monsterHpList is always the freshest value at flush time.
       let didWin = false;
       setCs((prev) => {
-        const { updatedHp, allDead, summary } = applyDmgToMonsters(finalDmgSnapshot, prev.monsterHpList);
+        const { updatedHp, allDead, summary } = applyDmgToMonsters(
+          finalDmgSnapshot,
+          prev.monsterHpList,
+        );
         const modStr = `d6(${d6Snapshot}) + wpn(${advWpnDmg}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - DEF(${encounter.defense_value}) = ${finalDmgSnapshot}`;
         const logs: CombatLogEntry[] = [
-          logEntry(prev.round, `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`, "player_attack"),
+          logEntry(
+            prev.round,
+            `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`,
+            "player_attack",
+          ),
           logEntry(prev.round, `💥 ${modStr}`, "damage"),
-          logEntry(prev.round, `${encounter.monster_name} HP: ${prev.monsterHpList.join("/")} → ${summary}`, "damage"),
+          logEntry(
+            prev.round,
+            `${encounter.monster_name} HP: ${prev.monsterHpList.join("/")} → ${summary}`,
+            "damage",
+          ),
         ];
 
         if (allDead) {
@@ -699,7 +1034,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             outcome: "victory",
             monsterHpList: updatedHp,
             pendingAdvDmgRoll: null,
-            log: [...prev.log, ...logs, logEntry(prev.round, `🎉 Victory! ${encounter.monster_name} defeated!`, "outcome")],
+            log: [
+              ...prev.log,
+              ...logs,
+              logEntry(
+                prev.round,
+                `🎉 Victory! ${encounter.monster_name} defeated!`,
+                "outcome",
+              ),
+            ],
           };
         }
 
@@ -719,20 +1062,41 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           monsterHpList: updatedHp,
           damagedLastRound: finalDmgSnapshot > 0,
           pendingAdvDmgRoll: null,
-          log: [...prev.log, ...logs, logEntry(prev.round, `${encounter.monster_name} attacks. Roll d100. Target: ${targetSnapshot}.`, "monster_attack")],
+          log: [
+            ...prev.log,
+            ...logs,
+            logEntry(
+              prev.round,
+              `${encounter.monster_name} attacks. Roll d100. Target: ${targetSnapshot}.`,
+              "monster_attack",
+            ),
+          ],
         };
       });
 
       // Side effects outside setCs (must not depend on post-update state)
       if (didWin) {
-        post(`/adventurers/${adventurer.id}/combat-track`, { encounter_id: encounter.id }).catch(() => {});
+        post(`/adventurers/${adventurer.id}/combat-track`, {
+          encounter_id: encounter.id,
+        }).catch(() => {});
         onCombatEnd("victory", encounter.monster_name);
         addToActionLog(`Victory! Defeated ${encounter.monster_name}.`, "info");
       } else if (blockedSnapshot) {
         setTimeout(nextRound, 0);
       }
     },
-    [cs.pendingAdvDmgRoll, cs.monsterBlockedThisRound, cs.monsterAttackBonus, advWpnDmg, encounter, monsterAtkBase, nextRound, onCombatEnd, addToActionLog]
+    [
+      adventurer.id,
+      cs.pendingAdvDmgRoll,
+      cs.monsterBlockedThisRound,
+      cs.monsterAttackBonus,
+      advWpnDmg,
+      encounter,
+      monsterAtkBase,
+      nextRound,
+      onCombatEnd,
+      addToActionLog,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -742,9 +1106,21 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const target = monsterAtkBase + cs.monsterAttackBonus;
       const hit = roll <= target;
-      const logs = [logEntry(cs.round, `🎲 ${encounter.monster_name} attack: ${roll} vs ${target} — ${hit ? "✓ HIT!" : "✗ MISS"}`, "monster_attack")];
+      const logs = [
+        logEntry(
+          cs.round,
+          `🎲 ${encounter.monster_name} attack: ${roll} vs ${target} — ${hit ? "✓ HIT!" : "✗ MISS"}`,
+          "monster_attack",
+        ),
+      ];
       if (!hit) {
-        logs.push(logEntry(cs.round, `${encounter.monster_name} missed!`, "monster_attack"));
+        logs.push(
+          logEntry(
+            cs.round,
+            `${encounter.monster_name} missed!`,
+            "monster_attack",
+          ),
+        );
         setCs((prev) => ({ ...prev, log: [...prev.log, ...logs] }));
         setTimeout(nextRound, 0);
         return;
@@ -752,23 +1128,47 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       setCs((prev) => ({
         ...prev,
         phase: "monster_damage_roll",
-        log: [...prev.log, ...logs, logEntry(prev.round, `You were hit! Roll d6 for monster damage.`, "monster_attack")],
+        log: [
+          ...prev.log,
+          ...logs,
+          logEntry(
+            prev.round,
+            `You were hit! Roll d6 for monster damage.`,
+            "monster_attack",
+          ),
+        ],
       }));
     },
-    [cs.round, cs.monsterAttackBonus, encounter.monster_name, monsterAtkBase, nextRound]
+    [
+      cs.round,
+      cs.monsterAttackBonus,
+      encounter.monster_name,
+      monsterAtkBase,
+      nextRound,
+    ],
   );
 
   // ---------------------------------------------------------------------------
   // 5a. Monster damage d6
   // ---------------------------------------------------------------------------
-  const handleMonDmgRoll = useCallback((roll: number) => {
-    setCs((prev) => ({
-      ...prev,
-      phase: "monster_hit_location_roll",
-      pendingMonDmgRoll: roll,
-      log: [...prev.log, logEntry(prev.round, `🎲 ${encounter.monster_name} damage d6: ${roll}. Roll d10 for hit location.`, "monster_attack")],
-    }));
-  }, [encounter.monster_name]);
+  const handleMonDmgRoll = useCallback(
+    (roll: number) => {
+      setCs((prev) => ({
+        ...prev,
+        phase: "monster_hit_location_roll",
+        pendingMonDmgRoll: roll,
+        log: [
+          ...prev.log,
+          logEntry(
+            prev.round,
+            `🎲 ${encounter.monster_name} damage d6: ${roll}. Roll d10 for hit location.`,
+            "monster_attack",
+          ),
+        ],
+      }));
+    },
+    [encounter.monster_name],
+  );
 
   // ---------------------------------------------------------------------------
   // 5b. Monster hit location d10 → calculate damage, prompt deflection
@@ -782,20 +1182,36 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const modStr = `d6(${d6}) + DMG(${encounter.damage_value}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${advDef}) = ${afterDef}`;
 
       const logs: CombatLogEntry[] = [
-        logEntry(cs.round, `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`, "monster_attack"),
+        logEntry(
+          cs.round,
+          `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`,
+          "monster_attack",
+        ),
         logEntry(cs.round, `💥 ${modStr}`, "damage"),
       ];
 
       if (afterDef <= 0) {
-        logs.push(logEntry(cs.round, `Your armor absorbed all damage!`, "damage"));
-        setCs((prev) => ({ ...prev, pendingMonDmgRoll: null, log: [...prev.log, ...logs] }));
+        logs.push(
+          logEntry(cs.round, `Your armor absorbed all damage!`, "damage"),
+        );
+        setCs((prev) => ({
+          ...prev,
+          pendingMonDmgRoll: null,
+          log: [...prev.log, ...logs],
+        }));
         setTimeout(nextRound, 0);
         return;
       }
 
       const opts = getDeflectOptions(adventurer);
       if (opts.length > 0) {
-        logs.push(logEntry(cs.round, `You face ${afterDef} HP damage. Deflect to armor? Each point deflected → ½ damage track (rounded up).`, "damage"));
+        logs.push(
+          logEntry(
+            cs.round,
+            `You face ${afterDef} HP damage. Deflect to armor? Each point deflected → ½ damage track (rounded up).`,
+            "damage",
+          ),
+        );
         setCs((prev) => ({
           ...prev,
           phase: "damage_deflection",
@@ -805,7 +1221,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           log: [...prev.log, ...logs],
         }));
       } else {
-        logs.push(logEntry(cs.round, `No eligible armor to deflect to — taking ${afterDef} HP damage.`, "damage"));
+        logs.push(
+          logEntry(
+            cs.round,
+            `No eligible armor to deflect to — taking ${afterDef} HP damage.`,
+            "damage",
+          ),
+        );
         const newHp = cs.adventurerHp - afterDef;
         const isDefeated = newHp <= 0;
         setCs((prev) => ({
@@ -814,14 +1236,32 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           pendingMonDmgRoll: null,
           phase: isDefeated ? "combat_over" : prev.phase,
           outcome: isDefeated ? "defeat" : prev.outcome,
-          log: [...prev.log, ...logs, ...(isDefeated ? [logEntry(prev.round, `☠️ You have been defeated!`, "outcome")] : [])],
+          log: [
+            ...prev.log,
+            ...logs,
+            ...(isDefeated
+              ? [logEntry(prev.round, `☠️ You have been defeated!`, "outcome")]
+              : []),
+          ],
         }));
-        patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -afterDef }).then(onAdventurerUpdate).catch(() => {});
+        patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -afterDef })
+          .then(onAdventurerUpdate)
+          .catch(() => {});
         if (!isDefeated) setTimeout(nextRound, 0);
         else setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
       }
     },
-    [cs.round, cs.pendingMonDmgRoll, cs.adventurerHp, adventurer, encounter, advDef, nextRound, onAdventurerUpdate, onCombatEnd]
+    [
+      cs.round,
+      cs.pendingMonDmgRoll,
+      cs.adventurerHp,
+      adventurer,
+      encounter,
+      advDef,
+      nextRound,
+      onAdventurerUpdate,
+      onCombatEnd,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -831,7 +1271,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     async (opt: DeflectOption) => {
       const damage = cs.pendingMonFinalDmg ?? 0;
       const tracksToAdd = Math.ceil(damage / 2);
-      const newTracks = Math.min(opt.currentTracks + tracksToAdd, opt.maxTracks);
+      const newTracks = Math.min(
+        opt.currentTracks + tracksToAdd,
+        opt.maxTracks,
+      );
       const destroyed = newTracks >= opt.maxTracks;
 
       const msg = `🛡️ Deflected ${damage} HP to ${opt.name}: +${newTracks - opt.currentTracks} damage tracks (${newTracks}/${opt.maxTracks})${destroyed ? " — ITEM DESTROYED, remove from equipment!" : ""}`;
@@ -844,14 +1287,16 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }));
 
       try {
-        await put(`/adventurers/${adventurer.id}`, { [opt.fieldKey]: newTracks });
+        await put(`/adventurers/${adventurer.id}`, {
+          [opt.fieldKey]: newTracks,
+        });
         onAdventurerUpdate();
       } catch {
         // non-critical
       }
       setTimeout(nextRound, 0);
     },
-    [cs.round, cs.pendingMonFinalDmg, adventurer.id, nextRound, onAdventurerUpdate]
+    [cs.pendingMonFinalDmg, adventurer.id, nextRound, onAdventurerUpdate],
   );
 
   const handleTakeDamage = useCallback(() => {
@@ -867,13 +1312,32 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         pendingMonHitLoc: null,
         phase: defeated ? "combat_over" : prev.phase,
         outcome: defeated ? "defeat" : prev.outcome,
-        log: [...prev.log, logEntry(prev.round, defeated ? `☠️ You have been defeated!` : `You take ${damage} HP damage.`, defeated ? "outcome" : "damage")],
+        log: [
+          ...prev.log,
+          logEntry(
+            prev.round,
+            defeated
+              ? `☠️ You have been defeated!`
+              : `You take ${damage} HP damage.`,
+            defeated ? "outcome" : "damage",
+          ),
+        ],
       };
     });
-    patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -damage }).then(onAdventurerUpdate).catch(() => {});
+    patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -damage })
+      .then(onAdventurerUpdate)
+      .catch(() => {});
     if (!isDefeated) setTimeout(nextRound, 0);
     else setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
-  }, [cs.pendingMonFinalDmg, cs.adventurerHp, adventurer.id, onAdventurerUpdate, nextRound, onCombatEnd, encounter.monster_name]);
+  }, [
+    cs.pendingMonFinalDmg,
+    cs.adventurerHp,
+    adventurer.id,
+    onAdventurerUpdate,
+    nextRound,
+    onCombatEnd,
+    encounter.monster_name,
+  ]);
 
   // ---------------------------------------------------------------------------
   // Roll routing
@@ -922,7 +1386,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const currentRoll = rollForPhase[cs.phase] ?? null;
   const instruction = rollInstructionForPhase[cs.phase];
-  const useRollFn = phaseHandlers[cs.phase];
+  const rollHandler = phaseHandlers[cs.phase];
 
   // ---------------------------------------------------------------------------
   // Render
@@ -941,27 +1405,77 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   };
 
   return (
-    <div style={{ border: "2px solid var(--health)", borderRadius: "10px", overflow: "hidden", background: "rgba(196,30,58,0.03)", marginTop: "1rem" }}>
+    <div
+      style={{
+        border: "2px solid var(--health)",
+        borderRadius: "10px",
+        overflow: "hidden",
+        background: "rgba(196,30,58,0.03)",
+        marginTop: "1rem",
+      }}
+    >
       {/* Header */}
-      <div style={{ background: "var(--health)", padding: "0.6rem 1rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+      <div
+        style={{
+          background: "var(--health)",
+          padding: "0.6rem 1rem",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.5rem",
+        }}
+      >
         <span style={{ color: "white", fontWeight: 700, fontSize: "1rem" }}>
           ⚔️ Combat — Round {cs.round}
         </span>
         <div style={{ display: "flex", gap: "1.5rem" }}>
           <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.85rem" }}>
-            You: <strong style={{ color: "white" }}>{Math.max(0, cs.adventurerHp)}/{maxAdvHp} HP</strong>
+            You:{" "}
+            <strong style={{ color: "white" }}>
+              {Math.max(0, cs.adventurerHp)}/{maxAdvHp} HP
+            </strong>
           </span>
           <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.85rem" }}>
-            {encounter.monster_name}: <strong style={{ color: "white" }}>{monHpDisplay} HP</strong>
+            {encounter.monster_name}:{" "}
+            <strong style={{ color: "white" }}>{monHpDisplay} HP</strong>
           </span>
         </div>
       </div>
 
       {/* Log */}
-      <div style={{ maxHeight: "200px", overflowY: "auto", padding: "0.5rem 0.75rem", display: "flex", flexDirection: "column", gap: "3px", borderBottom: "1px solid var(--border-light)" }}>
+      <div
+        style={{
+          maxHeight: "200px",
+          overflowY: "auto",
+          padding: "0.5rem 0.75rem",
+          display: "flex",
+          flexDirection: "column",
+          gap: "3px",
+          borderBottom: "1px solid var(--border-light)",
+        }}
+      >
         {cs.log.map((e) => (
-          <div key={e.id} style={{ fontSize: "0.8rem", padding: "3px 6px", borderRadius: "4px", borderLeft: `3px solid ${logColors[e.type] ?? "var(--border)"}`, background: "var(--surface-raised)", color: logColors[e.type] ?? "var(--text-h)" }}>
-            <span style={{ color: "var(--text-secondary)", fontSize: "0.7rem", marginRight: "6px" }}>R{e.round}</span>
+          <div
+            key={e.id}
+            style={{
+              fontSize: "0.8rem",
+              padding: "3px 6px",
+              borderRadius: "4px",
+              borderLeft: `3px solid ${logColors[e.type] ?? "var(--border)"}`,
+              background: "var(--surface-raised)",
+              color: logColors[e.type] ?? "var(--text-h)",
+            }}
+          >
+            <span
+              style={{
+                color: "var(--text-secondary)",
+                fontSize: "0.7rem",
+                marginRight: "6px",
+              }}
+            >
+              R{e.round}
+            </span>
             {e.message}
           </div>
         ))}
@@ -974,16 +1488,47 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Roll prompt */}
           {instruction && (
             <div style={{ marginBottom: "0.5rem" }}>
-              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-h)", marginBottom: "0.4rem" }}>{instruction}</div>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                <span style={{ fontSize: "0.85rem", color: currentRoll !== null ? "var(--accent)" : "var(--text-secondary)", fontFamily: "var(--mono)", fontWeight: 600 }}>
-                  {currentRoll !== null ? `Last roll: ${currentRoll}` : "No roll yet — use dice roller"}
+              <div
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 600,
+                  color: "var(--text-h)",
+                  marginBottom: "0.4rem",
+                }}
+              >
+                {instruction}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.75rem",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "0.85rem",
+                    color:
+                      currentRoll !== null
+                        ? "var(--accent)"
+                        : "var(--text-secondary)",
+                    fontFamily: "var(--mono)",
+                    fontWeight: 600,
+                  }}
+                >
+                  {currentRoll !== null
+                    ? `Last roll: ${currentRoll}`
+                    : "No roll yet — use dice roller"}
                 </span>
                 <button
                   className="game-button primary"
                   style={{ fontSize: "0.8rem", padding: "4px 12px" }}
                   disabled={currentRoll === null}
-                  onClick={() => useRollFn && currentRoll !== null && useRollFn(currentRoll)}
+                  onClick={() =>
+                    rollHandler &&
+                    currentRoll !== null &&
+                    rollHandler(currentRoll)
+                  }
                 >
                   Use This Roll
                 </button>
@@ -994,13 +1539,38 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Monster escape decision */}
           {cs.phase === "monster_escape_decision" && (
             <div>
-              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--health)", marginBottom: "0.5rem" }}>
+              <div
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 600,
+                  color: "var(--health)",
+                  marginBottom: "0.5rem",
+                }}
+              >
                 {encounter.monster_name} is attempting to escape!
               </div>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                <button className="game-button" style={{ fontSize: "0.8rem" }} onClick={handleEscapeAllow}>Allow Escape</button>
-                <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={handleEscapeKillChoice}>Attempt Kill (d100)</button>
-                <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={handleEscapeBlockChoice}>Block Escape (d100)</button>
+                <button
+                  className="game-button"
+                  style={{ fontSize: "0.8rem" }}
+                  onClick={handleEscapeAllow}
+                >
+                  Allow Escape
+                </button>
+                <button
+                  className="game-button primary"
+                  style={{ fontSize: "0.8rem" }}
+                  onClick={handleEscapeKillChoice}
+                >
+                  Attempt Kill (d100)
+                </button>
+                <button
+                  className="game-button primary"
+                  style={{ fontSize: "0.8rem" }}
+                  onClick={handleEscapeBlockChoice}
+                >
+                  Block Escape (d100)
+                </button>
               </div>
             </div>
           )}
@@ -1008,10 +1578,30 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Adventurer escape decision */}
           {cs.phase === "adventurer_escape_decision" && (
             <div>
-              <div style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.5rem" }}>Do you want to escape or fight?</div>
+              <div
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 600,
+                  marginBottom: "0.5rem",
+                }}
+              >
+                Do you want to escape or fight?
+              </div>
               <div style={{ display: "flex", gap: "0.5rem" }}>
-                <button className="game-button" style={{ fontSize: "0.8rem" }} onClick={() => handleAdvEscapeDecision(false)}>Continue Fighting</button>
-                <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={() => handleAdvEscapeDecision(true)}>Attempt Escape (d100)</button>
+                <button
+                  className="game-button"
+                  style={{ fontSize: "0.8rem" }}
+                  onClick={() => handleAdvEscapeDecision(false)}
+                >
+                  Continue Fighting
+                </button>
+                <button
+                  className="game-button primary"
+                  style={{ fontSize: "0.8rem" }}
+                  onClick={() => handleAdvEscapeDecision(true)}
+                >
+                  Attempt Escape (d100)
+                </button>
               </div>
             </div>
           )}
@@ -1019,11 +1609,30 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Action choice */}
           {cs.phase === "adventurer_action_choice" && (
             <div>
-              <div style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.5rem" }}>Choose your action:</div>
+              <div
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 600,
+                  marginBottom: "0.5rem",
+                }}
+              >
+                Choose your action:
+              </div>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={handleAttackAction}>⚔️ Attack</button>
+                <button
+                  className="game-button primary"
+                  style={{ fontSize: "0.8rem" }}
+                  onClick={handleAttackAction}
+                >
+                  ⚔️ Attack
+                </button>
                 {adventurer.belt_items.map((bi) => (
-                  <button key={bi.id} className="game-button" style={{ fontSize: "0.8rem" }} onClick={() => handleUseBeltItem(bi.item_name)}>
+                  <button
+                    key={bi.id}
+                    className="game-button"
+                    style={{ fontSize: "0.8rem" }}
+                    onClick={() => handleUseBeltItem(bi.item_name)}
+                  >
                     🎒 {bi.item_name} (d10 {bi.d10_range})
                   </button>
                 ))}
@@ -1032,41 +1641,78 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           )}
 
           {/* Damage deflection */}
-          {cs.phase === "damage_deflection" && cs.pendingMonFinalDmg !== null && (
-            <div>
-              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--health)", marginBottom: "0.4rem" }}>
-                Incoming: {cs.pendingMonFinalDmg} HP damage{cs.pendingMonHitLoc ? ` (${cs.pendingMonHitLoc})` : ""}
+          {cs.phase === "damage_deflection" &&
+            cs.pendingMonFinalDmg !== null && (
+              <div>
+                <div
+                  style={{
+                    fontSize: "0.85rem",
+                    fontWeight: 600,
+                    color: "var(--health)",
+                    marginBottom: "0.4rem",
+                  }}
+                >
+                  Incoming: {cs.pendingMonFinalDmg} HP damage
+                  {cs.pendingMonHitLoc ? ` (${cs.pendingMonHitLoc})` : ""}
+                </div>
+                <div
+                  style={{
+                    fontSize: "0.78rem",
+                    color: "var(--text-secondary)",
+                    marginBottom: "0.5rem",
+                  }}
+                >
+                  Deflect to armor? Deflected damage → ½ rounded up = damage
+                  tracks on that piece.
+                </div>
+                <div
+                  style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}
+                >
+                  <button
+                    className="game-button"
+                    style={{ fontSize: "0.8rem" }}
+                    onClick={handleTakeDamage}
+                  >
+                    Take {cs.pendingMonFinalDmg} HP Damage
+                  </button>
+                  {getDeflectOptions(adventurer).map((opt) => {
+                    const tracks = Math.ceil(cs.pendingMonFinalDmg! / 2);
+                    const wouldDestroy =
+                      opt.currentTracks + tracks >= opt.maxTracks;
+                    return (
+                      <button
+                        key={opt.fieldKey}
+                        className="game-button primary"
+                        style={{ fontSize: "0.8rem" }}
+                        onClick={() => handleDeflect(opt)}
+                      >
+                        🛡️ {opt.name} (+{tracks} tracks, {opt.currentTracks}/
+                        {opt.maxTracks}){wouldDestroy ? " ⚠️" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.5rem" }}>
-                Deflect to armor? Deflected damage → ½ rounded up = damage tracks on that piece.
-              </div>
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                <button className="game-button" style={{ fontSize: "0.8rem" }} onClick={handleTakeDamage}>
-                  Take {cs.pendingMonFinalDmg} HP Damage
-                </button>
-                {getDeflectOptions(adventurer).map((opt) => {
-                  const tracks = Math.ceil(cs.pendingMonFinalDmg! / 2);
-                  const wouldDestroy = opt.currentTracks + tracks >= opt.maxTracks;
-                  return (
-                    <button
-                      key={opt.fieldKey}
-                      className="game-button primary"
-                      style={{ fontSize: "0.8rem" }}
-                      onClick={() => handleDeflect(opt)}
-                    >
-                      🛡️ {opt.name} (+{tracks} tracks, {opt.currentTracks}/{opt.maxTracks}){wouldDestroy ? " ⚠️" : ""}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+            )}
         </div>
       )}
 
       {/* Combat over */}
       {cs.phase === "combat_over" && cs.outcome && (
-        <div style={{ padding: "0.75rem 1rem", textAlign: "center", fontWeight: 700, fontSize: "1rem", color: cs.outcome === "victory" ? "var(--accent)" : cs.outcome === "defeat" ? "var(--health)" : "var(--text-secondary)" }}>
+        <div
+          style={{
+            padding: "0.75rem 1rem",
+            textAlign: "center",
+            fontWeight: 700,
+            fontSize: "1rem",
+            color:
+              cs.outcome === "victory"
+                ? "var(--accent)"
+                : cs.outcome === "defeat"
+                  ? "var(--health)"
+                  : "var(--text-secondary)",
+          }}
+        >
           {cs.outcome === "victory" && "🎉 Victory!"}
           {cs.outcome === "defeat" && "☠️ Defeated"}
           {cs.outcome === "escaped" && "🏃 You escaped!"}

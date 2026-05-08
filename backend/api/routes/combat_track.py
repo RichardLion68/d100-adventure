@@ -92,6 +92,26 @@ def add_combat_entry(adventurer_id: str, body: AddEncounterRequest, db: Session 
 
     kill_table_str = format_kill_options(encounter.kill_options or [])
 
+    # Determine milestone reward based on entry position (1-indexed)
+    existing_count = (
+        db.query(CombatTrack)
+        .filter(CombatTrack.adventurer_id == adventurer_id)
+        .count()
+    )
+    new_position = existing_count + 1
+
+    REWARD_MAP: dict[int, str] = {
+        1: "+100 gp",
+        11: "+1 STR",
+        16: "+1 DEX",
+        21: "+1 INT",
+        26: "+1 HP",
+        28: "+1 Reputation",
+        30: "+1 Fate",
+        32: "+1 Life",
+    }
+    auto_reward = REWARD_MAP.get(new_position, "")
+
     entry = CombatTrack(
         adventurer_id=adventurer_id,
         encounter_id=encounter.id,
@@ -102,7 +122,7 @@ def add_combat_entry(adventurer_id: str, body: AddEncounterRequest, db: Session 
         health_points=str(encounter.health_points),
         kill_table=kill_table_str,
         abilities=encounter.abilities or "",
-        reward="",
+        reward=auto_reward,
         reward_applied=False,
     )
     db.add(entry)

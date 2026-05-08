@@ -912,11 +912,47 @@
   padding: 1rem;
 }
 
+.hub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2rem;
+  border-bottom: 2px solid var(--border);
+}
+
 .hub-tabs {
   display: flex;
   gap: 0;
-  margin-bottom: 2rem;
-  border-bottom: 2px solid var(--border);
+}
+
+.hub-encounter-modifier {
+  display: flex;
+  align-items: center;
+  padding-bottom: 0;
+}
+
+.modifier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.modifier-badge strong {
+  font-size: 0.9rem;
+  color: var(--text-h);
+  transition: color 0.2s ease;
+}
+
+.modifier-badge strong.active-mod {
+  color: var(--accent);
 }
 
 .hub-tab {

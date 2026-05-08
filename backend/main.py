@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from database import init_db
-from api.routes import rolls, adventurers, armor, boosts, hero_path_config, weapons, items, encounter, equipment_backpack, item_backpack, combat_track, curses, doors, find, needed, maps, quests
+from api.routes import rolls, adventurers, armor, boosts, hero_path_config, weapons, items, encounter, equipment_backpack, item_backpack, combat_track, curses, doors, find, needed, maps, quests, quest_log
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -46,6 +46,7 @@ app.include_router(combat_track.router, prefix="/api/adventurers", tags=["combat
 app.include_router(needed.router, prefix="/api/needed", tags=["needed"])
 app.include_router(maps.router, prefix="/api/maps", tags=["maps"])
 app.include_router(quests.router, prefix="/api/quests", tags=["quests"])
+app.include_router(quest_log.router, prefix="/api/adventurers", tags=["quest-log"])
 
 # Routes needed for character creation
 app.include_router(hero_path_config.router, prefix="/api/hero-paths", tags=["hero-paths"])
@@ -56,7 +57,6 @@ app.include_router(encounter.router, prefix="/api/encounters", tags=["encounters
 # app.include_router(inventory.router, prefix="/api/inventory", tags=["inventory"])
 # app.include_router(monster.router, prefix="/api/monster", tags=["monster"])
 # app.include_router(party.router, prefix="/api/party", tags=["party"])
-# app.include_router(quest_log.router, prefix="/api/quest-log", tags=["quest-log"])
 
 if __name__ == "__main__":
     import uvicorn

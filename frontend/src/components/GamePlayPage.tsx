@@ -197,11 +197,13 @@ interface Adventurer {
 interface GamePlayPageProps {
   adventurer: Adventurer;
   onAdventurerUpdate: () => void;
+  encounterModifier?: number;
 }
 
 export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   adventurer,
   onAdventurerUpdate,
+  encounterModifier = 0,
 }) => {
   const storagePrefix = `gameplay-${adventurer.id}`;
 
@@ -275,6 +277,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   });
   const [questError, setQuestError] = useState<string | null>(null);
   const [isFetchingQuest, setIsFetchingQuest] = useState(false);
+  const [confirmQuestRemove, setConfirmQuestRemove] = useState(false);
 
   const [draggedItem, setDraggedItem] = useState<DragItem | null>(null);
   const storageKey = `actionLog-${adventurer.id}`;
@@ -297,9 +300,51 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
   const [lastD10Roll, setLastD10Roll] = useState<number | null>(null);
   const [lastD6Roll, setLastD6Roll] = useState<number | null>(null);
-  const [isCombatActive, setIsCombatActive] = useState<boolean>(false);
+  const [isCombatActive, setIsCombatActive] = useState<boolean>(() => {
+    try {
+      const stored = localStorage.getItem(`${storagePrefix}-isCombatActive`);
+      return stored ? JSON.parse(stored) : false;
+    } catch {
+      return false;
+    }
+  });
   const [activeCombatEncounter, setActiveCombatEncounter] =
-    useState<EncounterResult | null>(null);
+    useState<EncounterResult | null>(() => {
+      try {
+        const stored = localStorage.getItem(
+          `${storagePrefix}-activeCombatEncounter`,
+        );
+        return stored ? JSON.parse(stored) : null;
+      } catch {
+        return null;
+      }
+    });
+  // Persist combat state
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        `${storagePrefix}-isCombatActive`,
+        JSON.stringify(isCombatActive),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [isCombatActive, storagePrefix]);
+
+  useEffect(() => {
+    try {
+      if (activeCombatEncounter) {
+        localStorage.setItem(
+          `${storagePrefix}-activeCombatEncounter`,
+          JSON.stringify(activeCombatEncounter),
+        );
+      } else {
+        localStorage.removeItem(`${storagePrefix}-activeCombatEncounter`);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeCombatEncounter, storagePrefix]);
 
   // Persist action log
   useEffect(() => {
@@ -441,8 +486,6 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           setWeaponError(null);
           setRolledEncounter(null);
           setEncounterError(null);
-          setRolledQuest(null);
-          setQuestError(null);
           setRolledItem(null);
           setItemError(null);
         }
@@ -464,13 +507,24 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     setIsFetchingEncounter(true);
     setEncounterError(null);
     setRolledEncounter(null);
+
+    // Apply active quest encounter modifier from GameHub (authoritative quest log)
+    const adjustedRoll =
+      encounterModifier !== 0
+        ? Math.max(1, Math.min(100, rollToUse + encounterModifier))
+        : rollToUse;
+
     try {
       const encounter = await get<EncounterResult>(
-        `/encounters/roll/${rollToUse}`,
+        `/encounters/roll/${adjustedRoll}`,
       );
       setRolledEncounter(encounter);
+      const modifierMsg =
+        encounterModifier !== 0
+          ? ` (roll ${rollToUse}${encounterModifier > 0 ? "+" : ""}${encounterModifier} = ${adjustedRoll})`
+          : ` (roll ${rollToUse})`;
       addActionLogEntry(
-        `Encounter: ${encounter.monster_name} (roll ${rollToUse})`,
+        `Encounter: ${encounter.monster_name}${modifierMsg}`,
         "info",
       );
     } catch (err: unknown) {
@@ -482,7 +536,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingEncounter(false);
     }
-  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, encounterModifier, addActionLogEntry]);
 
   const handleGetArmor = useCallback(async () => {
     const rollToUse = effectiveD100Roll ?? lastD100Roll;
@@ -636,9 +690,21 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       addActionLogEntry(msgs[outcome] ?? `Combat ended: ${outcome}`, "info");
       setIsCombatActive(false);
       setActiveCombatEncounter(null);
+      // Clear any persisted combat state from localStorage
+      try {
+        const keys = Object.keys(localStorage);
+        const combatKeyPrefix = `combat-state-${adventurer.id}-`;
+        keys.forEach((key) => {
+          if (key.startsWith(combatKeyPrefix)) {
+            localStorage.removeItem(key);
+          }
+        });
+      } catch {
+        // ignore storage errors
+      }
       onAdventurerUpdate();
     },
-    [addActionLogEntry, onAdventurerUpdate],
+    [addActionLogEntry, onAdventurerUpdate, adventurer.id],
   );
   const hasRecentRoll = effectiveD100Roll !== null;
 
@@ -1507,15 +1573,120 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                 alignItems: "center",
               }}
             >
-              <h3 style={{ margin: 0, color: "white", fontSize: "1rem" }}>
-                📜 {rolledQuest.quest_name}
-              </h3>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  flex: 1,
+                  minWidth: 0,
+                }}
+              >
+                <h3
+                  style={{
+                    margin: 0,
+                    color: "white",
+                    fontSize: "1rem",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  📜 {rolledQuest.quest_name}
+                </h3>
+                {confirmQuestRemove ? (
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.3rem",
+                      marginLeft: "0.5rem",
+                      fontSize: "0.7rem",
+                    }}
+                  >
+                    <span style={{ color: "rgba(255,255,255,0.85)" }}>
+                      Remove?
+                    </span>
+                    <button
+                      onClick={() => {
+                        setRolledQuest(null);
+                        setQuestError(null);
+                        setConfirmQuestRemove(false);
+                      }}
+                      style={{
+                        background: "rgba(255,255,255,0.2)",
+                        border: "none",
+                        color: "white",
+                        borderRadius: "3px",
+                        padding: "1px 6px",
+                        cursor: "pointer",
+                        fontSize: "0.7rem",
+                        fontWeight: 700,
+                        lineHeight: "1.4",
+                      }}
+                      title="Confirm remove quest"
+                    >
+                      ✓
+                    </button>
+                    <button
+                      onClick={() => setConfirmQuestRemove(false)}
+                      style={{
+                        background: "rgba(255,255,255,0.15)",
+                        border: "none",
+                        color: "rgba(255,255,255,0.85)",
+                        borderRadius: "3px",
+                        padding: "1px 6px",
+                        cursor: "pointer",
+                        fontSize: "0.7rem",
+                        fontWeight: 700,
+                        lineHeight: "1.4",
+                      }}
+                      title="Cancel"
+                    >
+                      ✗
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmQuestRemove(true)}
+                    style={{
+                      background: "rgba(0,0,0,0.15)",
+                      border: "none",
+                      color: "rgba(255,255,255,0.75)",
+                      cursor: "pointer",
+                      borderRadius: "4px",
+                      width: "22px",
+                      height: "22px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      lineHeight: 1,
+                      flexShrink: 0,
+                      transition: "background 0.15s ease",
+                    }}
+                    title="Remove quest"
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "rgba(0,0,0,0.35)";
+                      e.currentTarget.style.color = "white";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "rgba(0,0,0,0.15)";
+                      e.currentTarget.style.color = "rgba(255,255,255,0.75)";
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
               <span
                 style={{
                   fontSize: "0.7rem",
                   color: "rgba(255,255,255,0.85)",
                   fontFamily: "var(--mono)",
                   fontWeight: 600,
+                  flexShrink: 0,
                 }}
               >
                 Roll {rolledQuest.d100_min}–{rolledQuest.d100_max}

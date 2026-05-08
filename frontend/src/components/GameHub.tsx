@@ -4,9 +4,21 @@ import { CharacterDisplay } from "./CharacterDisplay";
 import { GamePlayPage } from "./GamePlayPage";
 import { CombatTrackPage } from "./CombatTrackPage";
 import { DungeonMapPage } from "./dungeon/DungeonMapPage";
+import { QuestTrackPage } from "./QuestTrackPage";
 import { get } from "../api/client";
 import type { Adventurer } from "./CharacterDisplay";
 import "./dungeon/DungeonMap.css";
+
+interface QuestLogEntry {
+  id: number;
+  adventurer_id: string;
+  quest_id: number;
+  quest_name: string;
+  quest_description: string;
+  encounter_modifier: number;
+  status: "active" | "completed" | "failed";
+  created_at: string;
+}
 
 interface GameHubProps {
   adventurer: Adventurer;
@@ -36,6 +48,21 @@ export const GameHub: React.FC<GameHubProps> = ({
     staleTime: 0,
   });
 
+  // Fetch quest log to get the encounter modifier from active quests
+  const { data: questLog } = useQuery({
+    queryKey: ["adventurer-quest-log", currentAdventurer.id],
+    queryFn: () =>
+      get<QuestLogEntry[]>(`/adventurers/${currentAdventurer.id}/quest-log`),
+    staleTime: 0,
+  });
+
+  // Compute encounter modifier from active quests (sum of all active quest modifiers)
+  const encounterModifier = questLog
+    ? questLog
+        .filter((q) => q.status === "active")
+        .reduce((sum, q) => sum + q.encounter_modifier, 0)
+    : 0;
+
   // Update tracked state whenever fresh data is available so all tabs get updates
   React.useEffect(() => {
     if (refreshedAdventurer) {
@@ -64,16 +91,27 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   return (
     <div className="game-hub">
-      <div className="hub-tabs">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            className={`hub-tab ${activeTab === tab.id ? "active" : ""}`}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="hub-header">
+        <div className="hub-tabs">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              className={`hub-tab ${activeTab === tab.id ? "active" : ""}`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div className="hub-encounter-modifier">
+          <span className="modifier-badge">
+            Encounter Mod:{" "}
+            <strong className={encounterModifier !== 0 ? "active-mod" : ""}>
+              {encounterModifier > 0 ? "+" : ""}
+              {encounterModifier}
+            </strong>
+          </span>
+        </div>
       </div>
 
       <div className="hub-content">
@@ -81,6 +119,7 @@ export const GameHub: React.FC<GameHubProps> = ({
           <GamePlayPage
             adventurer={displayedAdventurer}
             onAdventurerUpdate={refreshAdventurer}
+            encounterModifier={encounterModifier}
           />
         )}
 
@@ -133,24 +172,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         )}
 
         {activeTab === "quests" && (
-          <div className="tab-placeholder">
-            <h2>Quests</h2>
-            <p>Quest tracking and management coming soon.</p>
-            <div className="placeholder-content">
-              <div className="placeholder-card">
-                <h3>Active Quests</h3>
-                <p>Track current objectives and goals</p>
-              </div>
-              <div className="placeholder-card">
-                <h3>Completed Quests</h3>
-                <p>View completed quests and rewards</p>
-              </div>
-              <div className="placeholder-card">
-                <h3>Quest Log</h3>
-                <p>Detailed quest history and notes</p>
-              </div>
-            </div>
-          </div>
+          <QuestTrackPage adventurerId={currentAdventurer.id} />
         )}
       </div>
     </div>

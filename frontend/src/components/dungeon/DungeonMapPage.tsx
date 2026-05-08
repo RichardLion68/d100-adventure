@@ -231,8 +231,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       const fresh = activeMap.areas.find((a) => a.id === selectedArea.id);
       if (fresh) setSelectedArea(fresh);
     }
-  }, [activeMap]);
-
+  }, [activeMap, selectedArea]);
   // When a map is loaded and no area is selected, auto-select the "current location" area if one exists
   React.useEffect(() => {
     if (activeMap && !selectedArea) {
@@ -250,6 +249,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     result: number,
     dieType: DieType,
     isFateReRoll?: boolean,
+    tensDigit?: number,
+    onesDigit?: number,
   ) => {
     const suffix = isFateReRoll ? " (Fate re-roll)" : "";
     addDungeonRollToActionLog(
@@ -263,16 +264,22 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       persistLastD100Roll(result);
     }
 
-    // Build the history entry — use the tens/ones from the roll result
-    // (we don't have the tens/ones digits here, but the DiceRollerPanel handles that)
+    // Build the history entry — use raw tens/ones digits passed from DiceRollerPanel
     const newEntry: RollHistoryEntry = {
       dieType,
       result,
       timestamp: Date.now(),
     };
 
-    // For d100, we can reconstruct tens/ones
-    if (dieType === "d100") {
+    // For d100, use the raw digits from the callback; fallback to reconstructing from result
+    if (
+      dieType === "d100" &&
+      tensDigit !== undefined &&
+      onesDigit !== undefined
+    ) {
+      newEntry.tensDigit = tensDigit;
+      newEntry.onesDigit = onesDigit;
+    } else if (dieType === "d100") {
       if (result === 100) {
         newEntry.tensDigit = 0;
         newEntry.onesDigit = 0;

@@ -6,6 +6,9 @@ export type DieType = "d100" | "d10" | "d6";
 export interface RollHistoryEntry {
   dieType: DieType;
   result: number;
+  rawResult?: number;
+  modifier?: number;
+  modifierMode?: "add" | "subtract";
   tensDigit?: number;
   onesDigit?: number;
   timestamp: number;
@@ -19,9 +22,12 @@ interface DiceRollerPanelProps {
     result: number,
     dieType: DieType,
     isFateReRoll?: boolean,
+    tensDigit?: number,
+    onesDigit?: number,
   ) => void;
   externalRollHistory?: RollHistoryEntry[];
   onEffectiveResultChange?: (effectiveResult: number) => void;
+  onModifierChange?: (modifier: number, mode: "add" | "subtract") => void;
 }
 
 interface RollState {
@@ -53,6 +59,17 @@ function computeD100(tens: number, ones: number): number {
   return tens * 10 + ones;
 }
 
+function applyModifier(
+  rawResult: number,
+  modifier: number,
+  mode: "add" | "subtract",
+  min = 1,
+  max = 100,
+): number {
+  const adjusted = mode === "add" ? rawResult + modifier : rawResult - modifier;
+  return Math.max(min, Math.min(max, adjusted));
+}
+
 export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   adventurerId,
   fate,
@@ -60,9 +77,11 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   onRollComplete,
   externalRollHistory,
   onEffectiveResultChange,
+  onModifierChange,
 }) => {
   const [selectedDie, setSelectedDie] = useState<DieType>("d100");
   const [modifier, setModifier] = useState<number>(0);
+  const [modifierMode, setModifierMode] = useState<"add" | "subtract">("add");
   const [rollState, setRollState] = useState<RollState>({
     dieType: "d100",
     tensDigit: null,
@@ -83,16 +102,6 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   const [error, setError] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Sync external roll history into internal state when it changes from outside
-  useEffect(() => {
-    if (externalRollHistory && externalRollHistory.length > 0) {
-      setRollState((prev) => ({
-        ...prev,
-        rollHistory: externalRollHistory,
-      }));
-    }
-  }, [externalRollHistory]);
 
   const clearAnimation = useCallback(() => {
     if (intervalRef.current) {
@@ -143,10 +152,14 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
         setReRollingDigit(null);
 
         if (!isReRoll) {
-          const result = computeD100(finalTens, finalOnes);
+          const rawResult = computeD100(finalTens, finalOnes);
+          const result = applyModifier(rawResult, modifier, modifierMode);
           const historyEntry: RollHistoryEntry = {
             dieType: "d100",
             result,
+            rawResult: modifier !== 0 ? rawResult : undefined,
+            modifier: modifier !== 0 ? modifier : undefined,
+            modifierMode: modifier !== 0 ? modifierMode : undefined,
             tensDigit: finalTens,
             onesDigit: finalOnes,
             timestamp: Date.now(),
@@ -159,23 +172,27 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
             isRolling: false,
             rollHistory: [historyEntry, ...prev.rollHistory].slice(0, 10),
           }));
-          onRollComplete?.(result, "d100", false);
+          onRollComplete?.(result, "d100", false, finalTens, finalOnes);
         } else {
           setRollState((prev) => {
-            const result = computeD100(
+            const rawResult = computeD100(
               reRollDigit === "tens" ? finalTens : (prev.tensDigit ?? 0),
               reRollDigit === "ones" ? finalOnes : (prev.onesDigit ?? 0),
             );
+            const result = applyModifier(rawResult, modifier, modifierMode);
             const historyEntry: RollHistoryEntry = {
               dieType: "d100",
               result,
+              rawResult: modifier !== 0 ? rawResult : undefined,
+              modifier: modifier !== 0 ? modifier : undefined,
+              modifierMode: modifier !== 0 ? modifierMode : undefined,
               tensDigit:
                 reRollDigit === "tens" ? finalTens : (prev.tensDigit ?? 0),
               onesDigit:
                 reRollDigit === "ones" ? finalOnes : (prev.onesDigit ?? 0),
               timestamp: Date.now(),
             };
-            onRollComplete?.(result, "d100", true);
+            onRollComplete?.(result, "d100", true, finalTens, finalOnes);
             return {
               ...prev,
               tensDigit: reRollDigit === "tens" ? finalTens : prev.tensDigit,
@@ -187,11 +204,16 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
         }
       }, ANIMATION_DURATION);
     },
-    [clearAnimation, onRollComplete],
+    [clearAnimation, modifier, modifierMode, onRollComplete],
   );
 
   const animateSingle = useCallback(
-    (finalResult: number, dieType: "d10" | "d6", isReRoll = false) => {
+    (
+      finalResult: number,
+      dieType: "d10" | "d6",
+      isReRoll = false,
+      rawResult?: number,
+    ) => {
       clearAnimation();
       setError(null);
 
@@ -225,6 +247,12 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
             {
               dieType,
               result: finalResult,
+              rawResult:
+                modifier !== 0 && rawResult !== undefined
+                  ? rawResult
+                  : undefined,
+              modifier: modifier !== 0 ? modifier : undefined,
+              modifierMode: modifier !== 0 ? modifierMode : undefined,
               timestamp: Date.now(),
             },
             ...prev.rollHistory,
@@ -233,7 +261,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
         onRollComplete?.(finalResult, dieType, isReRoll);
       }, ANIMATION_DURATION);
     },
-    [clearAnimation, onRollComplete],
+    [clearAnimation, modifier, modifierMode, onRollComplete],
   );
 
   const handleRoll = useCallback(() => {
@@ -244,14 +272,30 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
       const ones = rollD10();
       animateD100(tens, ones);
     } else if (selectedDie === "d10") {
-      const result = rollD10Standalone();
-      animateSingle(result, "d10");
+      const rawResult = rollD10Standalone();
+      const modifiedResult = applyModifier(
+        rawResult,
+        modifier,
+        modifierMode,
+        1,
+        10,
+      );
+      animateSingle(modifiedResult, "d10", false, rawResult);
     } else {
-      const result = rollD6();
-      animateSingle(result, "d6");
+      const rawResult = rollD6();
+      const modifiedResult = applyModifier(
+        rawResult,
+        modifier,
+        modifierMode,
+        1,
+        6,
+      );
+      animateSingle(modifiedResult, "d6", false, rawResult);
     }
   }, [
     selectedDie,
+    modifier,
+    modifierMode,
     rollState.isRolling,
     reRollingDigit,
     reRollingSingle,
@@ -319,8 +363,15 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
       onFateUpdated();
 
       // Perform the re-roll
-      const newResult = dieType === "d10" ? rollD10Standalone() : rollD6();
-      animateSingle(newResult, dieType, true);
+      const rawResult = dieType === "d10" ? rollD10Standalone() : rollD6();
+      const modifiedResult = applyModifier(
+        rawResult,
+        modifier,
+        modifierMode,
+        dieType === "d10" ? 1 : 1,
+        dieType === "d10" ? 10 : 6,
+      );
+      animateSingle(modifiedResult, dieType, true, rawResult);
     } catch {
       setError("Failed to deduct Fate point. Please try again.");
       setReRollingSingle(null);
@@ -328,6 +379,8 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   }, [
     fate,
     selectedDie,
+    modifier,
+    modifierMode,
     rollState,
     reRollingDigit,
     reRollingSingle,
@@ -359,10 +412,16 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
       ? computeD100(rollState.tensDigit, rollState.onesDigit)
       : rollState.singleResult;
 
+  // For d100: currentResult is the raw roll; effectiveResult applies modifier before reporting.
+  // For d10/d6: currentResult already has modifier baked in from handleRoll/animateSingle.
   const effectiveResult =
-    currentResult !== null ? Math.max(1, currentResult + modifier) : null;
+    currentResult !== null
+      ? selectedDie === "d100"
+        ? applyModifier(currentResult, modifier, modifierMode)
+        : currentResult
+      : null;
 
-  // Notify parent about effective result changes (for d100 lookups)
+  // Notify parent about effective result changes
   const prevEffectiveRef = useRef<number | null>(null);
   useEffect(() => {
     if (
@@ -381,17 +440,28 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   // Use external roll history if provided, otherwise use internal
   const displayedHistory = externalRollHistory ?? rollState.rollHistory;
 
-  const handleModifierDecrease = () => {
-    setModifier((prev) => prev - 1);
-  };
-
-  const handleModifierIncrease = () => {
-    setModifier((prev) => prev + 1);
-  };
-
   const handleModifierReset = () => {
     setModifier(0);
   };
+
+  // Notify parent about modifier changes
+  const prevModifierRef = useRef<{
+    modifier: number;
+    mode: "add" | "subtract";
+  } | null>(null);
+  useEffect(() => {
+    if (onModifierChange) {
+      const current = { modifier, mode: modifierMode };
+      if (
+        !prevModifierRef.current ||
+        prevModifierRef.current.modifier !== modifier ||
+        prevModifierRef.current.mode !== modifierMode
+      ) {
+        prevModifierRef.current = current;
+        onModifierChange(modifier, modifierMode);
+      }
+    }
+  }, [modifier, modifierMode, onModifierChange]);
 
   const handleModifierInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseInt(e.target.value, 10);
@@ -477,7 +547,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
                   <span className="result-label">
                     {modifier !== 0
                       ? `Result (${currentResult}${
-                          modifier > 0 ? "+" : ""
+                          modifierMode === "add" ? "+" : "−"
                         }${modifier})`
                       : "Result"}
                   </span>
@@ -513,47 +583,45 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
         )}
       </div>
 
-      {/* Modifier controls (d100 only, after a roll) */}
-      {selectedDie === "d100" && currentResult !== null && (
-        <div className="modifier-controls">
-          <span className="modifier-label">Modifier</span>
-          <div className="modifier-input-group">
-            <button
-              className="modifier-btn"
-              onClick={handleModifierDecrease}
-              disabled={rollState.isRolling || !!reRollingDigit}
-              title="Decrease modifier by 1"
-            >
-              −
-            </button>
-            <input
-              type="number"
-              className="modifier-input"
-              value={modifier}
-              onChange={handleModifierInput}
-              disabled={rollState.isRolling || !!reRollingDigit}
-            />
-            <button
-              className="modifier-btn"
-              onClick={handleModifierIncrease}
-              disabled={rollState.isRolling || !!reRollingDigit}
-              title="Increase modifier by 1"
-            >
-              +
-            </button>
-            <button
-              className="modifier-reset-btn"
-              onClick={handleModifierReset}
-              disabled={
-                rollState.isRolling || !!reRollingDigit || modifier === 0
-              }
-              title="Reset modifier to 0"
-            >
-              ↺
-            </button>
-          </div>
+      {/* Modifier controls — always visible, applies before roll */}
+      <div className="modifier-controls">
+        <span className="modifier-label">Modifier</span>
+        <div className="modifier-mode-selector">
+          <button
+            className={`modifier-mode-btn ${modifierMode === "add" ? "active" : ""}`}
+            onClick={() => setModifierMode("add")}
+            disabled={rollState.isRolling || !!reRollingDigit}
+            title="Add modifier to roll"
+          >
+            +
+          </button>
+          <button
+            className={`modifier-mode-btn ${modifierMode === "subtract" ? "active" : ""}`}
+            onClick={() => setModifierMode("subtract")}
+            disabled={rollState.isRolling || !!reRollingDigit}
+            title="Subtract modifier from roll"
+          >
+            −
+          </button>
         </div>
-      )}
+        <div className="modifier-input-group">
+          <input
+            type="number"
+            className="modifier-input"
+            value={modifier}
+            onChange={handleModifierInput}
+            disabled={rollState.isRolling || !!reRollingDigit}
+          />
+          <button
+            className="modifier-reset-btn"
+            onClick={handleModifierReset}
+            disabled={rollState.isRolling || !!reRollingDigit || modifier === 0}
+            title="Reset modifier to 0"
+          >
+            ↺
+          </button>
+        </div>
+      </div>
 
       {/* Fate info */}
       <div className="fate-info">
@@ -601,11 +669,31 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
                   {roll.dieType.toUpperCase()}
                 </span>
                 <span className="history-result">
-                  {roll.dieType === "d100" &&
-                  roll.tensDigit !== undefined &&
-                  roll.onesDigit !== undefined
-                    ? `${roll.tensDigit}${roll.onesDigit} = ${roll.result}`
-                    : roll.result}
+                  {roll.modifier !== undefined &&
+                  roll.modifier !== 0 &&
+                  roll.rawResult !== undefined ? (
+                    <>
+                      {roll.dieType === "d100" &&
+                      roll.tensDigit !== undefined &&
+                      roll.onesDigit !== undefined
+                        ? `${roll.tensDigit}${roll.onesDigit}`
+                        : roll.rawResult}
+                      <span className="history-modifier">
+                        {roll.modifierMode === "add" ? "+" : "−"}
+                        {roll.modifier}
+                      </span>
+                      <span className="history-equals">=</span>
+                      {roll.result}
+                    </>
+                  ) : (
+                    <>
+                      {roll.dieType === "d100" &&
+                      roll.tensDigit !== undefined &&
+                      roll.onesDigit !== undefined
+                        ? `${roll.tensDigit}${roll.onesDigit} = ${roll.result}`
+                        : roll.result}
+                    </>
+                  )}
                 </span>
               </div>
             ))}
