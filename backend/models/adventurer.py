@@ -28,6 +28,11 @@ class Adventurer(Base):
     rolls = Column(JSON, default=[])
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    # Time Track
+    time_track_position = Column(Integer, default=0)   # 0–12; 0 = empty/reset
+    time_track_modifier = Column(Integer, default=0)   # added to each advance
+    oil_penalty_active = Column(Boolean, default=False) # STR/DEX/INT -20 when True
+
     # Inventory counters
     oil_count = Column(Integer, default=20)
     food_count = Column(Integer, default=0)

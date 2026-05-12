@@ -6,6 +6,7 @@ import { DungeonGrid } from "./DungeonGrid";
 import { TileRoller } from "./TileRoller";
 import { AreaDetailPanel } from "./AreaDetailPanel";
 import { DiceRollerPanel } from "../gameplay/DiceRollerPanel";
+import { TimeTrackWidget } from "./TimeTrackWidget";
 import type { MapArea, MapTile, DungeonMap } from "@/types/map";
 import type { DieType, RollHistoryEntry } from "../gameplay/DiceRollerPanel";
 
@@ -456,7 +457,13 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         ) : (
           <>
             <div className="dungeon-map-header">
-              <h2 className="dungeon-map-title">{activeMap.name}</h2>
+              <div className="dungeon-map-header-row">
+                <h2 className="dungeon-map-title">{activeMap.name}</h2>
+                <TimeTrackWidget
+                  adventurerId={adventurerId}
+                  onAdventurerUpdate={onAdventurerUpdate}
+                />
+              </div>
               <div className="dungeon-legend">
                 <span className="legend-dot yellow" /> Nothing
                 <span className="legend-dot red" /> Encounter

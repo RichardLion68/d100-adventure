@@ -22,6 +22,9 @@ def _migrate(engine):
     inspector = inspect(engine)
     migrations = [
         ("combat_tracks", "reward_applied", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("adventurers", "time_track_position", "INTEGER NOT NULL DEFAULT 0"),
+        ("adventurers", "time_track_modifier", "INTEGER NOT NULL DEFAULT 0"),
+        ("adventurers", "oil_penalty_active", "BOOLEAN NOT NULL DEFAULT 0"),
     ]
     for table, col, definition in migrations:
         if table in inspector.get_table_names():

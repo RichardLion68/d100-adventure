@@ -1,0 +1,342 @@
+import React, { useState, useRef } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { timeTrackApi } from "@/api/time_track";
+import type { TimeTrackEvent } from "@/api/time_track";
+import { post } from "@/api/client";
+
+// Slot event definitions mirrored from backend (for visual markers only)
+const SLOT_EVENTS: Record<number, { type: "oil" | "monster" | "food"; d10Threshold?: number }> = {
+  1:  { type: "oil" },
+  3:  { type: "monster", d10Threshold: 4 },
+  5:  { type: "oil" },
+  7:  { type: "monster", d10Threshold: 5 },
+  9:  { type: "oil" },
+  11: { type: "monster", d10Threshold: 6 },
+  12: { type: "food" },
+};
+
+interface EncounterResult {
+  monster_name: string;
+  attack_value: string;
+  defense_value: number;
+  damage_value: number;
+  health_points: string;
+}
+
+interface Props {
+  adventurerId: string;
+  onAdventurerUpdate?: () => void;
+}
+
+export const TimeTrackWidget: React.FC<Props> = ({ adventurerId, onAdventurerUpdate }) => {
+  const queryClient = useQueryClient();
+  const [pendingEvents, setPendingEvents] = useState<TimeTrackEvent[]>([]);
+  const [showReset, setShowReset] = useState(false);
+  const [monsterRoll, setMonsterRoll] = useState<number | null>(null);
+  const [encounterRoll, setEncounterRoll] = useState<number | null>(null);
+  const [encounterResult, setEncounterResult] = useState<EncounterResult | null>(null);
+  const [modifierInput, setModifierInput] = useState<string | null>(null);
+  const modifierSaveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { data: track, isLoading } = useQuery({
+    queryKey: ["time-track", adventurerId],
+    queryFn: () => timeTrackApi.getState(adventurerId),
+  });
+
+  const applyState = (data: typeof track) => {
+    if (!data) return;
+    queryClient.setQueryData(["time-track", adventurerId], data);
+    onAdventurerUpdate?.();
+  };
+
+  const advanceMutation = useMutation({
+    mutationFn: (amount: number) => timeTrackApi.advance(adventurerId, amount),
+    onSuccess: (data) => {
+      applyState(data);
+      const events = data.events_triggered ?? [];
+      const nonReset = events.filter((e) => e.type !== "reset");
+      if (events.some((e) => e.type === "reset")) setShowReset(true);
+      setPendingEvents(nonReset);
+      setMonsterRoll(null);
+      setEncounterRoll(null);
+      setEncounterResult(null);
+    },
+  });
+
+  const oilSpentMutation  = useMutation({ mutationFn: () => timeTrackApi.oilSpent(adventurerId),  onSuccess: applyState });
+  const oilPenaltyMutation= useMutation({ mutationFn: () => timeTrackApi.oilPenalty(adventurerId), onSuccess: applyState });
+  const foodSpentMutation = useMutation({ mutationFn: () => timeTrackApi.foodSpent(adventurerId), onSuccess: applyState });
+  const foodSkipMutation  = useMutation({ mutationFn: () => timeTrackApi.foodSkip(adventurerId),  onSuccess: applyState });
+  const modMutation       = useMutation({ mutationFn: (mod: number) => timeTrackApi.setModifier(adventurerId, mod), onSuccess: applyState });
+
+  const currentEvent = pendingEvents[0] ?? null;
+  const position = track?.position ?? 0;
+
+  const dismissEvent = () => {
+    setPendingEvents((p) => p.slice(1));
+    setMonsterRoll(null);
+    setEncounterRoll(null);
+    setEncounterResult(null);
+    if (pendingEvents.length <= 1) setShowReset(false);
+  };
+
+  const rollD10 = () => Math.floor(Math.random() * 10) + 1;
+  const rollD100 = () => Math.floor(Math.random() * 100) + 1;
+
+  const handleMonsterRoll = () => setMonsterRoll(rollD10());
+
+  const handleEncounterRoll = async () => {
+    const roll = rollD100();
+    setEncounterRoll(roll);
+    try {
+      // Add to combat track and get encounter details
+      const entry = await post<{ encounter_name: string; attack_value: string; defense_value: number; damage_value: number; health_points: string }>(
+        `/adventurers/${adventurerId}/combat-track`,
+        { d100_roll: roll }
+      );
+      setEncounterResult({
+        monster_name: entry.encounter_name,
+        attack_value: entry.attack_value,
+        defense_value: entry.defense_value,
+        damage_value: entry.damage_value,
+        health_points: entry.health_points,
+      });
+      onAdventurerUpdate?.();
+    } catch {
+      // If lookup fails, just show the roll number
+    }
+  };
+
+  const handleModifierChange = (val: string) => {
+    setModifierInput(val);
+    if (modifierSaveTimeout.current) clearTimeout(modifierSaveTimeout.current);
+    const parsed = parseInt(val, 10);
+    if (!isNaN(parsed)) {
+      modifierSaveTimeout.current = setTimeout(() => {
+        modMutation.mutate(parsed);
+        setModifierInput(null);
+      }, 600);
+    }
+  };
+
+  const displayModifier = modifierInput !== null ? modifierInput : String(track?.modifier ?? 0);
+
+  if (isLoading) return <div className="time-track-widget time-track-loading">Loading…</div>;
+
+  return (
+    <div className="time-track-widget">
+      {/* Oil penalty indicator */}
+      {track?.oil_penalty_active && (
+        <div className="oil-penalty-badge" title="STR / DEX / INT −20 until you spend an oil flask">
+          🛢 Oil Penalty Active
+        </div>
+      )}
+
+      <div className="time-track-body">
+        {/* 12 clock cells */}
+        <div className="time-track-cells">
+          {Array.from({ length: 12 }, (_, i) => {
+            const slot = i + 1;
+            const shaded = position >= slot;
+            const ev = SLOT_EVENTS[slot];
+            return (
+              <div key={slot} className="time-cell-wrap">
+                <div className={`time-cell${shaded ? " shaded" : ""}${slot === position ? " current" : ""}`}>
+                  {slot}
+                </div>
+                <div className={`time-cell-dot${ev ? ` dot-${ev.type}` : ""}`} />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Controls */}
+        <div className="time-track-controls">
+          <button
+            className="time-advance-btn"
+            onClick={() => advanceMutation.mutate(1)}
+            disabled={advanceMutation.isPending}
+            title={`Advance clock by 1${(track?.modifier ?? 0) !== 0 ? ` + ${track?.modifier} (modifier) = ${1 + (track?.modifier ?? 0)}` : ""}`}
+          >
+            +1 ⏰
+          </button>
+          <label className="time-modifier-label">
+            Mod
+            <input
+              type="number"
+              className="time-modifier-input"
+              value={displayModifier}
+              onChange={(e) => handleModifierChange(e.target.value)}
+              min={-5}
+              max={5}
+            />
+          </label>
+        </div>
+      </div>
+
+      {/* Event resolution overlay */}
+      {(currentEvent || (showReset && pendingEvents.length === 0)) && (
+        <div className="time-event-overlay">
+          {showReset && pendingEvents.length === 0 ? (
+            <ResetNotice onDismiss={() => setShowReset(false)} />
+          ) : currentEvent?.type === "oil" ? (
+            <OilEvent
+              oilCount={undefined}
+              isPending={oilSpentMutation.isPending || oilPenaltyMutation.isPending}
+              onSpend={() => oilSpentMutation.mutate(undefined, { onSuccess: dismissEvent })}
+              onPenalty={() => oilPenaltyMutation.mutate(undefined, { onSuccess: dismissEvent })}
+              onDismiss={dismissEvent}
+            />
+          ) : currentEvent?.type === "food" ? (
+            <FoodEvent
+              isPending={foodSpentMutation.isPending || foodSkipMutation.isPending}
+              onSpend={() => foodSpentMutation.mutate(undefined, { onSuccess: dismissEvent })}
+              onSkip={() => foodSkipMutation.mutate(undefined, { onSuccess: dismissEvent })}
+              onDismiss={dismissEvent}
+            />
+          ) : currentEvent?.type === "monster" ? (
+            <MonsterEvent
+              threshold={currentEvent.d10_threshold ?? 4}
+              monsterRoll={monsterRoll}
+              encounterRoll={encounterRoll}
+              encounterResult={encounterResult}
+              onRollD10={handleMonsterRoll}
+              onRollEncounter={handleEncounterRoll}
+              onDismiss={dismissEvent}
+            />
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ── Sub-components ──────────────────────────────────────────────────────────
+
+const ResetNotice: React.FC<{ onDismiss: () => void }> = ({ onDismiss }) => (
+  <div className="time-event-card event-reset">
+    <div className="time-event-title">🔄 Track Reset</div>
+    <p className="time-event-desc">
+      12 hours have passed. The time track resets. Check for <strong>Poison</strong> and <strong>Disease</strong> now (see Monster Abilities).
+    </p>
+    <div className="time-event-actions">
+      <button className="time-event-btn btn-confirm" onClick={onDismiss}>Acknowledged</button>
+    </div>
+  </div>
+);
+
+const OilEvent: React.FC<{
+  oilCount: number | undefined;
+  isPending: boolean;
+  onSpend: () => void;
+  onPenalty: () => void;
+  onDismiss: () => void;
+}> = ({ isPending, onSpend, onPenalty, onDismiss }) => (
+  <div className="time-event-card event-oil">
+    <div className="time-event-title">🛢 Oil Check</div>
+    <p className="time-event-desc">
+      Your lantern needs oil. Spend a flask to keep the light burning, or suffer <strong>−20 to STR, DEX &amp; INT</strong> until you next spend oil (except during Combat).
+    </p>
+    <div className="time-event-actions">
+      <button className="time-event-btn btn-spend" onClick={onSpend} disabled={isPending}>
+        Spend Flask
+      </button>
+      <button className="time-event-btn btn-penalty" onClick={onPenalty} disabled={isPending}>
+        Take Penalty (−20)
+      </button>
+    </div>
+    <button className="time-event-skip" onClick={onDismiss}>Resolve later</button>
+  </div>
+);
+
+const FoodEvent: React.FC<{
+  isPending: boolean;
+  onSpend: () => void;
+  onSkip: () => void;
+  onDismiss: () => void;
+}> = ({ isPending, onSpend, onSkip, onDismiss }) => (
+  <div className="time-event-card event-food">
+    <div className="time-event-title">🍗 Food Check</div>
+    <p className="time-event-desc">
+      Time to eat. Spend a food ration or <strong>lose 5 HP permanently</strong> (eating later will not restore this loss).
+    </p>
+    <div className="time-event-actions">
+      <button className="time-event-btn btn-spend" onClick={onSpend} disabled={isPending}>
+        Eat Food
+      </button>
+      <button className="time-event-btn btn-penalty" onClick={onSkip} disabled={isPending}>
+        Skip (−5 HP)
+      </button>
+    </div>
+    <button className="time-event-skip" onClick={onDismiss}>Resolve later</button>
+  </div>
+);
+
+interface EncounterResult {
+  monster_name: string;
+  attack_value: string;
+  defense_value: number;
+  damage_value: number;
+  health_points: string;
+}
+
+const MonsterEvent: React.FC<{
+  threshold: number;
+  monsterRoll: number | null;
+  encounterRoll: number | null;
+  encounterResult: EncounterResult | null;
+  onRollD10: () => void;
+  onRollEncounter: () => void;
+  onDismiss: () => void;
+}> = ({ threshold, monsterRoll, encounterRoll, encounterResult, onRollD10, onRollEncounter, onDismiss }) => {
+  const monsterAppears = monsterRoll !== null && monsterRoll <= threshold;
+
+  return (
+    <div className="time-event-card event-monster">
+      <div className="time-event-title">🐉 Wandering Monster</div>
+      <p className="time-event-desc">
+        Roll d10 — on <strong>{threshold} or less</strong> a monster appears.
+      </p>
+
+      {monsterRoll === null ? (
+        <div className="time-event-actions">
+          <button className="time-event-btn btn-roll" onClick={onRollD10}>Roll d10</button>
+        </div>
+      ) : (
+        <div className="monster-roll-result">
+          <span className="monster-roll-number">{monsterRoll}</span>
+          <span className="monster-roll-label">
+            {monsterAppears ? "🐉 Monster appears!" : "✓ No encounter"}
+          </span>
+        </div>
+      )}
+
+      {monsterAppears && encounterRoll === null && (
+        <div className="time-event-actions" style={{ marginTop: 8 }}>
+          <button className="time-event-btn btn-roll" onClick={onRollEncounter}>
+            Roll d100 → Table E
+          </button>
+        </div>
+      )}
+
+      {encounterRoll !== null && (
+        <div className="encounter-result">
+          <div className="encounter-roll-line">d100: <strong>{encounterRoll}</strong></div>
+          {encounterResult && (
+            <>
+              <div className="encounter-name">{encounterResult.monster_name}</div>
+              <div className="encounter-stats">
+                ATK {encounterResult.attack_value} · DEF {encounterResult.defense_value} · DMG {encounterResult.damage_value} · HP {encounterResult.health_points}
+              </div>
+              <div className="encounter-added">Added to Combat Track ✓</div>
+            </>
+          )}
+        </div>
+      )}
+
+      <button className="time-event-skip" onClick={onDismiss}>
+        {monsterRoll === null ? "Resolve later" : "Done"}
+      </button>
+    </div>
+  );
+};

@@ -602,6 +602,265 @@
 }
 
 /* ============================================================
+   Time Track Widget
+   ============================================================ */
+
+.time-track-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: relative;
+}
+
+.time-track-loading {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.time-track-body {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.time-track-cells {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.time-cell-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.time-cell {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #3b4f6b;
+  background: #0f2040;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #475569;
+  cursor: default;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.time-cell.shaded {
+  background: #92400e;
+  border-color: #d97706;
+  color: #fef3c7;
+}
+
+.time-cell.current {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px #fbbf2440;
+}
+
+.time-cell-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.time-cell-dot.dot-oil     { background: #f59e0b; }
+.time-cell-dot.dot-monster { background: #ef4444; }
+.time-cell-dot.dot-food    { background: #22c55e; }
+
+.time-track-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.time-advance-btn {
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.time-advance-btn:hover:not(:disabled) { background: #6d28d9; }
+.time-advance-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.time-modifier-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.time-modifier-input {
+  width: 38px;
+  background: #0f3460;
+  border: 1px solid #3b4f6b;
+  border-radius: 4px;
+  color: #e2e8f0;
+  padding: 3px 5px;
+  font-size: 12px;
+  text-align: center;
+}
+.time-modifier-input:focus { outline: none; border-color: #7c3aed; }
+
+.oil-penalty-badge {
+  font-size: 10px;
+  font-weight: 700;
+  background: #7f1d1d;
+  color: #fca5a5;
+  border: 1px solid #b91c1c;
+  border-radius: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
+/* ── Event overlay card ─────────────────────────────────────── */
+
+.time-event-overlay {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 200;
+  min-width: 280px;
+  max-width: 320px;
+}
+
+.time-event-card {
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+
+.event-oil   { background: #451a03; border: 1px solid #d97706; }
+.event-food  { background: #052e16; border: 1px solid #22c55e; }
+.event-monster { background: #1c0a0a; border: 1px solid #ef4444; }
+.event-reset { background: #0f172a; border: 1px solid #475569; }
+
+.time-event-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.time-event-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.45;
+  margin: 0;
+}
+.time-event-desc strong { color: #fef08a; }
+
+.time-event-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.time-event-btn {
+  flex: 1;
+  border: none;
+  border-radius: 5px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.time-event-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-spend   { background: #059669; color: #fff; }
+.btn-spend:hover:not(:disabled)   { background: #047857; }
+.btn-penalty { background: #b91c1c; color: #fff; }
+.btn-penalty:hover:not(:disabled) { background: #991b1b; }
+.btn-roll    { background: #7c3aed; color: #fff; }
+.btn-roll:hover:not(:disabled)    { background: #6d28d9; }
+.btn-confirm { background: #334155; color: #e2e8f0; }
+.btn-confirm:hover { background: #475569; }
+
+.time-event-skip {
+  background: none;
+  border: none;
+  color: #64748b;
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  align-self: flex-start;
+  padding: 0;
+}
+.time-event-skip:hover { color: #94a3b8; }
+
+/* Monster event specifics */
+.monster-roll-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.monster-roll-number {
+  font-size: 28px;
+  font-weight: 900;
+  color: #fbbf24;
+  line-height: 1;
+}
+
+.monster-roll-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.encounter-result {
+  background: #1c0a0a;
+  border: 1px solid #7f1d1d;
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.encounter-roll-line {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.encounter-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ef4444;
+}
+
+.encounter-stats {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.encounter-added {
+  font-size: 11px;
+  color: #4ade80;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+/* ============================================================
    Main Map Area
    ============================================================ */
 
@@ -614,12 +873,19 @@
 
 .dungeon-map-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 6px;
   padding: 10px 16px;
   background: #16213e;
   border-bottom: 1px solid #2d3748;
   flex-shrink: 0;
+}
+
+.dungeon-map-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .dungeon-map-title {
