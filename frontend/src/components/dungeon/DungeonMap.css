@@ -649,7 +649,10 @@
   font-weight: 700;
   color: #475569;
   cursor: default;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
   flex-shrink: 0;
 }
 
@@ -672,9 +675,15 @@
   flex-shrink: 0;
 }
 
-.time-cell-dot.dot-oil     { background: #f59e0b; }
-.time-cell-dot.dot-monster { background: #ef4444; }
-.time-cell-dot.dot-food    { background: #22c55e; }
+.time-cell-dot.dot-oil {
+  background: #f59e0b;
+}
+.time-cell-dot.dot-monster {
+  background: #ef4444;
+}
+.time-cell-dot.dot-food {
+  background: #22c55e;
+}
 
 .time-track-controls {
   display: flex;
@@ -694,8 +703,13 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.time-advance-btn:hover:not(:disabled) { background: #6d28d9; }
-.time-advance-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.time-advance-btn:hover:not(:disabled) {
+  background: #6d28d9;
+}
+.time-advance-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 
 .time-modifier-label {
   display: flex;
@@ -717,7 +731,10 @@
   font-size: 12px;
   text-align: center;
 }
-.time-modifier-input:focus { outline: none; border-color: #7c3aed; }
+.time-modifier-input:focus {
+  outline: none;
+  border-color: #7c3aed;
+}
 
 .oil-penalty-badge {
   font-size: 10px;
@@ -751,10 +768,22 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
 }
 
-.event-oil   { background: #451a03; border: 1px solid #d97706; }
-.event-food  { background: #052e16; border: 1px solid #22c55e; }
-.event-monster { background: #1c0a0a; border: 1px solid #ef4444; }
-.event-reset { background: #0f172a; border: 1px solid #475569; }
+.event-oil {
+  background: #451a03;
+  border: 1px solid #d97706;
+}
+.event-food {
+  background: #052e16;
+  border: 1px solid #22c55e;
+}
+.event-monster {
+  background: #1c0a0a;
+  border: 1px solid #ef4444;
+}
+.event-reset {
+  background: #0f172a;
+  border: 1px solid #475569;
+}
 
 .time-event-title {
   font-size: 14px;
@@ -768,7 +797,9 @@
   line-height: 1.45;
   margin: 0;
 }
-.time-event-desc strong { color: #fef08a; }
+.time-event-desc strong {
+  color: #fef08a;
+}
 
 .time-event-actions {
   display: flex;
@@ -784,16 +815,39 @@
   font-weight: 600;
   cursor: pointer;
 }
-.time-event-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.time-event-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 
-.btn-spend   { background: #059669; color: #fff; }
-.btn-spend:hover:not(:disabled)   { background: #047857; }
-.btn-penalty { background: #b91c1c; color: #fff; }
-.btn-penalty:hover:not(:disabled) { background: #991b1b; }
-.btn-roll    { background: #7c3aed; color: #fff; }
-.btn-roll:hover:not(:disabled)    { background: #6d28d9; }
-.btn-confirm { background: #334155; color: #e2e8f0; }
-.btn-confirm:hover { background: #475569; }
+.btn-spend {
+  background: #059669;
+  color: #fff;
+}
+.btn-spend:hover:not(:disabled) {
+  background: #047857;
+}
+.btn-penalty {
+  background: #b91c1c;
+  color: #fff;
+}
+.btn-penalty:hover:not(:disabled) {
+  background: #991b1b;
+}
+.btn-roll {
+  background: #7c3aed;
+  color: #fff;
+}
+.btn-roll:hover:not(:disabled) {
+  background: #6d28d9;
+}
+.btn-confirm {
+  background: #334155;
+  color: #e2e8f0;
+}
+.btn-confirm:hover {
+  background: #475569;
+}
 
 .time-event-skip {
   background: none;
@@ -805,7 +859,9 @@
   align-self: flex-start;
   padding: 0;
 }
-.time-event-skip:hover { color: #94a3b8; }
+.time-event-skip:hover {
+  color: #94a3b8;
+}
 
 /* Monster event specifics */
 .monster-roll-result {

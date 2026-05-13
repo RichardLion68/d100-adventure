@@ -688,6 +688,10 @@ p {
   color: var(--text-secondary);
 }
 
+.info-tooltip-info p + p {
+  margin-top: 10px;
+}
+
 code,
 .counter {
   font-family: var(--mono);

@@ -20,7 +20,7 @@ class LegendsResponse(BaseModel):
     gp_value: int
     fix_cost: int
     adjustment_number: int
-    adjustment_value: int
+    adjustment_value: str
     special_effect: Optional[str]
 
     class Config:

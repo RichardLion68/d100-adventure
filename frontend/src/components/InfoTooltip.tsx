@@ -13,7 +13,7 @@ interface InfoTooltipProps {
   /** Title displayed in the modal header */
   title: string;
   /** Informational body text displayed in the modal */
-  info: string;
+  info: React.ReactNode;
   /** Optional size preset for the tooltip modal width. Defaults to "medium". */
   size?: TooltipSize;
 }
@@ -65,7 +65,7 @@ const InfoTooltip: React.FC<InfoTooltipProps> = ({
               ×
             </button>
             <h3 className="info-tooltip-title">{title}</h3>
-            <p className="info-tooltip-info">{info}</p>
+            <div className="info-tooltip-info">{info}</div>
           </div>
         </div>
       )}

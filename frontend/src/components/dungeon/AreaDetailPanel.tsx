@@ -45,6 +45,9 @@ interface DoorResult {
   }>;
 }
 
+const MAGIC_DOOR_TOOLTIP =
+  "This magic door cannot be opened normally. You must cast an 'Open Magic' spell or use a 'Scroll of Open Magic' to open it.";
+
 interface AreaDetailPanelProps {
   area: MapArea;
   mapId: number;
@@ -208,7 +211,14 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
             Rotation
             <InfoTooltip
               title="Rotation Options"
-              info="Click one of the degree options to change the orientation of the tile selected."
+              info={
+                <>
+                  <p>
+                    "Click one of the degree options to change the orientation
+                    of the tile selected."
+                  </p>
+                </>
+              }
               size="small"
             />
           </div>
@@ -251,19 +261,38 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                       >
                         {doorRecord.is_opened ? "Opened" : "Closed"}
                       </span>
-                      <button
-                        className="door-toggle-btn"
-                        onClick={() =>
-                          toggleDoorMutation.mutate({
-                            doorId: doorRecord.id,
-                            isOpened: !doorRecord.is_opened,
-                          })
-                        }
-                      >
-                        {doorRecord.is_opened ? "Close" : "Open"}
-                      </button>
+                      {doorRecord.door_ref === "M" && !doorRecord.is_opened ? (
+                        <button
+                          className="door-toggle-btn"
+                          disabled
+                          title={MAGIC_DOOR_TOOLTIP}
+                        >
+                          Open
+                        </button>
+                      ) : (
+                        <button
+                          className="door-toggle-btn"
+                          onClick={() =>
+                            toggleDoorMutation.mutate({
+                              doorId: doorRecord.id,
+                              isOpened: !doorRecord.is_opened,
+                            })
+                          }
+                        >
+                          {doorRecord.is_opened ? "Close" : "Open"}
+                        </button>
+                      )}
                       {doorRecord.door_ref && (
-                        <span className="door-ref">{doorRecord.door_ref}</span>
+                        <span
+                          className={`door-ref ${doorRecord.door_ref === "M" ? "door-ref-magic" : ""}`}
+                          title={
+                            doorRecord.door_ref === "M"
+                              ? `Door code: ${doorRecord.door_ref} — ${MAGIC_DOOR_TOOLTIP}`
+                              : `Door code: ${doorRecord.door_ref}`
+                          }
+                        >
+                          {doorRecord.door_ref}
+                        </span>
                       )}
                     </div>
                   )}

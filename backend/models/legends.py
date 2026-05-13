@@ -12,6 +12,6 @@ class Legends(Base):
     gp_value = Column(Integer, nullable=False)
     fix_cost = Column(Integer, nullable=False)
     adjustment_number = Column(Integer, nullable=False)
-    adjustment_value = Column(Integer, nullable=False)
+    adjustment_value = Column(String, nullable=False)
     special_effect = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

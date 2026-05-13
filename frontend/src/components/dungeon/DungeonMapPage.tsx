@@ -7,6 +7,7 @@ import { TileRoller } from "./TileRoller";
 import { AreaDetailPanel } from "./AreaDetailPanel";
 import { DiceRollerPanel } from "../gameplay/DiceRollerPanel";
 import { TimeTrackWidget } from "./TimeTrackWidget";
+import InfoTooltip from "../InfoTooltip";
 import type { MapArea, MapTile, DungeonMap } from "@/types/map";
 import type { DieType, RollHistoryEntry } from "../gameplay/DiceRollerPanel";
 
@@ -459,10 +460,39 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             <div className="dungeon-map-header">
               <div className="dungeon-map-header-row">
                 <h2 className="dungeon-map-title">{activeMap.name}</h2>
-                <TimeTrackWidget
-                  adventurerId={adventurerId}
-                  onAdventurerUpdate={onAdventurerUpdate}
-                />
+                <div className="time-track-group">
+                  <InfoTooltip
+                    title="Time Tracker Info"
+                    info={
+                      <div>
+                        <p>
+                          Time is important to track in the dungeon. As
+                          Adventurers attempt to solve certain tasks, time ticks
+                          away and there is a chance a wandering Monster may
+                          surprise them, or their lantern may need refueling.
+                          The time track covers a full twelve hours of time
+                          (half a day) and when the rules instruct a player to
+                          add time to the track, it will be done here by
+                          selecting the +1 clock icon.
+                        </p>
+                        <p>
+                          At various times the track will trigger an effect and
+                          ask the player to spend a flask of oil, eat some food,
+                          or roll to see if they encounter a wandering Monster.
+                          When the last clock face is shaded on the track, the
+                          player refreshes it by clicking the last tick which
+                          will reset the timer and then checks for Poison and
+                          Disease effects.
+                        </p>
+                      </div>
+                    }
+                    size="small"
+                  />
+                  <TimeTrackWidget
+                    adventurerId={adventurerId}
+                    onAdventurerUpdate={onAdventurerUpdate}
+                  />
+                </div>
               </div>
               <div className="dungeon-legend">
                 <span className="legend-dot yellow" /> Nothing
