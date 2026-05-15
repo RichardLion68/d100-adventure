@@ -4,6 +4,8 @@ import { timeTrackApi } from "@/api/time_track";
 import type { TimeTrackEvent } from "@/api/time_track";
 import { post } from "@/api/client";
 
+const CLOCK_FACES = ['🕐','🕑','🕒','🕓','🕔','🕕','🕖','🕗','🕘','🕙','🕚','🕛'];
+
 // Slot event definitions mirrored from backend (for visual markers only)
 const SLOT_EVENTS: Record<number, { type: "oil" | "monster" | "food"; d10Threshold?: number }> = {
   1:  { type: "oil" },
@@ -142,7 +144,7 @@ export const TimeTrackWidget: React.FC<Props> = ({ adventurerId, onAdventurerUpd
             return (
               <div key={slot} className="time-cell-wrap">
                 <div className={`time-cell${shaded ? " shaded" : ""}${slot === position ? " current" : ""}`}>
-                  {slot}
+                  {CLOCK_FACES[slot - 1]}
                 </div>
                 <div className={`time-cell-dot${ev ? ` dot-${ev.type}` : ""}`} />
               </div>

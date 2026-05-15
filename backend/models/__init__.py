@@ -14,6 +14,7 @@ from .equipped_item import EquippedItem
 from .belt_item import BeltItem
 from .equipment_backpack import EquipmentBackpackItem
 from .item_backpack import ItemBackpackSlot
+from .custom_item_slot import CustomItemSlot
 from .needed import Needed
 from .map_tile import MapTile
 from .dungeon_map import DungeonMap
@@ -39,6 +40,7 @@ __all__ = [
     "BeltItem",
     "EquipmentBackpackItem",
     "ItemBackpackSlot",
+    "CustomItemSlot",
     "Needed",
     "MapTile",
     "DungeonMap",

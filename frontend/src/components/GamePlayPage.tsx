@@ -30,6 +30,7 @@ import type { Armor } from "./EquipmentSection";
 import type { DieType } from "./gameplay/DiceRollerPanel";
 import type { DragItem } from "../types/drag-item";
 import { CombatPanel } from "./gameplay/CombatPanel";
+import { CombatEndModal } from "./gameplay/CombatEndModal";
 
 /** Weapon item data structure for roll generation */
 interface Weapon {
@@ -319,6 +320,12 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         return null;
       }
     });
+
+  const [combatEndData, setCombatEndData] = useState<{
+    outcome: "victory" | "defeat" | "escaped" | "monster_escaped";
+    monsterName: string;
+    killOptions: KillOption[];
+  } | null>(null);
   // Persist combat state
   useEffect(() => {
     try {
@@ -681,16 +688,11 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
   const handleCombatEnd = useCallback(
     (outcome: string, monsterName: string) => {
-      const msgs: Record<string, string> = {
-        victory: `🎉 Victory! Defeated ${monsterName}.`,
-        defeat: `☠️ Defeated by ${monsterName}.`,
-        escaped: `🏃 Escaped from ${monsterName}.`,
-        monster_escaped: `🏃 ${monsterName} escaped.`,
-      };
-      addActionLogEntry(msgs[outcome] ?? `Combat ended: ${outcome}`, "info");
+      const killOptions = activeCombatEncounter?.kill_options ?? [];
+      // Hide the combat panel immediately; modal takes over
       setIsCombatActive(false);
       setActiveCombatEncounter(null);
-      // Clear any persisted combat state from localStorage
+      // Clear persisted combat state
       try {
         const keys = Object.keys(localStorage);
         const combatKeyPrefix = `combat-state-${adventurer.id}-`;
@@ -702,9 +704,23 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       } catch {
         // ignore storage errors
       }
+      // Show the end-of-combat modal (action log entry written on dismiss)
+      setCombatEndData({
+        outcome: outcome as "victory" | "defeat" | "escaped" | "monster_escaped",
+        monsterName,
+        killOptions: outcome === "victory" ? killOptions : [],
+      });
+    },
+    [activeCombatEncounter, adventurer.id],
+  );
+
+  const handleModalDismiss = useCallback(
+    (logMessages: string[]) => {
+      logMessages.forEach((msg) => addActionLogEntry(msg, "info"));
+      setCombatEndData(null);
       onAdventurerUpdate();
     },
-    [addActionLogEntry, onAdventurerUpdate, adventurer.id],
+    [addActionLogEntry, onAdventurerUpdate],
   );
   const hasRecentRoll = effectiveD100Roll !== null;
 
@@ -1859,6 +1875,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           </div>
         )}
       </div>
+      {combatEndData && (
+        <CombatEndModal
+          outcome={combatEndData.outcome}
+          monsterName={combatEndData.monsterName}
+          killOptions={combatEndData.killOptions}
+          adventurerId={adventurer.id}
+          currentEquipmentBackpack={adventurer.equipment_backpack ?? []}
+          onDismiss={handleModalDismiss}
+          onAdventurerUpdate={onAdventurerUpdate}
+        />
+      )}
     </div>
   );
 };

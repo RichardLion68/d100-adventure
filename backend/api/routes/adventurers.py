@@ -216,6 +216,7 @@ def get_equipment_backpack_response(adventurer_id: str, db: Session) -> list:
 
 def get_item_backpack_response(adventurer_id: str, db: Session) -> list:
     from models.item_backpack import ItemBackpackSlot
+    from models.custom_item_slot import CustomItemSlot
     from models.items import Items
     from api.routes.item_backpack import ItemBackpackSlotResponse
 
@@ -231,6 +232,17 @@ def get_item_backpack_response(adventurer_id: str, db: Session) -> list:
                 id=s.id, slot=s.slot, item_template_id=t.id,
                 item_name=t.name, quantity=s.quantity, gold_value=t.gold_value
             ))
+
+    custom_slots = db.query(CustomItemSlot).filter(
+        CustomItemSlot.adventurer_id == adventurer_id
+    ).order_by(CustomItemSlot.slot).all()
+    for s in custom_slots:
+        result.append(ItemBackpackSlotResponse(
+            id=s.id, slot=s.slot, item_template_id=0,
+            item_name=s.item_name, quantity=s.quantity, gold_value=s.gp_value,
+        ))
+
+    result.sort(key=lambda r: r.slot)
     return result
 
 
