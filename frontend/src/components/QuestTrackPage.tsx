@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { get, post, del, patch } from "../api/client";
+import { QuestCompletionModal } from "./QuestCompletionModal";
 
 interface QuestDetail {
   quest_type: string;
@@ -27,6 +28,15 @@ interface QuestDetail {
   roll_number?: number;
 }
 
+interface QuestReward {
+  gold_change: number;
+  reputation_change: number;
+  strength_change: number;
+  dexterity_change: number;
+  intelligence_change: number;
+  skill_change: number;
+}
+
 interface QuestLogEntry {
   id: number;
   adventurer_id: string;
@@ -35,8 +45,13 @@ interface QuestLogEntry {
   quest_description: string;
   encounter_modifier: number;
   quest_details: QuestDetail[];
+  quest_progress: number[];
   status: "active" | "completed" | "failed";
   created_at: string;
+}
+
+interface StatusUpdateResponse extends QuestLogEntry {
+  rewards_applied?: QuestReward;
 }
 
 interface QuestTrackPageProps {
@@ -100,6 +115,13 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
   } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
+  // Completion modal state
+  const [completionModal, setCompletionModal] = useState<{
+    questName: string;
+    status: "completed" | "failed";
+    rewards: QuestReward;
+  } | null>(null);
+
   const showNotif = (type: "success" | "error", message: string) => {
     setNotification({ type, message });
     setTimeout(() => setNotification(null), 4000);
@@ -150,14 +172,33 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
 
   const handleStatusChange = async (entryId: number, status: string) => {
     try {
-      const updated = await patch<QuestLogEntry>(
+      const updated = await patch<StatusUpdateResponse>(
         `/adventurers/${adventurerId}/quest-log/${entryId}/status`,
         { status },
       );
-      setEntries((prev) => prev.map((e) => (e.id === entryId ? updated : e)));
+      // If rewards were applied (completed/failed transition), show the modal
+      if (
+        updated.rewards_applied &&
+        (status === "completed" || status === "failed")
+      ) {
+        setCompletionModal({
+          questName: updated.quest_name,
+          status: status as "completed" | "failed",
+          rewards: updated.rewards_applied,
+        });
+      }
+      // Refresh the full quest list
+      const allEntries = await get<QuestLogEntry[]>(
+        `/adventurers/${adventurerId}/quest-log`,
+      );
+      setEntries(allEntries);
     } catch {
       showNotif("error", "Failed to update quest status.");
     }
+  };
+
+  const handleCloseModal = () => {
+    setCompletionModal(null);
   };
 
   const handleDelete = async (entryId: number) => {
@@ -166,6 +207,31 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
       setEntries((prev) => prev.filter((e) => e.id !== entryId));
     } catch {
       showNotif("error", "Failed to remove quest.");
+    }
+  };
+
+  const handleProgressChange = async (
+    entryId: number,
+    objectiveIndex: number,
+    delta: number,
+  ) => {
+    const entry = entries.find((e) => e.id === entryId);
+    if (!entry) return;
+    const newProgress = [...(entry.quest_progress ?? [])];
+    while (newProgress.length < entry.quest_details.length) newProgress.push(0);
+    const maxVal = entry.quest_details[objectiveIndex]?.quantity ?? 99;
+    newProgress[objectiveIndex] = Math.max(
+      0,
+      Math.min(maxVal, (newProgress[objectiveIndex] ?? 0) + delta),
+    );
+    try {
+      const updated = await patch<QuestLogEntry>(
+        `/adventurers/${adventurerId}/quest-log/${entryId}/progress`,
+        { progress: newProgress },
+      );
+      setEntries((prev) => prev.map((e) => (e.id === entryId ? updated : e)));
+    } catch {
+      showNotif("error", "Failed to update progress.");
     }
   };
 
@@ -416,6 +482,7 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
                 { label: "#", width: "40px" },
                 { label: "Quest Name", width: "160px" },
                 { label: "Description", width: "auto" },
+                { label: "Progress", width: "130px" },
                 { label: "Success", width: "160px" },
                 { label: "Failure", width: "160px" },
                 { label: "Special Rules", width: "200px" },
@@ -440,7 +507,7 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
             {isLoading ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   style={{
                     padding: "32px",
                     textAlign: "center",
@@ -454,7 +521,7 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
             ) : entries.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   style={{
                     padding: "40px",
                     textAlign: "center",
@@ -477,7 +544,8 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
                 const successSummary = buildSuccessSummary(entry.quest_details);
                 const failureSummary = buildFailureSummary(entry.quest_details);
                 const specialRules = buildSpecialRules(entry.quest_details);
-                const statusColor = STATUS_COLORS[entry.status] ?? "var(--text-secondary)";
+                const statusColor =
+                  STATUS_COLORS[entry.status] ?? "var(--text-secondary)";
                 const statusBg = STATUS_BG[entry.status] ?? "transparent";
 
                 return (
@@ -548,6 +616,91 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
                       {entry.quest_description}
                     </td>
 
+                    {/* Progress */}
+                    <td style={{ padding: "10px 12px", verticalAlign: "top" }}>
+                      {entry.quest_details.map((d, i) => {
+                        const current = entry.quest_progress?.[i] ?? 0;
+                        const needed = d.quantity ?? 1;
+                        const done = current >= needed;
+                        return (
+                          <div
+                            key={i}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "5px",
+                              marginBottom:
+                                i < entry.quest_details.length - 1 ? "6px" : 0,
+                            }}
+                          >
+                            <button
+                              onClick={() =>
+                                handleProgressChange(entry.id, i, -1)
+                              }
+                              disabled={current === 0}
+                              style={{
+                                width: "20px",
+                                height: "20px",
+                                borderRadius: "4px",
+                                border: "1px solid var(--border)",
+                                background: "transparent",
+                                color:
+                                  current === 0
+                                    ? "var(--border)"
+                                    : "var(--text-secondary)",
+                                cursor: current === 0 ? "default" : "pointer",
+                                fontSize: "0.9rem",
+                                lineHeight: 1,
+                                padding: 0,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              −
+                            </button>
+                            <span
+                              style={{
+                                fontFamily: "var(--mono)",
+                                fontWeight: 700,
+                                fontSize: "0.8rem",
+                                color: done ? "#2e7d32" : "var(--text-h)",
+                                minWidth: "36px",
+                                textAlign: "center",
+                              }}
+                            >
+                              {current}/{needed}
+                            </span>
+                            <button
+                              onClick={() =>
+                                handleProgressChange(entry.id, i, 1)
+                              }
+                              disabled={done}
+                              style={{
+                                width: "20px",
+                                height: "20px",
+                                borderRadius: "4px",
+                                border: "1px solid var(--border)",
+                                background: "transparent",
+                                color: done
+                                  ? "var(--border)"
+                                  : "var(--text-secondary)",
+                                cursor: done ? "default" : "pointer",
+                                fontSize: "0.9rem",
+                                lineHeight: 1,
+                                padding: 0,
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </td>
+
                     {/* Success */}
                     <td
                       style={{
@@ -556,9 +709,7 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
                       }}
                     >
                       {successSummary !== "—" ? (
-                        <span
-                          style={{ color: "#2e7d32", fontWeight: 600 }}
-                        >
+                        <span style={{ color: "#2e7d32", fontWeight: 600 }}>
                           {successSummary}
                         </span>
                       ) : (
@@ -706,6 +857,16 @@ export const QuestTrackPage: React.FC<QuestTrackPageProps> = ({
           </div>
         )}
       </div>
+
+      {/* Quest Completion/Failure Modal */}
+      {completionModal && (
+        <QuestCompletionModal
+          questName={completionModal.questName}
+          status={completionModal.status}
+          rewards={completionModal.rewards}
+          onClose={handleCloseModal}
+        />
+      )}
     </div>
   );
 };

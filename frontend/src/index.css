@@ -37,6 +37,14 @@
   --reputation-bg: rgba(255, 143, 0, 0.1);
 
   --social-bg: rgba(244, 243, 236, 0.5);
+
+  /* Quest indicator colors */
+  --quest-none: #9ca3af;
+  --quest-active: #d97706;
+  --quest-active-bg: rgba(217, 119, 6, 0.12);
+  --quest-complete: #2e7d32;
+  --quest-complete-bg: rgba(46, 125, 50, 0.12);
+
   --shadow: rgba(0, 0, 0, 0.08) 0 4px 12px, rgba(0, 0, 0, 0.04) 0 1px 3px;
   --shadow-lg: rgba(0, 0, 0, 0.1) 0 10px 30px, rgba(0, 0, 0, 0.06) 0 4px 8px;
 
@@ -91,6 +99,11 @@
     --reputation: #ffb74d;
     --reputation-bg: rgba(255, 183, 77, 0.15);
     --social-bg: rgba(47, 48, 58, 0.5);
+    --quest-none: #6b7280;
+    --quest-active: #f59e0b;
+    --quest-active-bg: rgba(245, 158, 11, 0.15);
+    --quest-complete: #66bb6a;
+    --quest-complete-bg: rgba(102, 187, 106, 0.15);
     --shadow: rgba(0, 0, 0, 0.3) 0 4px 12px, rgba(0, 0, 0, 0.2) 0 1px 3px;
     --shadow-lg: rgba(0, 0, 0, 0.4) 0 10px 30px, rgba(0, 0, 0, 0.25) 0 4px 8px;
   }

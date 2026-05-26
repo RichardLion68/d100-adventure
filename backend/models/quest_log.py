@@ -15,6 +15,7 @@ class QuestLog(Base):
     quest_description = Column(String, nullable=False)
     encounter_modifier = Column(Integer, nullable=False, default=0)
     quest_details = Column(JSON, nullable=False, default=list)
+    quest_progress = Column(JSON, nullable=False, default=list)  # per-objective progress counts
     status = Column(String, nullable=False, default="active")  # active, completed, failed
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

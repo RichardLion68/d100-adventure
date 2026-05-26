@@ -55,6 +55,7 @@ class AdventurerCreate(BaseModel):
     hero_path: HeroPath = Field(..., description="The adventurer's hero path (e.g., 'Warrior', 'Sorcerer', 'Rogue')")
     characteristics: CharacteristicScores = Field(..., description="The adventurer's characteristic scores")
     skills: Optional[list[Skill]] = Field(default_factory=list, description="List of the adventurer's skills")
+    free_skills: list[Skill] = Field(default_factory=list, description="Two skills with rank 0 that will each get +5 bonus")
     oil_count: int = Field(0, ge=0, le=20, description="Number of oils the adventurer has")
     food_count: int = Field(0, ge=0, le=10, description="Number of food items the adventurer has")    
     picks_count: int = Field(0, ge=0, le=20, description="Number of picks the adventurer has")  
@@ -62,6 +63,7 @@ class AdventurerCreate(BaseModel):
     levers_count: int = Field(0, ge=0, le=10, description="Number of levers the adventurer has pulled in current dungeon")
     poison_count: int = Field(0, ge=0, le=10, description="Number of times the adventurer has been poisoned in current dungeon")
     disease_count: int = Field(0, ge=0, le=10, description="Number of times the adventurer has been diseased in current dungeon")
+    use_intro_quest: bool = Field(False, description="Whether the user opted into the introductory quest chain")
 
 class ArmorResponse(BaseModel):
     id: int = Field(..., description="Unique identifier for the armor item")
@@ -373,6 +375,7 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
         levers_count=adventurer_data.levers_count,
         poison_count=adventurer_data.poison_count,
         disease_count=adventurer_data.disease_count,
+        use_intro_quest=adventurer_data.use_intro_quest,
     )
 
     db.add(adventurer)
@@ -452,6 +455,13 @@ def create_adventurer(adventurer_data: AdventurerCreate, db: Session = Depends(g
     for skill in skills:
         if skill not in skill_values:
             skill_values[skill] = 0
+    
+    # Apply free skill bonuses: for each skill in free_skills that currently has rank 0, add +5
+    for free_skill in adventurer_data.free_skills:
+        if free_skill in skill_values and skill_values[free_skill] == 0:
+            skill_values[free_skill] += 5
+        elif free_skill not in skill_values:
+            skill_values[free_skill] = 5
     
     # Create all adventurer skills with their correct values
     for skill, value in skill_values.items():
@@ -682,6 +692,34 @@ def get_adventurer(adventurer_id: str, db: Session = Depends(get_db)):
         item_backpack=get_item_backpack_response(adventurer.id, db),
         created_at=adventurer.created_at.isoformat()
     )
+
+@router.delete("/{adventurer_id}")
+def delete_adventurer(adventurer_id: str, db: Session = Depends(get_db)):
+    """Delete an adventurer and all associated records by ID."""
+    from models.belt_item import BeltItem
+    from models.equipped_item import EquippedItem
+    from models.equipment_backpack import EquipmentBackpackItem
+    from models.item_backpack import ItemBackpackSlot
+    from models.custom_item_slot import CustomItemSlot
+
+    adventurer = db.query(Adventurer).filter(Adventurer.id == adventurer_id).first()
+
+    if not adventurer:
+        raise HTTPException(status_code=404, detail="Adventurer not found")
+
+    # Delete all associated records
+    db.query(AdventurerSkill).filter(AdventurerSkill.adventurer_id == adventurer_id).delete()
+    db.query(BeltItem).filter(BeltItem.adventurer_id == adventurer_id).delete()
+    db.query(EquippedItem).filter(EquippedItem.adventurer_id == adventurer_id).delete()
+    db.query(EquipmentBackpackItem).filter(EquipmentBackpackItem.adventurer_id == adventurer_id).delete()
+    db.query(ItemBackpackSlot).filter(ItemBackpackSlot.adventurer_id == adventurer_id).delete()
+    db.query(CustomItemSlot).filter(CustomItemSlot.adventurer_id == adventurer_id).delete()
+
+    # Delete the adventurer itself
+    db.delete(adventurer)
+    db.commit()
+
+    return {"message": "Adventurer deleted successfully"}
 
 
 class AdventurerUpdate(BaseModel):

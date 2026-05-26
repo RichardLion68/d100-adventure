@@ -9,6 +9,25 @@ import { get } from "../api/client";
 import type { Adventurer } from "./CharacterDisplay";
 import "./dungeon/DungeonMap.css";
 
+interface QuestDetail {
+  quest_type: string;
+  item_type?: string[];
+  quantity?: number;
+  success_gold: number;
+  success_rep?: number;
+  failure_gold?: string;
+  failure_dex?: number;
+  failure_str?: number;
+  failure_int?: number;
+  area_type?: string[];
+  table?: string;
+  min_roll?: number;
+  encounter_marker?: string;
+  objective_number?: number;
+  objective_type?: string;
+  roll_number?: number;
+}
+
 interface QuestLogEntry {
   id: number;
   adventurer_id: string;
@@ -16,9 +35,140 @@ interface QuestLogEntry {
   quest_name: string;
   quest_description: string;
   encounter_modifier: number;
+  quest_details: QuestDetail[];
+  quest_progress: number[];
   status: "active" | "completed" | "failed";
   created_at: string;
 }
+
+function buildObjectiveLabel(d: QuestDetail): string {
+  const types = d.item_type ?? d.area_type ?? [];
+  const formatted = types
+    .map((t) => t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, " "))
+    .join(", ");
+  switch (d.quest_type) {
+    case "loot":
+      return `Loot ${formatted || "items"}`;
+    case "collect":
+      return `Collect ${formatted || "items"}`;
+    case "explore":
+      return `Explore ${formatted || "areas"}`;
+    case "encounter":
+      return `Encounter ${d.encounter_marker ?? formatted ?? "enemies"}`;
+    default:
+      return d.quest_type.charAt(0).toUpperCase() + d.quest_type.slice(1);
+  }
+}
+
+interface QuestIndicatorProps {
+  questLog: QuestLogEntry[] | undefined;
+}
+
+const QuestIndicator: React.FC<QuestIndicatorProps> = ({ questLog }) => {
+  const [hovered, setHovered] = useState(false);
+
+  const activeQuests = questLog?.filter((q) => q.status === "active") ?? [];
+  const completedQuests =
+    questLog?.filter((q) => q.status === "completed") ?? [];
+
+  // Determine indicator state
+  const indicatorState =
+    activeQuests.length > 0
+      ? "active"
+      : completedQuests.length > 0
+        ? "completed"
+        : "none";
+
+  // Quests to show in tooltip: active ones first, fallback to most recent completed
+  const tooltipQuests =
+    activeQuests.length > 0 ? activeQuests : completedQuests.slice(-1);
+
+  const dotColor =
+    indicatorState === "active"
+      ? "var(--quest-active)"
+      : indicatorState === "completed"
+        ? "var(--quest-complete)"
+        : "var(--quest-none)";
+
+  const label =
+    indicatorState === "active"
+      ? "Quest Active"
+      : indicatorState === "completed"
+        ? "Quest Complete"
+        : "No Quest";
+
+  return (
+    <div
+      className="quest-indicator-wrapper"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <span className="modifier-badge quest-indicator-badge">
+        <span
+          className={`quest-dot${indicatorState === "active" ? " quest-dot--active" : ""}`}
+          style={{ background: dotColor }}
+        />
+        {label}
+      </span>
+
+      {hovered && tooltipQuests.length > 0 && (
+        <div className="quest-tooltip">
+          {tooltipQuests.map((q) => (
+            <div key={q.id} className="quest-tooltip-entry">
+              <div className="quest-tooltip-header">
+                <span className="quest-tooltip-name">{q.quest_name}</span>
+                <span
+                  className="quest-tooltip-status"
+                  data-status={q.status}
+                >
+                  {q.status.toUpperCase()}
+                </span>
+              </div>
+              <p className="quest-tooltip-desc">{q.quest_description}</p>
+              {q.encounter_modifier !== 0 && (
+                <div className="quest-tooltip-mod">
+                  Encounter Mod:{" "}
+                  <strong>
+                    {q.encounter_modifier > 0 ? "+" : ""}
+                    {q.encounter_modifier}
+                  </strong>
+                </div>
+              )}
+              {q.quest_details.length > 0 && (
+                <div className="quest-tooltip-objectives">
+                  {q.quest_details.map((d, i) => {
+                    const current = q.quest_progress?.[i] ?? 0;
+                    const needed = d.quantity ?? 1;
+                    return (
+                      <div key={i} className="quest-tooltip-objective">
+                        <span>{buildObjectiveLabel(d)}:</span>
+                        <span
+                          className={`quest-tooltip-progress${current >= needed ? " complete" : ""}`}
+                        >
+                          {current}/{needed}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {q.quest_details[0] && (
+                <div className="quest-tooltip-rewards">
+                  {q.quest_details[0].success_gold > 0 && (
+                    <span>✓ {q.quest_details[0].success_gold} gp</span>
+                  )}
+                  {q.quest_details[0].failure_gold && (
+                    <span>✗ {q.quest_details[0].failure_gold.replace(/_/g, " ")}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 interface GameHubProps {
   adventurer: Adventurer;
@@ -104,6 +254,7 @@ export const GameHub: React.FC<GameHubProps> = ({
           ))}
         </div>
         <div className="hub-encounter-modifier">
+          <QuestIndicator questLog={questLog} />
           <span className="modifier-badge">
             Encounter Mod:{" "}
             <strong className={encounterModifier !== 0 ? "active-mod" : ""}>

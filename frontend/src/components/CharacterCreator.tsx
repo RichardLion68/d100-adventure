@@ -27,6 +27,7 @@ interface AdventurerCreate {
   characteristics: CharacteristicScores;
   skills?: Skill[];
   background?: string;
+  free_skills?: Skill[];
   oil_count: number;
   food_count: number;
   picks_count: number;
@@ -34,6 +35,7 @@ interface AdventurerCreate {
   levers_count: number;
   poison_count: number;
   disease_count: number;
+  use_intro_quest: boolean;
 }
 
 interface PathModifiers {
@@ -122,6 +124,7 @@ export default function CharacterCreator({
     levers_count: 0,
     poison_count: 0,
     disease_count: 0,
+    use_intro_quest: false,
   });
 
   const [selectedPath, setSelectedPath] = useState<HeroPath>(
@@ -137,6 +140,29 @@ export default function CharacterCreator({
     "strength" | "dexterity" | "intelligence" | null
   >(null);
   const [step, setStep] = useState(1);
+
+  // Free skill selection state (2 skills with rank 0 that get +5 each)
+  const [selectedFreeSkill1, setSelectedFreeSkill1] = useState<Skill | null>(
+    null,
+  );
+  const [selectedFreeSkill2, setSelectedFreeSkill2] = useState<Skill | null>(
+    null,
+  );
+  const [freeSkillsConfirmed, setFreeSkillsConfirmed] = useState(false);
+
+  // All available skills
+  const allSkills: Skill[] = [
+    "Agility",
+    "Aware",
+    "Bravery",
+    "Dodge",
+    "Escape",
+    "Locks",
+    "Lucky",
+    "Magic",
+    "Strong",
+    "Traps",
+  ];
 
   // Introductory quest state
   const [useIntroQuest, setUseIntroQuest] = useState<boolean | null>(null);
@@ -185,6 +211,16 @@ export default function CharacterCreator({
   });
 
   const currentPathModifiers = pathModifiers?.[selectedPath];
+
+  // Path skills (assigned from hero path) - used to determine which skills start at rank 0
+  const pathSkillsForPath = currentPathModifiers?.skills
+    ? (Object.keys(currentPathModifiers.skills) as Skill[])
+    : [];
+
+  // Skills currently at rank 0 (not assigned by path) - available for free skill bonus
+  const zeroRankSkills = allSkills.filter(
+    (skill) => !pathSkillsForPath.includes(skill),
+  );
 
   const handleCharacteristicSelect = (
     stat: "strength" | "dexterity" | "intelligence",
@@ -260,7 +296,18 @@ export default function CharacterCreator({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createAdventurer(formData);
+    // Build free_skills array from selections if confirmed
+    const freeSkillsList: Skill[] = [];
+    if (freeSkillsConfirmed && selectedFreeSkill1 && selectedFreeSkill2) {
+      freeSkillsList.push(selectedFreeSkill1, selectedFreeSkill2);
+    }
+    // Sync the intro quest choice and free skills to formData before submitting
+    const updatedFormData = {
+      ...formData,
+      use_intro_quest: useIntroQuest === true,
+      free_skills: freeSkillsList,
+    };
+    createAdventurer(updatedFormData);
   };
 
   if (loadingModifiers) {
@@ -776,6 +823,213 @@ export default function CharacterCreator({
                   : "—"}
               </div>
             </div>
+
+            {/* Free Skill Bonus Section */}
+            {currentPathModifiers && (
+              <div
+                style={{
+                  marginTop: "2rem",
+                  padding: "1.5rem",
+                  background: "white",
+                  borderRadius: "8px",
+                  border: "2px solid #17a2b8",
+                }}
+              >
+                <h3 style={{ margin: "0 0 0.75rem 0", color: "#17a2b8" }}>
+                  ⚡ Free Skill Bonus
+                </h3>
+                <p
+                  style={{
+                    fontSize: "0.95rem",
+                    color: "#555",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  Select <strong>2 skills</strong> that currently have no ranks
+                  assigned. Each selected skill will receive a{" "}
+                  <strong>+5</strong> bonus.
+                </p>
+                <p
+                  style={{
+                    fontSize: "0.85rem",
+                    color: "#888",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  Path skills for {selectedPath}:{" "}
+                  {currentPathModifiers.skills
+                    ? (
+                        Object.keys(currentPathModifiers.skills) as Skill[]
+                      ).join(", ")
+                    : "None"}
+                </p>
+
+                {!freeSkillsConfirmed ? (
+                  <>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "1rem",
+                        flexWrap: "wrap",
+                        marginBottom: "0.75rem",
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: "200px" }}>
+                        <label
+                          style={{
+                            fontWeight: "bold",
+                            display: "block",
+                            marginBottom: "0.5rem",
+                          }}
+                        >
+                          Skill 1
+                        </label>
+                        <select
+                          value={selectedFreeSkill1 || ""}
+                          onChange={(e) =>
+                            setSelectedFreeSkill1(
+                              (e.target.value || null) as Skill | null,
+                            )
+                          }
+                          style={{
+                            width: "100%",
+                            padding: "0.75rem",
+                            border: "1px solid #ddd",
+                            borderRadius: "4px",
+                          }}
+                        >
+                          <option value="">-- Select Skill --</option>
+                          {zeroRankSkills.map((skill) => (
+                            <option
+                              key={skill}
+                              value={skill}
+                              disabled={skill === selectedFreeSkill2}
+                            >
+                              {skill}{" "}
+                              {skill === selectedFreeSkill2
+                                ? "(already selected)"
+                                : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div style={{ flex: 1, minWidth: "200px" }}>
+                        <label
+                          style={{
+                            fontWeight: "bold",
+                            display: "block",
+                            marginBottom: "0.5rem",
+                          }}
+                        >
+                          Skill 2
+                        </label>
+                        <select
+                          value={selectedFreeSkill2 || ""}
+                          onChange={(e) =>
+                            setSelectedFreeSkill2(
+                              (e.target.value || null) as Skill | null,
+                            )
+                          }
+                          style={{
+                            width: "100%",
+                            padding: "0.75rem",
+                            border: "1px solid #ddd",
+                            borderRadius: "4px",
+                          }}
+                        >
+                          <option value="">-- Select Skill --</option>
+                          {zeroRankSkills.map((skill) => (
+                            <option
+                              key={skill}
+                              value={skill}
+                              disabled={skill === selectedFreeSkill1}
+                            >
+                              {skill}{" "}
+                              {skill === selectedFreeSkill1
+                                ? "(already selected)"
+                                : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          selectedFreeSkill1 &&
+                          selectedFreeSkill2 &&
+                          selectedFreeSkill1 !== selectedFreeSkill2
+                        ) {
+                          setFreeSkillsConfirmed(true);
+                        } else {
+                          alert("Please select two different skills.");
+                        }
+                      }}
+                      disabled={
+                        !selectedFreeSkill1 ||
+                        !selectedFreeSkill2 ||
+                        selectedFreeSkill1 === selectedFreeSkill2
+                      }
+                      style={{
+                        padding: "0.5rem 1.5rem",
+                        backgroundColor:
+                          selectedFreeSkill1 &&
+                          selectedFreeSkill2 &&
+                          selectedFreeSkill1 !== selectedFreeSkill2
+                            ? "#17a2b8"
+                            : "#ccc",
+                        color: "white",
+                        border: "none",
+                        borderRadius: "4px",
+                        cursor:
+                          selectedFreeSkill1 &&
+                          selectedFreeSkill2 &&
+                          selectedFreeSkill1 !== selectedFreeSkill2
+                            ? "pointer"
+                            : "not-allowed",
+                      }}
+                    >
+                      Confirm Skill Selection
+                    </button>
+                  </>
+                ) : (
+                  <div
+                    style={{
+                      padding: "1rem",
+                      background: "#d1ecf1",
+                      borderRadius: "6px",
+                      color: "#0c5460",
+                      fontWeight: "bold",
+                    }}
+                  >
+                    ✅ Skills confirmed: <strong>{selectedFreeSkill1}</strong>{" "}
+                    and <strong>{selectedFreeSkill2}</strong> will each receive
+                    +5 bonus.
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFreeSkillsConfirmed(false);
+                        setSelectedFreeSkill1(null);
+                        setSelectedFreeSkill2(null);
+                      }}
+                      style={{
+                        marginLeft: "1rem",
+                        padding: "0.25rem 0.75rem",
+                        backgroundColor: "#dc3545",
+                        color: "white",
+                        border: "none",
+                        borderRadius: "4px",
+                        cursor: "pointer",
+                        fontSize: "0.85rem",
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div
               style={{

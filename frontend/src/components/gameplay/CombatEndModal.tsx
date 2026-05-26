@@ -1,4 +1,5 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { get, post, patch } from "../../api/client";
 
 // ---------------------------------------------------------------------------
@@ -108,6 +109,37 @@ export interface CombatEndModalProps {
   onAdventurerUpdate: () => void;
 }
 
+// Quest progress types (mirrors GameHub)
+interface QuestDetail {
+  quest_type: string;
+  item_type?: string[];
+  quantity?: number;
+}
+
+interface QuestLogEntry {
+  id: number;
+  quest_details: QuestDetail[];
+  quest_progress: number[];
+  status: "active" | "completed" | "failed";
+}
+
+// Map a loot category (from inventory add) to the item_type values used in quest_details
+const LOOT_CATEGORY_ALIASES: Record<string, string[]> = {
+  parts:   ["parts", "part"],
+  weapons: ["weapons", "weapon"],
+  armor:   ["armor"],
+  item:    ["item", "items"],
+  needed:  ["needed"],
+  treasure_a: ["treasure_a"],
+  treasure_b: ["treasure_b"],
+  treasure_c: ["treasure_c"],
+};
+
+function questItemTypeMatches(itemTypes: string[], lootCategory: string): boolean {
+  const aliases = LOOT_CATEGORY_ALIASES[lootCategory] ?? [lootCategory];
+  return itemTypes.some((t) => aliases.includes(t.toLowerCase()));
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -187,6 +219,7 @@ interface ResultCardProps {
   onSetAdding: (v: boolean) => void;
   onSetAddedToInventory: (v: boolean) => void;
   onError: (msg: string) => void;
+  onQuestProgress: (lootCategory: string) => void;
 }
 
 const ResultCard: React.FC<ResultCardProps> = ({
@@ -198,6 +231,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
   onSetAdding,
   onSetAddedToInventory,
   onError,
+  onQuestProgress,
 }) => {
   // Add a regular item (items table) to Item Backpack
   const handleAddItem = useCallback(async () => {
@@ -210,13 +244,14 @@ const ResultCard: React.FC<ResultCardProps> = ({
       });
       onAdded(`Added ${result.data.name} to Item Backpack`);
       onSetAddedToInventory(true);
+      onQuestProgress("item");
     } catch (e: unknown) {
       const err = e as { detail?: string; message?: string };
       onError(err.detail ?? err.message ?? "Failed to add to Item Backpack");
     } finally {
       onSetAdding(false);
     }
-  }, [result, adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError]);
+  }, [result, adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError, onQuestProgress]);
 
   // Add a parts or non-consumable needed item to Item Backpack via custom endpoint
   const handleAddCustomItem = useCallback(async (name: string, goldValue: number, sourceTable: string) => {
@@ -230,13 +265,14 @@ const ResultCard: React.FC<ResultCardProps> = ({
       });
       onAdded(`Added ${name} to Item Backpack`);
       onSetAddedToInventory(true);
+      onQuestProgress(sourceTable);
     } catch (e: unknown) {
       const err = e as { detail?: string; message?: string };
       onError(err.detail ?? err.message ?? "Failed to add to Item Backpack");
     } finally {
       onSetAdding(false);
     }
-  }, [adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError]);
+  }, [adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError, onQuestProgress]);
 
   // Increment picks / food / oil on the adventurer
   const handleAddConsumable = useCallback(async (
@@ -273,13 +309,14 @@ const ResultCard: React.FC<ResultCardProps> = ({
       await post(`/adventurers/${adventurerId}/equipment-backpack`, body);
       onAdded(`Added ${result.data.name} to Equipment Backpack (slot ${slot})`);
       onSetAddedToInventory(true);
+      onQuestProgress(result.kind === "weapon" ? "weapons" : "armor");
     } catch (e: unknown) {
       const err = e as { detail?: string; message?: string };
       onError(err.detail ?? err.message ?? "Failed to add to Equipment Backpack");
     } finally {
       onSetAdding(false);
     }
-  }, [result, adventurerId, currentEquipmentBackpack, onAdded, onSetAdding, onSetAddedToInventory, onError]);
+  }, [result, adventurerId, currentEquipmentBackpack, onAdded, onSetAdding, onSetAddedToInventory, onError, onQuestProgress]);
 
   const cardStyle: React.CSSProperties = {
     marginTop: "0.75rem",
@@ -502,6 +539,7 @@ interface KillTableRowProps {
   onAdded: (index: number, msg: string) => void;
   onSetAdding: (index: number, v: boolean) => void;
   onSetAddedToInventory: (index: number, v: boolean) => void;
+  onQuestProgress: (lootCategory: string) => void;
 }
 
 const KillTableRow: React.FC<KillTableRowProps> = ({
@@ -517,6 +555,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
   onAdded,
   onSetAdding,
   onSetAddedToInventory,
+  onQuestProgress,
 }) => {
   const label = TABLE_LABELS[killOption.table] ?? killOption.table;
   const modStr =
@@ -616,6 +655,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
           onSetAdding={(v) => onSetAdding(index, v)}
           onSetAddedToInventory={(v) => onSetAddedToInventory(index, v)}
           onError={(msg) => onError(index, msg)}
+          onQuestProgress={onQuestProgress}
         />
       )}
     </div>
@@ -635,6 +675,8 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
   onDismiss,
   onAdventurerUpdate,
 }) => {
+  const queryClient = useQueryClient();
+
   const [tableStates, setTableStates] = useState<KillTableState[]>(() =>
     killOptions.map(() => ({
       roll: null,
@@ -649,6 +691,14 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
 
   // Messages collected from add-to-inventory actions, included in dismiss log
   const [inventoryMessages, setInventoryMessages] = useState<string[]>([]);
+
+  // Active quest log — fetched once on mount so we can auto-update progress
+  const [activeQuestLog, setActiveQuestLog] = useState<QuestLogEntry[]>([]);
+  useEffect(() => {
+    get<QuestLogEntry[]>(`/adventurers/${adventurerId}/quest-log`)
+      .then((entries) => setActiveQuestLog(entries.filter((e) => e.status === "active")))
+      .catch(() => {/* non-critical */});
+  }, [adventurerId]);
 
   const updateTableState = useCallback(
     (index: number, patch: Partial<KillTableState>) => {
@@ -710,6 +760,51 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
       updateTableState(index, { addedToInventory: v });
     },
     [updateTableState],
+  );
+
+  // Auto-update quest progress when loot is added to inventory
+  const handleQuestProgress = useCallback(
+    async (lootCategory: string) => {
+      for (const entry of activeQuestLog) {
+        const newProgress = [...(entry.quest_progress ?? [])];
+        let changed = false;
+        entry.quest_details.forEach((detail, i) => {
+          if (
+            detail.quest_type === "loot" ||
+            detail.quest_type === "collect"
+          ) {
+            const needed = detail.quantity ?? 1;
+            const current = newProgress[i] ?? 0;
+            if (
+              current < needed &&
+              questItemTypeMatches(detail.item_type ?? [], lootCategory)
+            ) {
+              newProgress[i] = current + 1;
+              changed = true;
+            }
+          }
+        });
+        if (changed) {
+          try {
+            const updated = await patch<QuestLogEntry>(
+              `/adventurers/${adventurerId}/quest-log/${entry.id}/progress`,
+              { progress: newProgress },
+            );
+            // Keep local cache in sync for subsequent loots in the same modal session
+            setActiveQuestLog((prev) =>
+              prev.map((e) => (e.id === entry.id ? updated : e)),
+            );
+            // Refresh the GameHub indicator immediately
+            queryClient.invalidateQueries({
+              queryKey: ["adventurer-quest-log", adventurerId],
+            });
+          } catch {
+            // Non-critical — indicator will sync on next natural refetch
+          }
+        }
+      }
+    },
+    [activeQuestLog, adventurerId, queryClient],
   );
 
   const handleDismiss = useCallback(() => {
@@ -885,6 +980,7 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
                   onAdded={handleAdded}
                   onSetAdding={handleSetAdding}
                   onSetAddedToInventory={handleSetAddedToInventory}
+                  onQuestProgress={handleQuestProgress}
                 />
               ))}
             </div>
