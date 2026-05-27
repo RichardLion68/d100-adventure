@@ -985,8 +985,13 @@
 }
 
 @keyframes quest-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 transparent; }
-  50% { box-shadow: 0 0 0 3px var(--quest-active-bg); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--quest-active-bg);
+  }
 }
 
 /* Quest tooltip */
@@ -1567,10 +1572,12 @@
 }
 
 .adventurer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 1rem;
   border: 1px solid var(--border);
   border-radius: 8px;
-  cursor: pointer;
   transition: all 0.2s ease;
 }
 
@@ -1579,6 +1586,12 @@
   background-color: var(--accent-bg);
   transform: translateY(-2px);
   box-shadow: var(--shadow);
+}
+
+.adventurer-item-main {
+  flex: 1;
+  cursor: pointer;
+  min-width: 0;
 }
 
 .adventurer-name {
@@ -1591,6 +1604,50 @@
 .adventurer-details {
   font-size: 0.9rem;
   color: var(--text-secondary);
+}
+
+.adventurer-delete-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0.5rem;
+  margin-left: 0.75rem;
+  border-radius: 6px;
+  opacity: 0.5;
+  transition: all 0.2s ease;
+  line-height: 1;
+}
+
+.adventurer-delete-btn:hover {
+  opacity: 1;
+  background-color: rgba(215, 58, 73, 0.1);
+}
+
+.delete-confirm-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}
+
+.game-button.delete-confirm {
+  background-color: #d73a49;
+  border-color: #d73a49;
+  color: white;
+}
+
+.game-button.delete-confirm:hover:not(:disabled) {
+  background-color: #c0392b;
+  border-color: #c0392b;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(215, 58, 73, 0.3);
+}
+
+.game-button.delete-confirm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Collapsible Panel Styles */

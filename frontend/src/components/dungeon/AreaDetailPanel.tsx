@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import InfoTooltip from "../InfoTooltip";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { mapAreasApi, mapDoorsApi } from "@/api/maps";
+import { get, post } from "@/api/client";
 import { MapTileSprite } from "./MapTileSprite";
 import { TilePreviewModal } from "./TilePreviewModal";
-import type { MapArea, ExitState, ColorType } from "@/types/map";
+import type { MapArea, ExitState, ColorType, MapAreaDoor } from "@/types/map";
 
 type Direction = "north" | "south" | "east" | "west";
 
@@ -45,8 +46,57 @@ interface DoorResult {
   }>;
 }
 
+interface DoorCheckResponse {
+  success: boolean;
+  door_code: string;
+  door_type: string;
+  characteristic_tested: string;
+  characteristic_value: number;
+  test_modifier: number;
+  d100_roll: number;
+  adjusted_roll: number;
+  target_value: number;
+  skill_reductions: Array<{ skill: string; ranks: number }>;
+  health_lost: number;
+  picks_lost: number;
+  time_tracks: number;
+  message: string;
+}
+
+interface AdventurerCharacteristics {
+  strength: number | null;
+  dexterity: number | null;
+  intelligence: number | null;
+}
+
+interface AdventurerResponse {
+  id: string;
+  characteristics: AdventurerCharacteristics;
+  skills?: Array<{ skill: string; rank: number }>;
+}
+
 const MAGIC_DOOR_TOOLTIP =
   "This magic door cannot be opened normally. You must cast an 'Open Magic' spell or use a 'Scroll of Open Magic' to open it.";
+
+function generateD100(): number {
+  return Math.floor(Math.random() * 100) + 1;
+}
+
+function getTestCharacteristic(
+  test: string,
+  characteristics: AdventurerCharacteristics,
+): number | null {
+  switch (test.toLowerCase()) {
+    case "strength":
+      return characteristics.strength;
+    case "dexterity":
+      return characteristics.dexterity;
+    case "intelligence":
+      return characteristics.intelligence;
+    default:
+      return null;
+  }
+}
 
 interface AreaDetailPanelProps {
   area: MapArea;
@@ -54,6 +104,8 @@ interface AreaDetailPanelProps {
   onClose: () => void;
   doorResult?: DoorResult | null;
   onDoorCodeApplied?: () => void;
+  adventurerId?: string;
+  onAdventurerUpdate?: () => void;
 }
 
 export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
@@ -62,6 +114,8 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   onClose,
   doorResult,
   onDoorCodeApplied,
+  adventurerId,
+  onAdventurerUpdate,
 }) => {
   const queryClient = useQueryClient();
   const [prevAreaId, setPrevAreaId] = useState(area.id);
@@ -71,12 +125,92 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   const [featureRef, setFeatureRef] = useState(area.feature_ref ?? "");
   const [doorRef, setDoorRef] = useState("");
 
-  // Reset local state when a different area is selected (render-phase update, no effect needed)
+  // Inline door check state
+  const [activeDoorCheck, setActiveDoorCheck] = useState<{
+    doorId: number;
+    direction: Direction;
+    doorRecord: MapAreaDoor | null;
+    doorLookup: DoorResult | null;
+  } | null>(null);
+  const [checkRollInput, setCheckRollInput] = useState<string>("");
+  const [isLookingUpDoor, setIsLookingUpDoor] = useState(false);
+  const [isCheckingDoor, setIsCheckingDoor] = useState(false);
+  const [checkResult, setCheckResult] = useState<DoorCheckResponse | null>(
+    null,
+  );
+  const [checkError, setCheckError] = useState<string | null>(null);
+
+  // Adventurer data for computing target values
+  const [adventurerData, setAdventurerData] =
+    useState<AdventurerResponse | null>(null);
+  const [isFetchingAdventurer, setIsFetchingAdventurer] = useState(false);
+
+  // Fetch adventurer data when the modal opens
+  useEffect(() => {
+    if (activeDoorCheck && adventurerId && !adventurerData) {
+      setIsFetchingAdventurer(true);
+      get<AdventurerResponse>(`/adventurers/${adventurerId}`)
+        .then((data) => setAdventurerData(data))
+        .catch(() => {
+          // Silently fail — we'll just show the generic explanation
+        })
+        .finally(() => setIsFetchingAdventurer(false));
+    }
+  }, [activeDoorCheck, adventurerId, adventurerData]);
+
+  // Reset adventurer data when door check modal closes
+  useEffect(() => {
+    if (!activeDoorCheck) {
+      setAdventurerData(null);
+    }
+  }, [activeDoorCheck]);
+
+  // Derive target value from adventurer characteristics and door check details
+  const computedTargetValue = (() => {
+    if (!activeDoorCheck?.doorLookup || !adventurerData) return null;
+    const checkDetail = activeDoorCheck.doorLookup.check_details.find(
+      (cd) => cd.test !== "none" && cd.test !== "special",
+    );
+    if (!checkDetail) return null;
+
+    const charValue = getTestCharacteristic(
+      checkDetail.test,
+      adventurerData.characteristics,
+    );
+    if (charValue === null) return null;
+
+    const modifier = checkDetail.test_modifier ?? 0;
+
+    // Compute skill rank reductions from adventurer skills
+    let totalSkillReduction = 0;
+    if (checkDetail.skills) {
+      const skillNames = checkDetail.skills
+        .split(",")
+        .map((s) => s.trim().toLowerCase());
+      for (const skill of adventurerData.skills ?? []) {
+        if (skillNames.includes(skill.skill.toLowerCase()) && skill.rank > 0) {
+          totalSkillReduction += skill.rank;
+        }
+      }
+    }
+
+    // target = characteristic_value - test_modifier + total_skill_rank_reduction
+    return charValue - modifier + totalSkillReduction;
+  })();
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["dungeon-map", mapId] });
+
+  // Reset state when area changes
   if (area.id !== prevAreaId) {
     setPrevAreaId(area.id);
     setNotes(area.notes ?? "");
     setEncounterRef(area.encounter_ref ?? "");
     setFeatureRef(area.feature_ref ?? "");
+    setActiveDoorCheck(null);
+    setCheckResult(null);
+    setCheckError(null);
+    setCheckRollInput("");
   }
 
   // Auto-populate door code when doorResult changes
@@ -85,9 +219,6 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
       setDoorRef(doorResult.code);
     }
   }, [doorResult]);
-
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["dungeon-map", mapId] });
 
   const updateMutation = useMutation({
     mutationFn: (body: Parameters<typeof mapAreasApi.update>[2]) =>
@@ -111,7 +242,6 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
       }),
     onSuccess: () => {
       invalidate();
-      // Clear the door result after it's been applied
       if (doorResult) {
         onDoorCodeApplied?.();
       }
@@ -150,6 +280,102 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
     }
   };
 
+  /// Handle clicking "Open" on a door - may trigger a door check
+  const handleOpenDoor = async (
+    doorRecord: MapAreaDoor,
+    direction: Direction,
+  ) => {
+    const code = doorRecord.door_ref;
+
+    if (!code || code === "O") {
+      toggleDoorMutation.mutate({
+        doorId: doorRecord.id,
+        isOpened: true,
+      });
+      return;
+    }
+
+    // Magic doors cannot be opened normally
+    if (code === "M") {
+      return;
+    }
+
+    setActiveDoorCheck({
+      doorId: doorRecord.id,
+      direction,
+      doorRecord,
+      doorLookup: null,
+    });
+    setCheckError(null);
+    setIsLookingUpDoor(true);
+
+    try {
+      const doorData = await get<DoorResult>(`/doors/code/${code}`);
+      setActiveDoorCheck((prev) =>
+        prev ? { ...prev, doorLookup: doorData } : null,
+      );
+
+      const requiresCheck = doorData.check_details?.some(
+        (cd) => cd.test !== "none" && cd.test !== "special",
+      );
+      if (!requiresCheck) {
+        toggleDoorMutation.mutate({
+          doorId: doorRecord.id,
+          isOpened: true,
+        });
+        setActiveDoorCheck(null);
+      }
+    } catch {
+      setCheckError("Failed to look up door details");
+    } finally {
+      setIsLookingUpDoor(false);
+    }
+  };
+
+  /// Execute the door check with a given roll (auto-generated or manual)
+  const handleDoorCheckSubmit = async (rollOverride?: number) => {
+    if (!activeDoorCheck?.doorLookup || !adventurerId) return;
+    const rollValue = rollOverride ?? parseInt(checkRollInput, 10);
+    if (isNaN(rollValue) || rollValue < 1 || rollValue > 100) return;
+
+    setIsCheckingDoor(true);
+    setCheckError(null);
+    try {
+      const result = await post<DoorCheckResponse>(
+        `/doors/${activeDoorCheck.doorLookup.id}/check`,
+        {
+          adventurer_id: adventurerId,
+          d100_roll: rollValue,
+        },
+      );
+      setCheckResult(result);
+      if (result.success) {
+        toggleDoorMutation.mutate({
+          doorId: activeDoorCheck.doorId,
+          isOpened: true,
+        });
+      }
+      if (onAdventurerUpdate) {
+        onAdventurerUpdate();
+      }
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      const msg =
+        apiErr.detail ?? apiErr.message ?? "Failed to perform door check";
+      setCheckError(msg);
+    } finally {
+      setIsCheckingDoor(false);
+    }
+  };
+
+  /// Handle clicking "Roll Check" — auto-generates a d100 roll
+  const handleRollCheck = () => {
+    if (!activeDoorCheck?.doorLookup || !adventurerId) return;
+    const roll = generateD100();
+    setCheckRollInput(String(roll));
+    handleDoorCheckSubmit(roll);
+  };
+
   const rotations = [0, 90, 180, 270] as const;
 
   return (
@@ -161,6 +387,172 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
           rotation={area.rotation}
           onClose={() => setShowTilePreview(false)}
         />
+      )}
+
+      {/* Inline door check modal */}
+      {activeDoorCheck && (
+        <div className="door-check-inline-overlay">
+          <div className="door-check-inline-card">
+            <div className="door-check-inline-header">
+              {activeDoorCheck.doorLookup
+                ? `Door Check: ${activeDoorCheck.doorLookup.code} (${activeDoorCheck.doorLookup.door_type})`
+                : "Looking up door..."}
+              <button
+                className="door-check-inline-close"
+                onClick={() => {
+                  setActiveDoorCheck(null);
+                  setCheckResult(null);
+                  setCheckError(null);
+                  setCheckRollInput("");
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            {isLookingUpDoor && (
+              <div className="door-check-inline-loading">
+                Looking up door details...
+              </div>
+            )}
+
+            {activeDoorCheck.doorLookup && (
+              <>
+                <div className="door-check-inline-desc">
+                  {activeDoorCheck.doorLookup.description}
+                </div>
+
+                <div className="door-check-inline-details">
+                  {activeDoorCheck.doorLookup.check_details
+                    .filter((cd) => cd.test !== "none" && cd.test !== "special")
+                    .map((cd, idx) => {
+                      return (
+                        <div key={idx} className="door-check-inline-row">
+                          <span>
+                            Test: <strong>{cd.test}</strong>
+                          </span>
+                          {cd.test_modifier !== undefined && (
+                            <span>
+                              Modifier:{" "}
+                              <strong>
+                                {cd.test_modifier >= 0 ? "+" : ""}
+                                {cd.test_modifier}
+                              </strong>
+                            </span>
+                          )}
+                          {cd.skills && (
+                            <span>
+                              Skills: <strong>{cd.skills}</strong>
+                            </span>
+                          )}
+                          {cd.health_lost && (
+                            <span className="penalty">
+                              HP lost: {cd.health_lost}
+                            </span>
+                          )}
+                          {cd.picks_lost && (
+                            <span className="penalty">
+                              Picks lost: {cd.picks_lost}
+                            </span>
+                          )}
+                          {cd.time_tracks && (
+                            <span className="penalty">
+                              Time: +{cd.time_tracks}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  {/* Show target calculation with actual numbers */}
+                  <div className="door-check-inline-target-hint">
+                    {isFetchingAdventurer ? (
+                      <>Loading adventurer stats...</>
+                    ) : computedTargetValue !== null ? (
+                      <>
+                        Target: Roll{" "}
+                        <strong>at or below {computedTargetValue}</strong> on
+                        d100
+                      </>
+                    ) : (
+                      <>
+                        Target: Roll <strong>at or below</strong> your{" "}
+                        {activeDoorCheck.doorLookup.check_details
+                          .filter(
+                            (cd) => cd.test !== "none" && cd.test !== "special",
+                          )
+                          .map((cd) => cd.test)[0]
+                          ?.toUpperCase()}{" "}
+                        score (adjusted by modifier and skill ranks) on d100
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="door-check-inline-form">
+                  <span className="door-check-inline-label">
+                    Click to roll d100 and attempt check:
+                  </span>
+                  <div className="door-check-inline-button-row">
+                    <button
+                      className="game-button door-check-btn"
+                      onClick={handleRollCheck}
+                      disabled={isCheckingDoor || isLookingUpDoor}
+                    >
+                      {isCheckingDoor ? "Checking..." : "🎲 Roll Check"}
+                    </button>
+                  </div>
+                  {checkRollInput && (
+                    <span className="door-check-rolled-value">
+                      Rolled: <strong>{checkRollInput}</strong>
+                    </span>
+                  )}
+                </div>
+
+                {checkError && (
+                  <div className="door-error-msg">{checkError}</div>
+                )}
+
+                {checkResult && (
+                  <div
+                    className={`door-check-inline-result ${checkResult.success ? "success" : "failure"}`}
+                  >
+                    <div className="door-check-result-target">
+                      Target: ≤ <strong>{checkResult.target_value}</strong>{" "}
+                      (Rolled: {checkResult.d100_roll})
+                    </div>
+                    <div className="door-check-result-msg">
+                      {checkResult.message}
+                    </div>
+                    {!checkResult.success && (
+                      <div className="door-check-consequences">
+                        {checkResult.health_lost > 0 && (
+                          <span>HP -{checkResult.health_lost}</span>
+                        )}
+                        {checkResult.picks_lost > 0 && (
+                          <span>Picks -{checkResult.picks_lost}</span>
+                        )}
+                        {checkResult.time_tracks > 0 && (
+                          <span>Time +{checkResult.time_tracks}</span>
+                        )}
+                      </div>
+                    )}
+                    <button
+                      className="door-check-dismiss"
+                      onClick={() => {
+                        setActiveDoorCheck(null);
+                        setCheckResult(null);
+                        setCheckError(null);
+                        setCheckRollInput("");
+                      }}
+                    >
+                      {checkResult.success ? "Done" : "Dismiss"}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       <div className="area-detail-panel">
@@ -272,14 +664,19 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                       ) : (
                         <button
                           className="door-toggle-btn"
-                          onClick={() =>
-                            toggleDoorMutation.mutate({
-                              doorId: doorRecord.id,
-                              isOpened: !doorRecord.is_opened,
-                            })
+                          onClick={() => handleOpenDoor(doorRecord, dir)}
+                          disabled={
+                            isCheckingDoor ||
+                            (activeDoorCheck?.doorId === doorRecord.id &&
+                              isLookingUpDoor)
                           }
                         >
-                          {doorRecord.is_opened ? "Close" : "Open"}
+                          {activeDoorCheck?.doorId === doorRecord.id &&
+                          isLookingUpDoor
+                            ? "..."
+                            : doorRecord.is_opened
+                              ? "Close"
+                              : "Open"}
                         </button>
                       )}
                       {doorRecord.door_ref && (
@@ -317,13 +714,11 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
               <button
                 className="door-apply-btn"
                 onClick={() => {
-                  // Find a door whose exit direction is set to "door"
                   const doorDir = area.doors.find((d) => {
                     const exitField = `exit_${d.direction}` as keyof MapArea;
                     return area[exitField] === "door";
                   });
                   if (doorDir) {
-                    // Apply the door code to an existing door in that direction
                     mapDoorsApi
                       .update(mapId, area.id, doorDir.id, {
                         door_ref: doorResult.code,
@@ -334,8 +729,6 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                       })
                       .catch(() => {});
                   } else {
-                    // No matching door to update — the code is already
-                    // auto-populated in the text input. Just dismiss the banner.
                     onDoorCodeApplied?.();
                   }
                 }}

@@ -1367,11 +1367,384 @@
 .door-result-card {
   background: #1e3a5f;
   border: 1px solid #3b4f6b;
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.door-check-section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #3b4f6b;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.door-check-header {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #f59e0b;
+}
+
+.door-check-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.door-check-detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.door-check-stat {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.door-check-stat strong {
+  color: #e2e8f0;
+}
+
+.door-check-stat.penalty {
+  color: #fca5a5;
+}
+
+.door-check-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.door-check-form-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.door-check-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.door-check-input-row input {
+  flex: 1;
+  background: #0f3460;
+  border: 1px solid #3b4f6b;
+  border-radius: 4px;
+  color: #e2e8f0;
+  padding: 5px 8px;
+  font-size: 13px;
+  width: 60px;
+}
+
+.door-check-btn {
+  background: #7c3aed;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.door-check-btn:hover:not(:disabled) {
+  background: #6d28d9;
+}
+
+.door-check-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.door-check-result {
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.door-check-result.success {
+  background: #064e3b;
+  border: 1px solid #10b981;
+}
+
+.door-check-result.failure {
+  background: #451a03;
+  border: 1px solid #d97706;
+}
+
+.door-check-result-msg {
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.door-check-result.success .door-check-result-msg {
+  color: #6ee7b7;
+}
+
+.door-check-result.failure .door-check-result-msg {
+  color: #fde68a;
+}
+
+.door-check-result-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.door-check-consequences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fca5a5;
+}
+
+.door-check-dismiss {
+  background: #334155;
+  color: #e2e8f0;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.door-check-dismiss:hover {
+  background: #475569;
+}
+
+/* ============================================================
+   Inline Door Check Overlay (within AreaDetailPanel)
+   ============================================================ */
+
+.door-check-inline-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.door-check-inline-card {
+  background: #0f3460;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  padding: 14px;
+  width: 100%;
+  max-height: 80%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+
+.door-check-inline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fbbf24;
+}
+
+.door-check-inline-close {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 20px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.door-check-inline-close:hover {
+  color: #e2e8f0;
+}
+
+.door-check-inline-loading {
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+  padding: 8px 0;
+}
+
+.door-check-inline-desc {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.door-check-inline-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #1e3a5f;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.door-check-inline-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.door-check-inline-row span {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.door-check-inline-row span strong {
+  color: #e2e8f0;
+}
+
+.door-check-inline-row span.penalty {
+  color: #fca5a5;
+}
+
+.door-check-inline-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.door-check-inline-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.door-check-inline-button-row {
+  display: flex;
+  gap: 6px;
+}
+
+.door-check-inline-button-row .door-check-btn {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.door-check-inline-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.door-check-inline-input-row input {
+  flex: 1;
+  background: #0f2040;
+  border: 1px solid #3b4f6b;
+  border-radius: 4px;
+  color: #e2e8f0;
+  padding: 5px 8px;
+  font-size: 13px;
+  width: 60px;
+}
+
+.door-check-rolled-value {
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.door-check-rolled-value strong {
+  color: #fbbf24;
+  font-size: 16px;
+}
+
+.door-check-inline-target-hint {
+  font-size: 11px;
+  color: #a78bfa;
+  text-align: center;
+  border-top: 1px solid #3b4f6b;
+  padding-top: 6px;
+  margin-top: 2px;
+}
+
+.door-check-inline-target-hint strong {
+  color: #c4b5fd;
+}
+
+.door-check-result-target {
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+  font-weight: 600;
+}
+
+.door-check-result-target strong {
+  font-size: 16px;
+  color: #fbbf24;
+}
+
+.door-check-inline-result.success .door-check-result-target {
+  color: #6ee7b7;
+}
+
+.door-check-inline-result.success .door-check-result-target strong {
+  color: #34d399;
+}
+
+.door-check-inline-result.failure .door-check-result-target {
+  color: #fca5a5;
+}
+
+.door-check-inline-result.failure .door-check-result-target strong {
+  color: #f87171;
+}
+
+.door-check-inline-result {
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.door-check-inline-result.success {
+  background: #064e3b;
+  border: 1px solid #10b981;
+}
+
+.door-check-inline-result.failure {
+  background: #451a03;
+  border: 1px solid #d97706;
+}
+
+.door-check-inline-result .door-check-result-msg {
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.door-check-inline-result.success .door-check-result-msg {
+  color: #6ee7b7;
+}
+
+.door-check-inline-result.failure .door-check-result-msg {
+  color: #fde68a;
 }
 
 .door-result-code {
