@@ -108,7 +108,7 @@ def get_door_by_code(door_code: str, db: Session = Depends(get_db)):
     return door
 
 
-@router.post("/doors/{door_id}/check", response_model=DoorCheckResponse)
+@router.post("/{door_id}/check", response_model=DoorCheckResponse)
 def check_door(door_id: int, body: DoorCheckRequest, db: Session = Depends(get_db)):
     """
     Perform a door check for an adventurer against a specific door.

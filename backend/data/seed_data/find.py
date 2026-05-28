@@ -62,7 +62,7 @@ find_table = [
         "time_modifier": 1,
         "d100_min": 41,
         "d100_max": 45,
-        "details": "This area is dank and found smelling, which is no surprise when a Tomb if found hidden behind some fallen rocks, the tomb can be opened (optional) by rolling 1d10 and adding +1 to the Time Track, add Tomb F41 to the Dungeon Sheet and mark it with a check if you decide to open it.",
+        "details": "This area is dank and foul smelling, which is no surprise when a Tomb is found hidden behind some fallen rocks, the tomb can be opened (optional) by rolling 1d10 and adding +1 to the Time Track, add Tomb F41 to the Dungeon Sheet and mark it with a check if you decide to open it.",
         "detail_effects": [{"tomb_check": "yes", "time_tracks": 1}]
     },
     {

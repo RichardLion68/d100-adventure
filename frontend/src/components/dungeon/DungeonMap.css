@@ -1551,6 +1551,7 @@
   border-radius: 8px;
   padding: 14px;
   width: 100%;
+  max-width: 300px;
   max-height: 80%;
   overflow-y: auto;
   display: flex;
@@ -1672,6 +1673,93 @@
 .door-check-rolled-value strong {
   color: #fbbf24;
   font-size: 16px;
+}
+
+.door-check-die-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0 4px;
+}
+
+.door-check-die-face {
+  width: 52px;
+  height: 52px;
+  background: #1e3a5f;
+  border: 2px solid #fbbf24;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fbbf24;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.3);
+}
+
+.door-check-die-label {
+  font-size: 10px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.door-check-outcome-header {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.door-check-inline-result.success .door-check-outcome-header {
+  color: #34d399;
+}
+
+.door-check-inline-result.failure .door-check-outcome-header {
+  color: #f87171;
+}
+
+.door-check-roll-vs-target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.door-check-roll-number {
+  font-size: 20px;
+  font-weight: 800;
+  color: #fbbf24;
+}
+
+.door-check-roll-vs {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.door-check-target-number {
+  font-size: 20px;
+  font-weight: 800;
+  color: #a78bfa;
+}
+
+.door-check-effects-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+
+.door-check-effects-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fca5a5;
+  font-weight: 700;
 }
 
 .door-check-inline-target-hint {
@@ -1806,6 +1894,31 @@
 }
 .door-apply-btn:hover {
   background: #b45309;
+}
+
+.find-modifier-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.find-modifier-unset {
+  font-style: italic;
+}
+.tile-color-badge {
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.tile-color-badge.color-yellow {
+  color: #c8a800;
+}
+.tile-color-badge.color-red {
+  color: #d94f4f;
+}
+.tile-color-badge.color-green {
+  color: #4caf7d;
+}
+.tile-color-badge.color-blue {
+  color: #4a8fd4;
 }
 
 /* ============================================================

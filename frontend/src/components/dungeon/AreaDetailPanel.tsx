@@ -488,25 +488,27 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="door-check-inline-form">
-                  <span className="door-check-inline-label">
-                    Click to roll d100 and attempt check:
-                  </span>
-                  <div className="door-check-inline-button-row">
-                    <button
-                      className="game-button door-check-btn"
-                      onClick={handleRollCheck}
-                      disabled={isCheckingDoor || isLookingUpDoor}
-                    >
-                      {isCheckingDoor ? "Checking..." : "🎲 Roll Check"}
-                    </button>
+                {!checkResult && (
+                  <div className="door-check-inline-form">
+                    <div className="door-check-inline-button-row">
+                      <button
+                        className="game-button door-check-btn"
+                        onClick={handleRollCheck}
+                        disabled={isCheckingDoor || isLookingUpDoor}
+                      >
+                        {isCheckingDoor ? "Checking..." : "🎲 Roll d100"}
+                      </button>
+                    </div>
+                    {checkRollInput && (
+                      <div className="door-check-die-display">
+                        <div className="door-check-die-face">
+                          {checkRollInput}
+                        </div>
+                        <div className="door-check-die-label">d100</div>
+                      </div>
+                    )}
                   </div>
-                  {checkRollInput && (
-                    <span className="door-check-rolled-value">
-                      Rolled: <strong>{checkRollInput}</strong>
-                    </span>
-                  )}
-                </div>
+                )}
 
                 {checkError && (
                   <div className="door-error-msg">{checkError}</div>
@@ -516,26 +518,42 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                   <div
                     className={`door-check-inline-result ${checkResult.success ? "success" : "failure"}`}
                   >
-                    <div className="door-check-result-target">
-                      Target: ≤ <strong>{checkResult.target_value}</strong>{" "}
-                      (Rolled: {checkResult.d100_roll})
+                    <div className="door-check-outcome-header">
+                      {checkResult.success ? "✓ SUCCESS" : "✗ FAILED"}
+                    </div>
+                    <div className="door-check-roll-vs-target">
+                      <span className="door-check-roll-number">
+                        {checkResult.d100_roll}
+                      </span>
+                      <span className="door-check-roll-vs">vs ≤</span>
+                      <span className="door-check-target-number">
+                        {checkResult.target_value}
+                      </span>
                     </div>
                     <div className="door-check-result-msg">
                       {checkResult.message}
                     </div>
-                    {!checkResult.success && (
-                      <div className="door-check-consequences">
-                        {checkResult.health_lost > 0 && (
-                          <span>HP -{checkResult.health_lost}</span>
-                        )}
-                        {checkResult.picks_lost > 0 && (
-                          <span>Picks -{checkResult.picks_lost}</span>
-                        )}
-                        {checkResult.time_tracks > 0 && (
-                          <span>Time +{checkResult.time_tracks}</span>
-                        )}
-                      </div>
-                    )}
+                    {!checkResult.success &&
+                      (checkResult.health_lost > 0 ||
+                        checkResult.picks_lost > 0 ||
+                        checkResult.time_tracks > 0) && (
+                        <div className="door-check-effects-section">
+                          <div className="door-check-effects-label">
+                            Effects Applied:
+                          </div>
+                          <div className="door-check-consequences">
+                            {checkResult.health_lost > 0 && (
+                              <span>HP −{checkResult.health_lost}</span>
+                            )}
+                            {checkResult.picks_lost > 0 && (
+                              <span>Picks −{checkResult.picks_lost}</span>
+                            )}
+                            {checkResult.time_tracks > 0 && (
+                              <span>Time +{checkResult.time_tracks}</span>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     <button
                       className="door-check-dismiss"
                       onClick={() => {

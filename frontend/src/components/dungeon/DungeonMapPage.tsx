@@ -41,6 +41,40 @@ interface DoorResult {
   }>;
 }
 
+interface FindResult {
+  id: number;
+  time_modifier?: number;
+  details: string;
+  d100_min: number;
+  d100_max: number;
+  detail_effects: Array<{
+    roll_table?: string;
+    surprise?: string;
+    poison_tracks?: number;
+    disease_tracks?: number;
+    damage_tracks?: number;
+    belt_check?: number;
+    tomb_check?: string;
+    magic_scroll?: number;
+    level_track?: number;
+    secret_tunnel?: number;
+    count?: number;
+    modifier?: number;
+  }>;
+}
+
+interface ItemsResult {
+  id: number;
+  name: string;
+  description: string;
+  d100_min: number;
+  d100_max: number;
+  gold_value?: number;
+  modifier_number?: number;
+  modified_area?: string;
+  damage_tracks?: number;
+}
+
 interface DungeonMapPageProps {
   adventurerId: string;
   adventurer?: Adventurer;
@@ -156,6 +190,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   const [doorResult, setDoorResult] = useState<DoorResult | null>(null);
   const [isFetchingDoor, setIsFetchingDoor] = useState(false);
   const [doorError, setDoorError] = useState<string | null>(null);
+  // Find lookup result
+  const [findResult, setFindResult] = useState<FindResult | null>(null);
+  const [isFetchingFind, setIsFetchingFind] = useState(false);
+  const [findError, setFindError] = useState<string | null>(null);
+  // Items lookup result
+  const [itemsResult, setItemsResult] = useState<ItemsResult | null>(null);
+  const [isFetchingItems, setIsFetchingItems] = useState(false);
+  const [itemsError, setItemsError] = useState<string | null>(null);
 
   const { data: maps = [], isLoading: mapsLoading } = useQuery({
     queryKey: ["dungeon-maps", adventurerId],
@@ -242,6 +284,20 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     }
   }, [activeMap, selectedArea]);
 
+  const currentLocationArea =
+    activeMap?.areas.find((a) => a.is_current_location) ?? null;
+
+  const FIND_COLOR_MODIFIERS: Record<string, number> = {
+    yellow: 0,
+    red: 10,
+    green: 5,
+    blue: 20,
+  };
+
+  const findModifier = currentLocationArea
+    ? (FIND_COLOR_MODIFIERS[currentLocationArea.color_type] ?? 0)
+    : 0;
+
   // Helper to set selected area with proper handling
   const setCurrentLocArea = (area: MapArea) => {
     setSelectedArea(area);
@@ -316,6 +372,59 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       addDungeonRollToActionLog(adventurerId, msg, "error");
     } finally {
       setIsFetchingDoor(false);
+    }
+  };
+
+  const handleGetFind = async () => {
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
+
+    const modifiedRoll = Math.min(100, Math.max(1, rollToUse + findModifier));
+
+    setIsFetchingFind(true);
+    setFindError(null);
+    setFindResult(null);
+    try {
+      const result = await get<FindResult>(`/find/roll/${modifiedRoll}`);
+      setFindResult(result);
+      addDungeonRollToActionLog(
+        adventurerId,
+        `Find: ${result.details} (roll ${rollToUse}${findModifier !== 0 ? ` + ${findModifier} = ${modifiedRoll}` : ""})`,
+        "info",
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      const msg =
+        apiErr.detail ?? apiErr.message ?? "Failed to fetch find result";
+      setFindError(msg);
+      addDungeonRollToActionLog(adventurerId, msg, "error");
+    } finally {
+      setIsFetchingFind(false);
+    }
+  };
+
+  const handleGetItems = async () => {
+    const rollToUse = effectiveD100Roll ?? lastD100Roll;
+    if (rollToUse === null) return;
+    setIsFetchingItems(true);
+    setItemsError(null);
+    setItemsResult(null);
+    try {
+      const result = await get<ItemsResult>(`/items/roll/${rollToUse}`);
+      setItemsResult(result);
+      addDungeonRollToActionLog(
+        adventurerId,
+        `Items: ${result.name} — ${result.description} (roll ${rollToUse})`,
+        "info",
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      const msg =
+        apiErr.detail ?? apiErr.message ?? "Failed to fetch items result";
+      setItemsError(msg);
+      addDungeonRollToActionLog(adventurerId, msg, "error");
+    } finally {
+      setIsFetchingItems(false);
     }
   };
 
@@ -431,6 +540,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             onClose={() => setSelectedArea(null)}
             doorResult={doorResult}
             onDoorCodeApplied={() => setDoorResult(null)}
+            adventurerId={adventurerId}
+            onAdventurerUpdate={onAdventurerUpdate}
           />
         )}
       </div>
@@ -525,32 +636,106 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           onEffectiveResultChange={handleEffectiveResultChange}
         />
 
-        {/* Door lookup button & result */}
+        {/* Door lookup button, Find lookup button, Items lookup button & result */}
         {rollHistory.some((r) => r.dieType === "d100") && (
           <div className="door-lookup-section">
             <div className="door-lookup-header">
-              <span className="door-lookup-label">Door from Roll</span>
-              <button
-                className="game-button door-lookup-btn"
-                onClick={handleGetDoor}
-                disabled={!hasRecentRoll || isFetchingDoor}
-                title={
-                  hasRecentRoll
-                    ? `Look up door for d100 roll ${lastD100Roll}`
-                    : "Roll d100 first to enable"
-                }
-              >
-                {isFetchingDoor ? "Fetching..." : "🚪"}
-              </button>
+              <span className="door-lookup-label">Table Lookups</span>
+              <div className="table-lookup-buttons">
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={handleGetDoor}
+                  disabled={!hasRecentRoll || isFetchingDoor}
+                  title={
+                    hasRecentRoll
+                      ? `Door for roll ${lastD100Roll}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingDoor ? "..." : "🚪 Door"}
+                </button>
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={handleGetFind}
+                  disabled={!hasRecentRoll || isFetchingFind}
+                  title={
+                    hasRecentRoll
+                      ? `Find for roll ${lastD100Roll}${findModifier !== 0 ? ` (modified by ${findModifier} for current area)` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingFind
+                    ? "..."
+                    : `🔍 Search${findModifier !== 0 ? ` (+${findModifier} for current area)` : ""}`}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={handleGetItems}
+                  disabled={!hasRecentRoll || isFetchingItems}
+                  title={
+                    hasRecentRoll
+                      ? `Items for roll ${lastD100Roll}${findModifier !== 0 ? ` (modified by ${findModifier} for current area)` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingItems ? "..." : "📦 Items"}
+                </button>
+              </div>
             </div>
 
-            {doorError && <div className="door-error-msg">{doorError}</div>}
+            {currentLocationArea ? (
+              <div className="find-modifier-hint">
+                Current tile:{" "}
+                <span
+                  className={`tile-color-badge color-${currentLocationArea.color_type}`}
+                >
+                  {currentLocationArea.color_type}
+                </span>
+                {findModifier !== 0 ? (
+                  <>
+                    {" "}
+                    Find <strong>+{findModifier}</strong>
+                  </>
+                ) : (
+                  <>
+                    {" "}
+                    Find <strong>No modifier</strong>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="find-modifier-hint find-modifier-unset">
+                No tile placed yet — Find table has no modifier
+              </div>
+            )}
 
+            {doorError && <div className="door-error-msg">{doorError}</div>}
             {doorResult && (
               <div className="door-result-card">
                 <div className="door-result-code">{doorResult.code}</div>
                 <div className="door-result-type">{doorResult.door_type}</div>
                 <div className="door-result-desc">{doorResult.description}</div>
+              </div>
+            )}
+
+            {findError && <div className="door-error-msg">{findError}</div>}
+            {findResult && (
+              <div className="door-result-card">
+                <div className="door-result-desc">{findResult.details}</div>
+                <div className="door-result-desc">
+                  Time Effect: {findResult.time_modifier ?? lastD100Roll}
+                </div>
+              </div>
+            )}
+
+            {itemsError && <div className="door-error-msg">{itemsError}</div>}
+            {itemsResult && (
+              <div className="door-result-card">
+                <div className="door-result-desc">{itemsResult.name}</div>
+                <div className="door-result-desc">
+                  {itemsResult.description}
+                </div>
               </div>
             )}
           </div>
