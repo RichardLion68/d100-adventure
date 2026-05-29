@@ -117,10 +117,7 @@ const QuestIndicator: React.FC<QuestIndicatorProps> = ({ questLog }) => {
             <div key={q.id} className="quest-tooltip-entry">
               <div className="quest-tooltip-header">
                 <span className="quest-tooltip-name">{q.quest_name}</span>
-                <span
-                  className="quest-tooltip-status"
-                  data-status={q.status}
-                >
+                <span className="quest-tooltip-status" data-status={q.status}>
                   {q.status.toUpperCase()}
                 </span>
               </div>
@@ -158,7 +155,9 @@ const QuestIndicator: React.FC<QuestIndicatorProps> = ({ questLog }) => {
                     <span>✓ {q.quest_details[0].success_gold} gp</span>
                   )}
                   {q.quest_details[0].failure_gold && (
-                    <span>✗ {q.quest_details[0].failure_gold.replace(/_/g, " ")}</span>
+                    <span>
+                      ✗ {q.quest_details[0].failure_gold.replace(/_/g, " ")}
+                    </span>
                   )}
                 </div>
               )}
@@ -189,6 +188,30 @@ export const GameHub: React.FC<GameHubProps> = ({
   const [currentAdventurer, setCurrentAdventurer] =
     useState<Adventurer>(initialAdventurer);
   const queryClient = useQueryClient();
+
+  // Pending combat encounter from the Dungeon tab
+  const [pendingCombatFromDungeon, setPendingCombatFromDungeon] = useState<{
+    encounter: {
+      id: number;
+      d100_min: number;
+      d100_max: number;
+      monster_name: string;
+      attack_value: string;
+      defense_value: number;
+      damage_value: number;
+      health_points: string;
+      kill_options: Array<{ table: string; modifier: number }>;
+      abilities: string;
+    };
+    roll: number;
+  } | null>(null);
+
+  // When pendingCombatFromDungeon is set, switch to gameplay tab
+  React.useEffect(() => {
+    if (pendingCombatFromDungeon) {
+      setActiveTab("gameplay");
+    }
+  }, [pendingCombatFromDungeon]);
 
   // Fetch fresh adventurer data when switching to the adventurer tab OR gameplay tab
   const { data: refreshedAdventurer } = useQuery({
@@ -271,6 +294,10 @@ export const GameHub: React.FC<GameHubProps> = ({
             adventurer={displayedAdventurer}
             onAdventurerUpdate={refreshAdventurer}
             encounterModifier={encounterModifier}
+            pendingCombatFromDungeon={pendingCombatFromDungeon}
+            onClearPendingCombatFromDungeon={() => {
+              setPendingCombatFromDungeon(null);
+            }}
           />
         )}
 
@@ -298,6 +325,10 @@ export const GameHub: React.FC<GameHubProps> = ({
             adventurerId={currentAdventurer.id}
             adventurer={currentAdventurer}
             onAdventurerUpdate={refreshAdventurer}
+            encounterModifier={encounterModifier}
+            onStartCombat={(encounter, roll) => {
+              setPendingCombatFromDungeon({ encounter, roll });
+            }}
           />
         )}
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import InfoTooltip from "../InfoTooltip";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { mapAreasApi, mapDoorsApi } from "@/api/maps";
@@ -106,6 +106,8 @@ interface AreaDetailPanelProps {
   onDoorCodeApplied?: () => void;
   adventurerId?: string;
   onAdventurerUpdate?: () => void;
+  /** Called with the freshly-saved area after any successful update mutation. */
+  onAreaUpdate?: (area: MapArea) => void;
 }
 
 export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
@@ -116,13 +118,22 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   onDoorCodeApplied,
   adventurerId,
   onAdventurerUpdate,
+  onAreaUpdate,
 }) => {
   const queryClient = useQueryClient();
+
+  // Always holds the current area.id, updated synchronously on every render.
+  // Used in mutationFn so the correct tile is targeted even in the brief window
+  // between a browser paint and React Query's useEffect flushing the new closure.
+  const areaIdRef = useRef(area.id);
+  areaIdRef.current = area.id;
+
   const [prevAreaId, setPrevAreaId] = useState(area.id);
   const [showTilePreview, setShowTilePreview] = useState(false);
   const [notes, setNotes] = useState(area.notes ?? "");
   const [encounterRef, setEncounterRef] = useState(area.encounter_ref ?? "");
   const [featureRef, setFeatureRef] = useState(area.feature_ref ?? "");
+  const [findRef, setFindRef] = useState(area.find_ref ?? "");
   const [doorRef, setDoorRef] = useState("");
 
   // Inline door check state
@@ -207,6 +218,7 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
     setNotes(area.notes ?? "");
     setEncounterRef(area.encounter_ref ?? "");
     setFeatureRef(area.feature_ref ?? "");
+    setFindRef(area.find_ref ?? "");
     setActiveDoorCheck(null);
     setCheckResult(null);
     setCheckError(null);
@@ -222,12 +234,15 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
 
   const updateMutation = useMutation({
     mutationFn: (body: Parameters<typeof mapAreasApi.update>[2]) =>
-      mapAreasApi.update(mapId, area.id, body),
-    onSuccess: invalidate,
+      mapAreasApi.update(mapId, areaIdRef.current, body),
+    onSuccess: (updatedArea) => {
+      invalidate();
+      onAreaUpdate?.(updatedArea);
+    },
   });
 
   const removeMutation = useMutation({
-    mutationFn: () => mapAreasApi.remove(mapId, area.id),
+    mutationFn: () => mapAreasApi.remove(mapId, areaIdRef.current),
     onSuccess: () => {
       invalidate();
       onClose();
@@ -236,7 +251,7 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
 
   const addDoorMutation = useMutation({
     mutationFn: (direction: Direction) =>
-      mapDoorsApi.add(mapId, area.id, {
+      mapDoorsApi.add(mapId, areaIdRef.current, {
         direction,
         door_ref: doorRef || undefined,
       }),
@@ -250,12 +265,12 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
 
   const toggleDoorMutation = useMutation({
     mutationFn: ({ doorId, isOpened }: { doorId: number; isOpened: boolean }) =>
-      mapDoorsApi.update(mapId, area.id, doorId, { is_opened: isOpened }),
+      mapDoorsApi.update(mapId, areaIdRef.current, doorId, { is_opened: isOpened }),
     onSuccess: invalidate,
   });
 
   const removeDoorMutation = useMutation({
-    mutationFn: (doorId: number) => mapDoorsApi.remove(mapId, area.id, doorId),
+    mutationFn: (doorId: number) => mapDoorsApi.remove(mapId, areaIdRef.current, doorId),
     onSuccess: invalidate,
   });
 
@@ -738,7 +753,7 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                   });
                   if (doorDir) {
                     mapDoorsApi
-                      .update(mapId, area.id, doorDir.id, {
+                      .update(mapId, areaIdRef.current, doorDir.id, {
                         door_ref: doorResult.code,
                       })
                       .then(() => {
@@ -817,6 +832,24 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
               Used (✓)
             </label>
           )}
+        </div>
+        <div className="area-section">
+          <div className="area-section-label">Search Results</div>
+          <div className="area-input-row">
+            <input
+              type="text"
+              placeholder="e.g. F49 Scroll"
+              value={findRef}
+              onChange={(e) => setFindRef(e.target.value)}
+            />
+            <button
+              onClick={() =>
+                updateMutation.mutate({ find_ref: findRef || null })
+              }
+            >
+              Save
+            </button>
+          </div>
         </div>
 
         <div className="area-section">

@@ -125,17 +125,20 @@ interface QuestLogEntry {
 
 // Map a loot category (from inventory add) to the item_type values used in quest_details
 const LOOT_CATEGORY_ALIASES: Record<string, string[]> = {
-  parts:   ["parts", "part"],
+  parts: ["parts", "part"],
   weapons: ["weapons", "weapon"],
-  armor:   ["armor"],
-  item:    ["item", "items"],
-  needed:  ["needed"],
+  armor: ["armor"],
+  item: ["item", "items"],
+  needed: ["needed"],
   treasure_a: ["treasure_a"],
   treasure_b: ["treasure_b"],
   treasure_c: ["treasure_c"],
 };
 
-function questItemTypeMatches(itemTypes: string[], lootCategory: string): boolean {
+function questItemTypeMatches(
+  itemTypes: string[],
+  lootCategory: string,
+): boolean {
   const aliases = LOOT_CATEGORY_ALIASES[lootCategory] ?? [lootCategory];
   return itemTypes.some((t) => aliases.includes(t.toLowerCase()));
 }
@@ -251,46 +254,64 @@ const ResultCard: React.FC<ResultCardProps> = ({
     } finally {
       onSetAdding(false);
     }
-  }, [result, adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError, onQuestProgress]);
+  }, [
+    result,
+    adventurerId,
+    onAdded,
+    onSetAdding,
+    onSetAddedToInventory,
+    onError,
+    onQuestProgress,
+  ]);
 
   // Add a parts or non-consumable needed item to Item Backpack via custom endpoint
-  const handleAddCustomItem = useCallback(async (name: string, goldValue: number, sourceTable: string) => {
-    onSetAdding(true);
-    try {
-      await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
-        name,
-        gold_value: goldValue,
-        quantity: 1,
-        source_table: sourceTable,
-      });
-      onAdded(`Added ${name} to Item Backpack`);
-      onSetAddedToInventory(true);
-      onQuestProgress(sourceTable);
-    } catch (e: unknown) {
-      const err = e as { detail?: string; message?: string };
-      onError(err.detail ?? err.message ?? "Failed to add to Item Backpack");
-    } finally {
-      onSetAdding(false);
-    }
-  }, [adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError, onQuestProgress]);
+  const handleAddCustomItem = useCallback(
+    async (name: string, goldValue: number, sourceTable: string) => {
+      onSetAdding(true);
+      try {
+        await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
+          name,
+          gold_value: goldValue,
+          quantity: 1,
+          source_table: sourceTable,
+        });
+        onAdded(`Added ${name} to Item Backpack`);
+        onSetAddedToInventory(true);
+        onQuestProgress(sourceTable);
+      } catch (e: unknown) {
+        const err = e as { detail?: string; message?: string };
+        onError(err.detail ?? err.message ?? "Failed to add to Item Backpack");
+      } finally {
+        onSetAdding(false);
+      }
+    },
+    [
+      adventurerId,
+      onAdded,
+      onSetAdding,
+      onSetAddedToInventory,
+      onError,
+      onQuestProgress,
+    ],
+  );
 
   // Increment picks / food / oil on the adventurer
-  const handleAddConsumable = useCallback(async (
-    type: "picks" | "food" | "oil",
-    label: string,
-  ) => {
-    onSetAdding(true);
-    try {
-      await patch(`/adventurers/${adventurerId}/consumables`, { [type]: 1 });
-      onAdded(`+1 ${label} added to inventory`);
-      onSetAddedToInventory(true);
-    } catch (e: unknown) {
-      const err = e as { detail?: string; message?: string };
-      onError(err.detail ?? err.message ?? `Failed to add ${label}`);
-    } finally {
-      onSetAdding(false);
-    }
-  }, [adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError]);
+  const handleAddConsumable = useCallback(
+    async (type: "picks" | "food" | "oil", label: string) => {
+      onSetAdding(true);
+      try {
+        await patch(`/adventurers/${adventurerId}/consumables`, { [type]: 1 });
+        onAdded(`+1 ${label} added to inventory`);
+        onSetAddedToInventory(true);
+      } catch (e: unknown) {
+        const err = e as { detail?: string; message?: string };
+        onError(err.detail ?? err.message ?? `Failed to add ${label}`);
+      } finally {
+        onSetAdding(false);
+      }
+    },
+    [adventurerId, onAdded, onSetAdding, onSetAddedToInventory, onError],
+  );
 
   // Add weapon/armor to Equipment Backpack
   const handleAddEquipment = useCallback(async () => {
@@ -300,23 +321,49 @@ const ResultCard: React.FC<ResultCardProps> = ({
       onError("Equipment Backpack is full (10 slots)");
       return;
     }
+    // Roll 1d6 and take half (rounded up) for initial damage tracks
+    const d6Roll = Math.floor(Math.random() * 6) + 1;
+    const damageTracks = Math.ceil(d6Roll / 2);
     onSetAdding(true);
     try {
       const body =
         result.kind === "weapon"
-          ? { slot, weapon_template_id: result.data.id, damage_tracks: 0 }
-          : { slot, armor_template_id: result.data.id, damage_tracks: 0 };
+          ? {
+              slot,
+              weapon_template_id: result.data.id,
+              damage_tracks: damageTracks,
+            }
+          : {
+              slot,
+              armor_template_id: result.data.id,
+              damage_tracks: damageTracks,
+            };
       await post(`/adventurers/${adventurerId}/equipment-backpack`, body);
-      onAdded(`Added ${result.data.name} to Equipment Backpack (slot ${slot})`);
+      const dtLabel =
+        damageTracks === 1 ? "1 damage track" : `${damageTracks} damage tracks`;
+      onAdded(
+        `Added ${result.data.name} to Equipment Backpack (slot ${slot}, ${dtLabel})`,
+      );
       onSetAddedToInventory(true);
       onQuestProgress(result.kind === "weapon" ? "weapons" : "armor");
     } catch (e: unknown) {
       const err = e as { detail?: string; message?: string };
-      onError(err.detail ?? err.message ?? "Failed to add to Equipment Backpack");
+      onError(
+        err.detail ?? err.message ?? "Failed to add to Equipment Backpack",
+      );
     } finally {
       onSetAdding(false);
     }
-  }, [result, adventurerId, currentEquipmentBackpack, onAdded, onSetAdding, onSetAddedToInventory, onError, onQuestProgress]);
+  }, [
+    result,
+    adventurerId,
+    currentEquipmentBackpack,
+    onAdded,
+    onSetAdding,
+    onSetAddedToInventory,
+    onError,
+    onQuestProgress,
+  ]);
 
   const cardStyle: React.CSSProperties = {
     marginTop: "0.75rem",
@@ -346,7 +393,9 @@ const ResultCard: React.FC<ResultCardProps> = ({
   };
 
   const addedBadge = (
-    <div style={{ color: "var(--accent)", fontSize: "0.8rem", fontWeight: 600 }}>
+    <div
+      style={{ color: "var(--accent)", fontSize: "0.8rem", fontWeight: 600 }}
+    >
       ✓ Added to Inventory
     </div>
   );
@@ -363,11 +412,15 @@ const ResultCard: React.FC<ResultCardProps> = ({
           </div>
         )}
         <div style={metaStyle}>Value: {d.gp_value} gp</div>
-        {tableState.addedToInventory ? addedBadge : (
+        {tableState.addedToInventory ? (
+          addedBadge
+        ) : (
           <button
             className="game-button primary"
             style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
-            onClick={() => handleAddCustomItem(d.part_name, d.gp_value ?? 0, "parts")}
+            onClick={() =>
+              handleAddCustomItem(d.part_name, d.gp_value ?? 0, "parts")
+            }
             disabled={tableState.isAdding}
           >
             {tableState.isAdding ? "Adding..." : "Add to Item Backpack"}
@@ -390,7 +443,9 @@ const ResultCard: React.FC<ResultCardProps> = ({
         <div style={nameStyle}>{d.item_name}</div>
         <div style={descStyle}>{d.details}</div>
         <div style={metaStyle}>Value: {d.gold_value} gp</div>
-        {tableState.addedToInventory ? addedBadge : isConsumable ? (
+        {tableState.addedToInventory ? (
+          addedBadge
+        ) : isConsumable ? (
           <button
             className="game-button primary"
             style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
@@ -415,7 +470,9 @@ const ResultCard: React.FC<ResultCardProps> = ({
           <button
             className="game-button primary"
             style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
-            onClick={() => handleAddCustomItem(d.item_name, d.gold_value, "needed")}
+            onClick={() =>
+              handleAddCustomItem(d.item_name, d.gold_value, "needed")
+            }
             disabled={tableState.isAdding}
           >
             {tableState.isAdding ? "Adding..." : "Add to Item Backpack"}
@@ -433,9 +490,12 @@ const ResultCard: React.FC<ResultCardProps> = ({
         <div style={descStyle}>{d.description}</div>
         <div style={metaStyle}>
           Value: {d.gold_value} gp
-          {d.modifier_number !== 0 && ` | Effect: +${d.modifier_number} ${d.modified_area}`}
+          {d.modifier_number !== 0 &&
+            ` | Effect: +${d.modifier_number} ${d.modified_area}`}
         </div>
-        {tableState.addedToInventory ? addedBadge : (
+        {tableState.addedToInventory ? (
+          addedBadge
+        ) : (
           <button
             className="game-button primary"
             style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
@@ -456,9 +516,12 @@ const ResultCard: React.FC<ResultCardProps> = ({
         <div style={{ ...nameStyle, color: "var(--health)" }}>⚔️ {d.name}</div>
         <div style={descStyle}>{d.description}</div>
         <div style={metaStyle}>
-          {d.one_handed ? "One-handed" : "Two-handed"} | DMG +{d.damage_modifier} | {d.gold_cost} gp
+          {d.one_handed ? "One-handed" : "Two-handed"} | DMG +
+          {d.damage_modifier} | {d.gold_cost} gp
         </div>
-        {tableState.addedToInventory ? addedBadge : (
+        {tableState.addedToInventory ? (
+          addedBadge
+        ) : (
           <button
             className="game-button primary"
             style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
@@ -476,12 +539,16 @@ const ResultCard: React.FC<ResultCardProps> = ({
     const d = result.data;
     return (
       <div style={cardStyle}>
-        <div style={{ ...nameStyle, color: "var(--dex-color)" }}>🛡️ {d.name}</div>
+        <div style={{ ...nameStyle, color: "var(--dex-color)" }}>
+          🛡️ {d.name}
+        </div>
         <div style={descStyle}>{d.description}</div>
         <div style={metaStyle}>
           Slot: {d.slot} | DEF {d.as_value} | {d.gold_cost} gp
         </div>
-        {tableState.addedToInventory ? addedBadge : (
+        {tableState.addedToInventory ? (
+          addedBadge
+        ) : (
           <button
             className="game-button primary"
             style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
@@ -499,14 +566,17 @@ const ResultCard: React.FC<ResultCardProps> = ({
   const d = result.data;
   return (
     <div style={cardStyle}>
-      <div style={{ ...nameStyle, color: "var(--int-color)" }}>💎 {d.treasure_name}</div>
+      <div style={{ ...nameStyle, color: "var(--int-color)" }}>
+        💎 {d.treasure_name}
+      </div>
       <div style={descStyle}>{d.treasure_description}</div>
       {d.gp_value !== undefined && (
         <div style={metaStyle}>Value: {d.gp_value} gp</div>
       )}
       {d.modifier !== undefined && d.apply_to && (
         <div style={{ ...metaStyle, color: "var(--accent)" }}>
-          Effect: {d.modifier > 0 ? "+" : ""}{d.modifier} to {d.apply_to}
+          Effect: {d.modifier > 0 ? "+" : ""}
+          {d.modifier} to {d.apply_to}
         </div>
       )}
       <div
@@ -606,8 +676,15 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
           marginBottom: tableState.roll !== null ? "0.5rem" : 0,
         }}
       >
-        <span style={{ fontWeight: 700, color: "var(--text-h)", fontSize: "0.9rem" }}>
-          {label}{modStr}
+        <span
+          style={{
+            fontWeight: 700,
+            color: "var(--text-h)",
+            fontSize: "0.9rem",
+          }}
+        >
+          {label}
+          {modStr}
         </span>
         {tableState.roll === null ? (
           <button
@@ -634,13 +711,25 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
       </div>
 
       {tableState.isLoading && (
-        <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
+        <div
+          style={{
+            fontSize: "0.8rem",
+            color: "var(--text-secondary)",
+            fontStyle: "italic",
+          }}
+        >
           Looking up result...
         </div>
       )}
 
       {tableState.error && (
-        <div style={{ fontSize: "0.8rem", color: "var(--health)", marginTop: "0.25rem" }}>
+        <div
+          style={{
+            fontSize: "0.8rem",
+            color: "var(--health)",
+            marginTop: "0.25rem",
+          }}
+        >
           {tableState.error}
         </div>
       )}
@@ -696,8 +785,12 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
   const [activeQuestLog, setActiveQuestLog] = useState<QuestLogEntry[]>([]);
   useEffect(() => {
     get<QuestLogEntry[]>(`/adventurers/${adventurerId}/quest-log`)
-      .then((entries) => setActiveQuestLog(entries.filter((e) => e.status === "active")))
-      .catch(() => {/* non-critical */});
+      .then((entries) =>
+        setActiveQuestLog(entries.filter((e) => e.status === "active")),
+      )
+      .catch(() => {
+        /* non-critical */
+      });
   }, [adventurerId]);
 
   const updateTableState = useCallback(
@@ -713,7 +806,12 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
 
   const handleRoll = useCallback(
     (index: number, roll: number, adjusted: number) => {
-      updateTableState(index, { roll, adjustedRoll: adjusted, error: null, result: null });
+      updateTableState(index, {
+        roll,
+        adjustedRoll: adjusted,
+        error: null,
+        result: null,
+      });
     },
     [updateTableState],
   );
@@ -769,10 +867,7 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
         const newProgress = [...(entry.quest_progress ?? [])];
         let changed = false;
         entry.quest_details.forEach((detail, i) => {
-          if (
-            detail.quest_type === "loot" ||
-            detail.quest_type === "collect"
-          ) {
+          if (detail.quest_type === "loot" || detail.quest_type === "collect") {
             const needed = detail.quantity ?? 1;
             const current = newProgress[i] ?? 0;
             if (
@@ -815,7 +910,9 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
       monster_escaped: `🏃 ${monsterName} escaped.`,
     };
 
-    const msgs = [outcomeMessages[outcome] ?? `Combat ended vs ${monsterName}.`];
+    const msgs = [
+      outcomeMessages[outcome] ?? `Combat ended vs ${monsterName}.`,
+    ];
 
     // Log any kill table results
     tableStates.forEach((ts, i) => {
@@ -828,13 +925,22 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
         else if (r.kind === "weapon") resultName = r.data.name;
         else if (r.kind === "armor") resultName = r.data.name;
         else if (r.kind === "treasure") resultName = r.data.treasure_name;
-        msgs.push(`Kill loot (${label}, roll ${ts.adjustedRoll}): ${resultName}`);
+        msgs.push(
+          `Kill loot (${label}, roll ${ts.adjustedRoll}): ${resultName}`,
+        );
       }
     });
 
     msgs.push(...inventoryMessages);
     onDismiss(msgs);
-  }, [outcome, monsterName, tableStates, killOptions, inventoryMessages, onDismiss]);
+  }, [
+    outcome,
+    monsterName,
+    tableStates,
+    killOptions,
+    inventoryMessages,
+    onDismiss,
+  ]);
 
   const outcomeConfig = {
     victory: {
@@ -926,7 +1032,8 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
               {outcome === "victory" && `${monsterName} has been slain.`}
               {outcome === "defeat" && `${monsterName} has defeated you.`}
               {outcome === "escaped" && `You fled from ${monsterName}.`}
-              {outcome === "monster_escaped" && `${monsterName} fled the battle.`}
+              {outcome === "monster_escaped" &&
+                `${monsterName} fled the battle.`}
             </div>
           </div>
           <button

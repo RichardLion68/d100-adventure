@@ -54,6 +54,7 @@ class MapAreaResponse(BaseModel):
     encounter_escaped: Optional[bool]
     feature_ref: Optional[str]
     feature_used: Optional[bool]
+    find_ref: Optional[str]
     notes: Optional[str]
     doors: list[MapAreaDoorResponse] = []
 
@@ -95,6 +96,7 @@ class UpdateAreaRequest(BaseModel):
     encounter_escaped: Optional[bool] = None
     feature_ref: Optional[str] = None
     feature_used: Optional[bool] = None
+    find_ref: Optional[str] = None
     notes: Optional[str] = None
 
 

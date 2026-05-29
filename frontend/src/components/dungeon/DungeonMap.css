@@ -1264,11 +1264,37 @@
   padding: 12px;
 }
 
+.dungeon-dice-panel .roll-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
 .dungeon-dice-panel .roll-history h4 {
   color: #94a3b8;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  margin: 0;
+}
+
+.dungeon-dice-panel .clear-history-btn {
+  background: none;
+  border: 1px solid #2d4a6b;
+  border-radius: 4px;
+  color: #64748b;
+  font-size: 10px;
+  padding: 2px 7px;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.dungeon-dice-panel .clear-history-btn:hover {
+  color: #e2e8f0;
+  border-color: #94a3b8;
 }
 
 .dungeon-dice-panel .history-item {
@@ -1919,6 +1945,155 @@
 }
 .tile-color-badge.color-blue {
   color: #4a8fd4;
+}
+
+.table-lookup-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ============================================================
+   Encounter Card
+   ============================================================ */
+
+.encounter-card {
+  background: #1c0a0a;
+  border: 1px solid #7f1d1d;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.encounter-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.encounter-card-monster {
+  font-size: 15px;
+  font-weight: 700;
+  color: #ef4444;
+}
+
+.encounter-card-abilities {
+  font-size: 10px;
+  color: #f59e0b;
+  background: #451a03;
+  border: 1px solid #92400e;
+  border-radius: 4px;
+  padding: 2px 6px;
+  text-align: right;
+  max-width: 120px;
+  flex-shrink: 0;
+}
+
+.encounter-card-stats {
+  display: flex;
+  gap: 6px;
+}
+
+.encounter-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: #0f2040;
+  border: 1px solid #3b4f6b;
+  border-radius: 6px;
+  padding: 4px 2px;
+}
+
+.encounter-stat-label {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+}
+
+.encounter-stat-value {
+  font-size: 16px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.encounter-card-kill-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.encounter-card-kill-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.encounter-card-kill-list {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.encounter-kill-option {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fbbf24;
+  background: #451a03;
+  border: 1px solid #92400e;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.encounter-card-roll-line {
+  font-size: 10px;
+  color: #64748b;
+  border-top: 1px solid #3b4f6b;
+  padding-top: 6px;
+  margin-top: 2px;
+}
+
+.encounter-card-combat-btn-row {
+  padding: 8px 12px;
+  border-top: 1px solid #3b4f6b;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.combat-start-btn {
+  width: 100% !important;
+  background: #c62828 !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+  font-size: 0.85rem !important;
+  padding: 8px 16px !important;
+  border: none !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease !important;
+}
+
+.combat-start-btn:hover:not(:disabled) {
+  background: #b71c1c !important;
+  transform: scale(1.02) !important;
+}
+
+.combat-start-btn:disabled {
+  background: #555 !important;
+  cursor: not-allowed !important;
+  opacity: 0.6 !important;
 }
 
 /* ============================================================

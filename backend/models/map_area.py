@@ -28,6 +28,7 @@ class MapArea(Base):
     encounter_escaped = Column(Boolean, nullable=True)
     feature_ref = Column(String, nullable=True)         # e.g. "G78 Shrine"
     feature_used = Column(Boolean, nullable=True, default=False)
+    find_ref = Column(String, nullable=True)            # e.g. "F49 Scroll"
     notes = Column(Text, nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())

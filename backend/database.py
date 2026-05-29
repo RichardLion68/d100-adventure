@@ -27,6 +27,7 @@ def _migrate(engine):
         ("adventurers", "oil_penalty_active", "BOOLEAN NOT NULL DEFAULT 0"),
         ("adventurers", "use_intro_quest", "BOOLEAN NOT NULL DEFAULT 0"),
         ("quest_log", "quest_progress", "TEXT NOT NULL DEFAULT '[]'"),
+        ("map_areas", "find_ref", "VARCHAR"),
     ]
     for table, col, definition in migrations:
         if table in inspector.get_table_names():

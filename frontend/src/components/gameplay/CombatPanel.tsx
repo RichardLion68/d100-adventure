@@ -1,18 +1,23 @@
 /**
  * CombatPanel — Full step-by-step combat state machine.
  *
- * Each phase prompts the user to roll the correct die via DiceRollerPanel
- * (in the parent), then confirm with "Use Roll". Decision phases show buttons.
- *
  * Round structure:
- *  1. Monster reaction d10
- *  2. Escape sub-flow if triggered (monster or adventurer)
- *  3. Adventurer action: attack (d100 → d6 → d10) or use belt item
- *  4. Monster attack (unless blocked): d100 → d6 → d10
- *  5. Damage deflection decision
- *  6. Round end / next round
+ *  0. SURPRISE (round 1 only): Int-10 test; fail = monster free attack before round
+ *  1. DARK MAGIC (if ability): d10 spell roll
+ *  2. FEAR (if ability): Int-10 test; fail = forfeit attack this round
+ *  3. Monster reaction d10
+ *  4. Escape sub-flow if triggered
+ *  5. Adventurer action: attack (d100 → d6 → d10) or belt item  [skipped if fear/web blocked]
+ *     RESURRECTION check if monster killed
+ *  6. Monster attack (unless blocked): d100 → d6 → d10
+ *     LARGE: d6 1-2 → +2 dmg
+ *     Nat-1 effects: FIRE (Avoid Fire), FREEZE (Avoid Freeze), DISEASE pip, POISON pip, REGENERATE
+ *  7. STUN check if monster dealt damage: Str-15 test
+ *  8. ATTACKS 2: repeat step 6-7 for second attack
+ *  9. WEB check (if ability, monster alive): Dex+20 test; fail = forfeit next round attack
+ * 10. Round end / next round
  */
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import React, { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { patch, post, put } from "../../api/client";
 
 // ---------------------------------------------------------------------------
@@ -20,6 +25,12 @@ import { patch, post, put } from "../../api/client";
 // ---------------------------------------------------------------------------
 
 type CombatPhase =
+  | "surprise_test_roll"
+  | "surprise_free_atk_roll"
+  | "surprise_free_atk_dmg_roll"
+  | "surprise_free_atk_loc_roll"
+  | "dark_magic_roll"
+  | "fear_test_roll"
   | "reaction_pending"
   | "monster_escape_decision"
   | "monster_escape_kill_roll"
@@ -31,9 +42,14 @@ type CombatPhase =
   | "adventurer_damage_roll"
   | "adventurer_mighty_blow_roll"
   | "adventurer_hit_location_roll"
+  | "resurrection_check"
   | "monster_attack_roll"
   | "monster_damage_roll"
   | "monster_hit_location_roll"
+  | "dazed_test_roll"
+  | "avoid_fire_roll"
+  | "avoid_freeze_roll"
+  | "avoid_web_roll"
   | "damage_deflection"
   | "combat_over";
 
@@ -48,7 +64,8 @@ interface CombatLogEntry {
     | "player_attack"
     | "monster_attack"
     | "damage"
-    | "outcome";
+    | "outcome"
+    | "ability";
 }
 
 interface DeflectOption {
@@ -74,6 +91,17 @@ interface CombatState {
   pendingMonHitLoc: string | null;
   outcome: "victory" | "defeat" | "escaped" | "monster_escaped" | null;
   log: CombatLogEntry[];
+  // Ability tracking
+  diseasePips: number;
+  poisonPips: number;
+  darkMagicEffect: "dark_strike" | "shadowy_cloak" | "evil_touch" | "drain_life" | null;
+  fearFailed: boolean;
+  webBlockNextRound: boolean;     // set end-of-round on web fail; applied to next round
+  webBlockedThisRound: boolean;   // active this round (can't attack or escape)
+  frozenDefPenalty: number;       // -2 DEF from freeze last round (cleared at round start)
+  surpriseDone: boolean;
+  monsterAttacksRemaining: number;
+  pendingNat1: boolean;           // whether the last monster d6 roll was a nat 1
 }
 
 interface ArmorItem {
@@ -97,6 +125,7 @@ interface Adventurer {
     health_points_adjusted: number;
     strength: number;
     dexterity: number;
+    intelligence: number;
     mighty_blow_enabled?: boolean;
   };
   armor_head?: ArmorItem;
@@ -163,6 +192,19 @@ const HIT_LOCATIONS: Record<number, { name: string; modifier: number }> = {
   10: { name: "Left Leg", modifier: -1 },
 };
 
+const DARK_MAGIC_TABLE: Record<number, { effect: "dark_strike" | "shadowy_cloak" | "evil_touch" | "drain_life" | null; desc: string }> = {
+  1:  { effect: "dark_strike",   desc: "Dark Strike — Monster gains +20 AV this round!" },
+  2:  { effect: "dark_strike",   desc: "Dark Strike — Monster gains +20 AV this round!" },
+  3:  { effect: "shadowy_cloak", desc: "Shadowy Cloak — Monster gains +4 DEF this round!" },
+  4:  { effect: "shadowy_cloak", desc: "Shadowy Cloak — Monster gains +4 DEF this round!" },
+  5:  { effect: "evil_touch",    desc: "Evil Touch — Monster gains +2 DMG this round!" },
+  6:  { effect: "evil_touch",    desc: "Evil Touch — Monster gains +2 DMG this round!" },
+  7:  { effect: "drain_life",    desc: "Drain Life — Every HP you lose this round restores the Monster!" },
+  8:  { effect: "drain_life",    desc: "Drain Life — Every HP you lose this round restores the Monster!" },
+  9:  { effect: null,            desc: "Death Bolt — You lose 2 HP immediately!" },
+  10: { effect: null,            desc: "Death Bolt — You lose 2 HP immediately!" },
+};
+
 // ---------------------------------------------------------------------------
 // Pure helpers
 // ---------------------------------------------------------------------------
@@ -225,60 +267,15 @@ function getDeflectOptions(adv: Adventurer): DeflectOption[] {
     tracksKey: TracksKey;
     item: ArmorItem | undefined;
   }> = [
-    {
-      slot: "Off Hand",
-      fieldKey: "armor_off_hand_damage_tracks",
-      tracksKey: "armor_off_hand_damage_tracks",
-      item: adv.armor_off_hand,
-    },
-    {
-      slot: "Head",
-      fieldKey: "armor_head_damage_tracks",
-      tracksKey: "armor_head_damage_tracks",
-      item: adv.armor_head,
-    },
-    {
-      slot: "Torso",
-      fieldKey: "armor_torso_damage_tracks",
-      tracksKey: "armor_torso_damage_tracks",
-      item: adv.armor_torso,
-    },
-    {
-      slot: "Back",
-      fieldKey: "armor_back_damage_tracks",
-      tracksKey: "armor_back_damage_tracks",
-      item: adv.armor_back,
-    },
-    {
-      slot: "Arms",
-      fieldKey: "armor_arms_damage_tracks",
-      tracksKey: "armor_arms_damage_tracks",
-      item: adv.armor_arms,
-    },
-    {
-      slot: "Hands",
-      fieldKey: "armor_hands_damage_tracks",
-      tracksKey: "armor_hands_damage_tracks",
-      item: adv.armor_hands,
-    },
-    {
-      slot: "Waist",
-      fieldKey: "armor_waist_damage_tracks",
-      tracksKey: "armor_waist_damage_tracks",
-      item: adv.armor_waist,
-    },
-    {
-      slot: "Legs",
-      fieldKey: "armor_legs_damage_tracks",
-      tracksKey: "armor_legs_damage_tracks",
-      item: adv.armor_legs,
-    },
-    {
-      slot: "Feet",
-      fieldKey: "armor_feet_damage_tracks",
-      tracksKey: "armor_feet_damage_tracks",
-      item: adv.armor_feet,
-    },
+    { slot: "Off Hand",  fieldKey: "armor_off_hand_damage_tracks",  tracksKey: "armor_off_hand_damage_tracks",  item: adv.armor_off_hand  },
+    { slot: "Head",      fieldKey: "armor_head_damage_tracks",      tracksKey: "armor_head_damage_tracks",      item: adv.armor_head      },
+    { slot: "Torso",     fieldKey: "armor_torso_damage_tracks",     tracksKey: "armor_torso_damage_tracks",     item: adv.armor_torso     },
+    { slot: "Back",      fieldKey: "armor_back_damage_tracks",      tracksKey: "armor_back_damage_tracks",      item: adv.armor_back      },
+    { slot: "Arms",      fieldKey: "armor_arms_damage_tracks",      tracksKey: "armor_arms_damage_tracks",      item: adv.armor_arms      },
+    { slot: "Hands",     fieldKey: "armor_hands_damage_tracks",     tracksKey: "armor_hands_damage_tracks",     item: adv.armor_hands     },
+    { slot: "Waist",     fieldKey: "armor_waist_damage_tracks",     tracksKey: "armor_waist_damage_tracks",     item: adv.armor_waist     },
+    { slot: "Legs",      fieldKey: "armor_legs_damage_tracks",      tracksKey: "armor_legs_damage_tracks",      item: adv.armor_legs      },
+    { slot: "Feet",      fieldKey: "armor_feet_damage_tracks",      tracksKey: "armor_feet_damage_tracks",      item: adv.armor_feet      },
   ];
   return slotMap
     .filter((s) => s.item && (s.item.as_value ?? 0) > 0)
@@ -292,11 +289,15 @@ function getDeflectOptions(adv: Adventurer): DeflectOption[] {
     .filter((o) => o.currentTracks < o.maxTracks);
 }
 
+// Apply damage to monsters left-to-right (PACK) or highest-HP-first (default)
 function applyDmgToMonsters(
   damage: number,
   hpList: number[],
+  leftToRight = false,
 ): { updatedHp: number[]; allDead: boolean; summary: string } {
-  const order = [...hpList.keys()].sort((a, b) => hpList[b] - hpList[a]);
+  const order = leftToRight
+    ? [...hpList.keys()]
+    : [...hpList.keys()].sort((a, b) => hpList[b] - hpList[a]);
   const updated = [...hpList];
   let remaining = damage;
   for (const i of order) {
@@ -344,86 +345,379 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const logEndRef = useRef<HTMLDivElement>(null);
   const storageKey = `combat-state-${adventurer.id}-${encounter.id}`;
 
-  const buildInitialState = (): CombatState => ({
-    phase: "reaction_pending",
-    round: 1,
-    monsterHpList: monsterHpInit,
-    monsterMaxHpList: [...monsterHpInit],
-    adventurerHp: adventurer.characteristics.health_points_adjusted,
-    monsterAttackBonus: 0,
-    monsterBlockedThisRound: false,
-    damagedLastRound: false,
-    pendingAdvDmgRoll: null,
-    pendingMonDmgRoll: null,
-    pendingMonFinalDmg: null,
-    pendingMonHitLoc: null,
-    outcome: null,
-    log: [
-      logEntry(
-        1,
-        `⚔️ Round 1 — Combat started against ${encounter.monster_name}!`,
-      ),
-      logEntry(1, `Roll a d10 to check the monster's reaction.`),
-    ],
-  });
+  // ---------------------------------------------------------------------------
+  // Ability flags (derived from encounter.abilities string)
+  // ---------------------------------------------------------------------------
+  const abilities = useMemo(() => {
+    if (!encounter.abilities || encounter.abilities === "None") return new Set<string>();
+    return new Set(encounter.abilities.split(",").map((s) => s.trim().toLowerCase()));
+  }, [encounter.abilities]);
+
+  const has = (a: string) => abilities.has(a.toLowerCase());
+  const hasSurprise   = has("surprise");
+  const hasDarkMagic  = has("dark magic");
+  const hasFear       = has("fear");
+  const hasFly        = has("fly");
+  const hasPhase      = has("phase");
+  const hasLarge      = has("large");
+  const hasPack       = has("pack");
+  const hasDisease    = has("disease");
+  const hasPoison     = has("poison");
+  const hasFire       = has("fire");
+  const hasFreeze     = has("freeze");
+  const hasRegenerate = has("regenerate");
+  const hasResurrection = has("resurrection");
+  const hasStun       = has("stun");
+  const hasWeb        = has("web");
+  const hasDeathTouch = has("death touch");
+  const hasEthereal   = has("ethereal") || has("etheral");
+
+  const attacksCount = useMemo(() => {
+    const match = encounter.abilities.match(/Attacks\s+(\d+)/i);
+    return match ? parseInt(match[1], 10) : 1;
+  }, [encounter.abilities]);
+
+  // ---------------------------------------------------------------------------
+  // Initial phase helpers
+  // ---------------------------------------------------------------------------
+
+  function firstPhaseOfRound(round: number, surpriseDone: boolean): CombatPhase {
+    if (round === 1 && hasSurprise && !surpriseDone) return "surprise_test_roll";
+    if (hasDarkMagic) return "dark_magic_roll";
+    if (hasFear) return "fear_test_roll";
+    return "reaction_pending";
+  }
+
+  function phaseAfterDarkMagic(): CombatPhase {
+    if (hasFear) return "fear_test_roll";
+    return "reaction_pending";
+  }
+
+  function phaseAfterFear(): CombatPhase {
+    return "reaction_pending";
+  }
+
+  const buildInitialState = (): CombatState => {
+    const phase = firstPhaseOfRound(1, false);
+    const initLog: CombatLogEntry[] = [
+      logEntry(1, `⚔️ Round 1 — Combat started against ${encounter.monster_name}!`),
+    ];
+    if (phase === "surprise_test_roll") {
+      const thr = adventurer.characteristics.intelligence - 10;
+      initLog.push(logEntry(1, `⚠️ SURPRISE! Roll d100 vs INT-10 (${thr}) to avoid being caught off guard.`, "ability"));
+    } else if (phase === "dark_magic_roll") {
+      initLog.push(logEntry(1, `🔮 DARK MAGIC — Roll d10 for the monster's spell this round.`, "ability"));
+    } else if (phase === "fear_test_roll") {
+      const thr = adventurer.characteristics.intelligence - 10;
+      initLog.push(logEntry(1, `😨 FEAR — Roll d100 vs INT-10 (${thr}) to overcome your fear.`, "ability"));
+    } else {
+      initLog.push(logEntry(1, `Roll a d10 to check the monster's reaction.`));
+    }
+    return {
+      phase,
+      round: 1,
+      monsterHpList: monsterHpInit,
+      monsterMaxHpList: [...monsterHpInit],
+      adventurerHp: adventurer.characteristics.health_points_adjusted,
+      monsterAttackBonus: 0,
+      monsterBlockedThisRound: false,
+      damagedLastRound: false,
+      pendingAdvDmgRoll: null,
+      pendingMonDmgRoll: null,
+      pendingMonFinalDmg: null,
+      pendingMonHitLoc: null,
+      outcome: null,
+      log: initLog,
+      diseasePips: 0,
+      poisonPips: 0,
+      darkMagicEffect: null,
+      fearFailed: false,
+      webBlockNextRound: false,
+      webBlockedThisRound: false,
+      frozenDefPenalty: 0,
+      surpriseDone: false,
+      monsterAttacksRemaining: attacksCount,
+      pendingNat1: false,
+    };
+  };
 
   const [cs, setCs] = useState<CombatState>(() => {
     try {
       const stored = localStorage.getItem(storageKey);
-      if (stored) {
-        return JSON.parse(stored) as CombatState;
-      }
-    } catch {
-      // ignore parse errors
-    }
+      if (stored) return JSON.parse(stored) as CombatState;
+    } catch { /* ignore */ }
     return buildInitialState();
   });
 
-  // Persist combat state whenever it changes
   useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(cs));
-    } catch {
-      // ignore storage errors
-    }
+    try { localStorage.setItem(storageKey, JSON.stringify(cs)); } catch { /* ignore */ }
   }, [cs, storageKey]);
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [cs.log.length]);
 
-  // Derived stats from live adventurer prop
-  const advAtk = getAdventurerAttackStat(adventurer);
-  const advWpnDmg = getWeaponDmgMod(adventurer);
-  const advDef = getAdventurerTotalDef(adventurer);
+  // Derived stats
+  const advAtkBase = getAdventurerAttackStat(adventurer);
+  const advWpnDmg  = getWeaponDmgMod(adventurer);
+  const advDefBase = getAdventurerTotalDef(adventurer);
+
+  // FLY and PHASE reduce adventurer attack by 10 each
+  const advAtk = advAtkBase - (hasFly ? 10 : 0) - (hasPhase ? 10 : 0);
+
+  // DEATH TOUCH reduces adventurer defense by 2 (min 0); freeze penalty from last round
+  const advDef = Math.max(0, advDefBase - (hasDeathTouch ? 2 : 0) - cs.frozenDefPenalty);
 
   // ---------------------------------------------------------------------------
-  // Shared: advance to next round
+  // nextRound helper
   // ---------------------------------------------------------------------------
   const nextRound = useCallback(() => {
     setCs((prev) => {
       if (prev.phase === "combat_over") return prev;
       const r = prev.round + 1;
+      const newSurpriseDone = prev.surpriseDone || (prev.round === 1 && hasSurprise);
+      const phase = firstPhaseOfRound(r, newSurpriseDone);
+
+      const logs: CombatLogEntry[] = [
+        logEntry(r, `⚔️ Round ${r} begins.`),
+      ];
+      if (prev.webBlockNextRound) {
+        logs.push(logEntry(r, `🕸️ You are web-bound! Cannot attack, use items, or escape this round.`, "ability"));
+      }
+      if (phase === "dark_magic_roll") {
+        logs.push(logEntry(r, `🔮 DARK MAGIC — Roll d10 for the monster's spell this round.`, "ability"));
+      } else if (phase === "fear_test_roll") {
+        const thr = adventurer.characteristics.intelligence - 10;
+        logs.push(logEntry(r, `😨 FEAR — Roll d100 vs INT-10 (${thr}) to overcome your fear.`, "ability"));
+      } else {
+        logs.push(logEntry(r, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+      }
+
       return {
         ...prev,
-        phase: "reaction_pending",
+        phase,
         round: r,
         monsterAttackBonus: 0,
         monsterBlockedThisRound: false,
-        log: [
-          ...prev.log,
-          logEntry(r, `⚔️ Round ${r} begins.`),
-          logEntry(
-            r,
-            `Roll a d10 to check ${encounter.monster_name}'s reaction.`,
-          ),
-        ],
+        darkMagicEffect: null,
+        fearFailed: false,
+        frozenDefPenalty: 0,
+        webBlockedThisRound: prev.webBlockNextRound,
+        webBlockNextRound: false,
+        surpriseDone: newSurpriseDone,
+        monsterAttacksRemaining: attacksCount,
+        pendingNat1: false,
+        log: [...prev.log, ...logs],
       };
     });
-  }, [encounter.monster_name]);
+  }, [encounter.monster_name, hasSurprise, hasDarkMagic, hasFear, adventurer.characteristics.intelligence, attacksCount]);
 
   // ---------------------------------------------------------------------------
-  // 1. Monster reaction
+  // Shared: start monster attack phase (sets remaining attacks count)
+  // ---------------------------------------------------------------------------
+  function startMonsterAttack(
+    prev: CombatState,
+    extraLogs: CombatLogEntry[],
+  ): CombatState {
+    const target = monsterAtkBase + prev.monsterAttackBonus
+      + (prev.darkMagicEffect === "dark_strike" ? 20 : 0)
+      + (hasPack ? Math.max(0, prev.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
+    return {
+      ...prev,
+      phase: "monster_attack_roll",
+      monsterAttacksRemaining: attacksCount,
+      log: [
+        ...prev.log,
+        ...extraLogs,
+        logEntry(prev.round, `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`, "monster_attack"),
+      ],
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 0. SURPRISE test (round 1 only)
+  // ---------------------------------------------------------------------------
+  const handleSurpriseRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.intelligence - 10;
+    const ok = roll <= thr;
+    setCs((prev) => {
+      const logs: CombatLogEntry[] = [
+        logEntry(prev.round, `🎲 Surprise test: ${roll} vs INT-10 (${thr}) — ${ok ? "✓ AWARE" : "✗ SURPRISED!"}`, "ability"),
+      ];
+      if (ok) {
+        const nextPhase = hasDarkMagic ? "dark_magic_roll" : hasFear ? "fear_test_roll" : "reaction_pending";
+        if (nextPhase === "dark_magic_roll") {
+          logs.push(logEntry(prev.round, `🔮 DARK MAGIC — Roll d10 for the monster's spell this round.`, "ability"));
+        } else if (nextPhase === "fear_test_roll") {
+          const fearThr = adventurer.characteristics.intelligence - 10;
+          logs.push(logEntry(prev.round, `😨 FEAR — Roll d100 vs INT-10 (${fearThr}) to overcome your fear.`, "ability"));
+        } else {
+          logs.push(logEntry(prev.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+        }
+        return { ...prev, surpriseDone: true, phase: nextPhase, log: [...prev.log, ...logs] };
+      }
+      logs.push(logEntry(prev.round, `⚠️ ${encounter.monster_name} gets a free attack before the round begins!`, "ability"));
+      const target = monsterAtkBase + (hasPack ? Math.max(0, prev.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
+      logs.push(logEntry(prev.round, `Roll d100 for monster's free surprise attack. Target: ${target}.`, "monster_attack"));
+      return { ...prev, surpriseDone: true, phase: "surprise_free_atk_roll", log: [...prev.log, ...logs] };
+    });
+  }, [adventurer.characteristics.intelligence, hasDarkMagic, hasFear, encounter.monster_name, monsterAtkBase, hasPack]);
+
+  const handleSurpriseFreeAtkRoll = useCallback((roll: number) => {
+    const target = monsterAtkBase + (hasPack ? Math.max(0, cs.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
+    const hit = roll <= target;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Surprise free attack: ${roll} vs ${target} — ${hit ? "✓ HIT!" : "✗ MISS"}`, "monster_attack"),
+    ];
+    if (!hit) {
+      const nextPhase = hasDarkMagic ? "dark_magic_roll" : hasFear ? "fear_test_roll" : "reaction_pending";
+      if (nextPhase === "dark_magic_roll") {
+        logs.push(logEntry(cs.round, `🔮 DARK MAGIC — Roll d10 for the monster's spell this round.`, "ability"));
+      } else {
+        logs.push(logEntry(cs.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+      }
+      setCs((prev) => ({ ...prev, phase: nextPhase, log: [...prev.log, ...logs] }));
+      return;
+    }
+    logs.push(logEntry(cs.round, `Hit! Roll d6 for surprise attack damage.`, "monster_attack"));
+    setCs((prev) => ({ ...prev, phase: "surprise_free_atk_dmg_roll", log: [...prev.log, ...logs] }));
+  }, [cs.round, cs.monsterHpList, monsterAtkBase, hasPack, hasDarkMagic, hasFear, encounter.monster_name]);
+
+  const handleSurpriseFreeAtkDmgRoll = useCallback((roll: number) => {
+    setCs((prev) => ({
+      ...prev,
+      phase: "surprise_free_atk_loc_roll",
+      pendingMonDmgRoll: roll,
+      log: [...prev.log, logEntry(prev.round, `🎲 Surprise damage d6: ${roll}. Roll d10 for hit location.`, "monster_attack")],
+    }));
+  }, []);
+
+  const handleSurpriseFreeAtkLocRoll = useCallback((roll: number) => {
+    const loc = HIT_LOCATIONS[roll] ?? { name: "Unknown", modifier: 0 };
+    const d6 = cs.pendingMonDmgRoll ?? 1;
+    const dmgMod = encounter.damage_value + (cs.darkMagicEffect === "evil_touch" ? 2 : 0);
+    const rawDmg = d6 + dmgMod + loc.modifier;
+    const afterDef = Math.max(0, rawDmg - advDef);
+    const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${advDef}) = ${afterDef}`;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Hit location: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`, "monster_attack"),
+      logEntry(cs.round, `💥 ${modStr}`, "damage"),
+    ];
+    if (afterDef <= 0) {
+      logs.push(logEntry(cs.round, `Your armor absorbed the surprise attack!`, "damage"));
+      const nextPhase = hasDarkMagic ? "dark_magic_roll" : hasFear ? "fear_test_roll" : "reaction_pending";
+      if (nextPhase === "dark_magic_roll") logs.push(logEntry(cs.round, `🔮 DARK MAGIC — Roll d10 for the monster's spell this round.`, "ability"));
+      else logs.push(logEntry(cs.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+      setCs((prev) => ({ ...prev, phase: nextPhase, pendingMonDmgRoll: null, log: [...prev.log, ...logs] }));
+      return;
+    }
+    const opts = getDeflectOptions(adventurer);
+    if (opts.length > 0) {
+      logs.push(logEntry(cs.round, `Surprise attack deals ${afterDef} HP damage. Deflect to armor?`, "damage"));
+      setCs((prev) => ({
+        ...prev,
+        phase: "damage_deflection",
+        pendingMonFinalDmg: afterDef,
+        pendingMonHitLoc: loc.name,
+        pendingMonDmgRoll: null,
+        log: [...prev.log, ...logs],
+      }));
+    } else {
+      const newHp = cs.adventurerHp - afterDef;
+      const defeated = newHp <= 0;
+      const nextPhase = defeated ? "combat_over" : (hasDarkMagic ? "dark_magic_roll" : hasFear ? "fear_test_roll" : "reaction_pending");
+      if (!defeated && nextPhase === "dark_magic_roll") logs.push(logEntry(cs.round, `🔮 DARK MAGIC — Roll d10 for the monster's spell this round.`, "ability"));
+      else if (!defeated) logs.push(logEntry(cs.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+      if (defeated) logs.push(logEntry(cs.round, `☠️ You have been defeated by the surprise attack!`, "outcome"));
+      setCs((prev) => ({
+        ...prev,
+        phase: nextPhase,
+        adventurerHp: Math.max(0, newHp),
+        pendingMonDmgRoll: null,
+        outcome: defeated ? "defeat" : prev.outcome,
+        log: [...prev.log, ...logs],
+      }));
+      patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -afterDef }).then(onAdventurerUpdate).catch(() => {});
+      if (defeated) setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
+    }
+  }, [cs.round, cs.pendingMonDmgRoll, cs.adventurerHp, cs.darkMagicEffect, adventurer, encounter, advDef, hasDarkMagic, hasFear, onAdventurerUpdate, onCombatEnd]);
+
+  // ---------------------------------------------------------------------------
+  // 1. DARK MAGIC roll
+  // ---------------------------------------------------------------------------
+  const handleDarkMagicRoll = useCallback((roll: number) => {
+    const entry = DARK_MAGIC_TABLE[roll] ?? { effect: null, desc: "Unknown spell" };
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Dark Magic d10: ${roll}`, "ability"),
+      logEntry(cs.round, `🔮 ${entry.desc}`, "ability"),
+    ];
+
+    if (roll === 9 || roll === 10) {
+      // Death Bolt — immediate -2 HP
+      const newHp = cs.adventurerHp - 2;
+      const defeated = newHp <= 0;
+      logs.push(logEntry(cs.round, defeated ? `☠️ Death Bolt kills you!` : `You lose 2 HP from Death Bolt (now ${newHp} HP).`, "damage"));
+      const nextPhase: CombatPhase = defeated ? "combat_over" : phaseAfterDarkMagic();
+      if (!defeated) {
+        if (nextPhase === "fear_test_roll") {
+          const thr = adventurer.characteristics.intelligence - 10;
+          logs.push(logEntry(cs.round, `😨 FEAR — Roll d100 vs INT-10 (${thr}) to overcome your fear.`, "ability"));
+        } else {
+          logs.push(logEntry(cs.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+        }
+      }
+      setCs((prev) => ({
+        ...prev,
+        phase: nextPhase,
+        adventurerHp: Math.max(0, newHp),
+        darkMagicEffect: null,
+        outcome: defeated ? "defeat" : prev.outcome,
+        log: [...prev.log, ...logs],
+      }));
+      patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -2 }).then(onAdventurerUpdate).catch(() => {});
+      if (defeated) setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
+      return;
+    }
+
+    const nextPhase = phaseAfterDarkMagic();
+    if (nextPhase === "fear_test_roll") {
+      const thr = adventurer.characteristics.intelligence - 10;
+      logs.push(logEntry(cs.round, `😨 FEAR — Roll d100 vs INT-10 (${thr}) to overcome your fear.`, "ability"));
+    } else {
+      logs.push(logEntry(cs.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+    }
+    setCs((prev) => ({
+      ...prev,
+      phase: nextPhase,
+      darkMagicEffect: entry.effect,
+      log: [...prev.log, ...logs],
+    }));
+  }, [cs.round, cs.adventurerHp, adventurer, encounter, onAdventurerUpdate, onCombatEnd, hasFear]);
+
+  // ---------------------------------------------------------------------------
+  // 2. FEAR test
+  // ---------------------------------------------------------------------------
+  const handleFearRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.intelligence - 10;
+    const ok = roll <= thr;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Fear test: ${roll} vs INT-10 (${thr}) — ${ok ? "✓ BRAVE" : "✗ FEARED!"}`, "ability"),
+    ];
+    const nextPhase = phaseAfterFear();
+    if (!ok) {
+      logs.push(logEntry(cs.round, `😨 Fear grips you! Your attack is forfeited this round.`, "ability"));
+    }
+    logs.push(logEntry(cs.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
+    setCs((prev) => ({
+      ...prev,
+      phase: nextPhase,
+      fearFailed: !ok,
+      log: [...prev.log, ...logs],
+    }));
+  }, [cs.round, adventurer.characteristics.intelligence, encounter.monster_name]);
+
+  // ---------------------------------------------------------------------------
+  // 3. Monster reaction
   // ---------------------------------------------------------------------------
   const handleReactionRoll = useCallback(
     (roll: number) => {
@@ -436,30 +730,21 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       let desc = "";
 
       if (roll === 10) {
-        escapes = true;
-        desc = `Rolled ${roll}: Monster will Escape!`;
+        escapes = true; desc = `Rolled ${roll}: Monster will Escape!`;
       } else if (roll === 9) {
         escapes = cs.damagedLastRound;
-        desc = escapes
-          ? `Rolled ${roll}: Monster was damaged last round — Escape!`
-          : `Rolled ${roll}: Monster attacks as normal`;
+        desc = escapes ? `Rolled ${roll}: Monster was damaged last round — Escape!` : `Rolled ${roll}: Monster attacks as normal`;
       } else if (roll === 8) {
         escapes = atHalf;
-        desc = escapes
-          ? `Rolled ${roll}: Monster is at half HP — Escape!`
-          : `Rolled ${roll}: Monster attacks as normal`;
+        desc = escapes ? `Rolled ${roll}: Monster is at half HP — Escape!` : `Rolled ${roll}: Monster attacks as normal`;
       } else if (roll >= 3 && roll <= 7) {
         desc = `Rolled ${roll}: Monster attacks as normal`;
       } else if (roll === 2) {
         bonusAtk = atHalf ? 5 : 0;
-        desc = atHalf
-          ? `Rolled ${roll}: Monster at half HP — +5 to Attack Value this round!`
-          : `Rolled ${roll}: Monster attacks as normal`;
+        desc = atHalf ? `Rolled ${roll}: Monster at half HP — +5 to Attack Value this round!` : `Rolled ${roll}: Monster attacks as normal`;
       } else {
         bonusAtk = atHalf ? 10 : 0;
-        desc = atHalf
-          ? `Rolled ${roll}: Monster at half HP — +10 to Attack Value this round!`
-          : `Rolled ${roll}: Monster attacks as normal`;
+        desc = atHalf ? `Rolled ${roll}: Monster at half HP — +10 to Attack Value this round!` : `Rolled ${roll}: Monster attacks as normal`;
       }
 
       setCs((prev) => {
@@ -472,34 +757,28 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             ...prev,
             phase: "monster_escape_decision",
             monsterAttackBonus: 0,
-            log: [
-              ...prev.log,
-              ...base,
-              logEntry(
-                prev.round,
-                `⚠️ ${encounter.monster_name} attempts to escape! Choose your response.`,
-                "escape",
-              ),
-            ],
+            log: [...prev.log, ...base, logEntry(prev.round, `⚠️ ${encounter.monster_name} attempts to escape! Choose your response.`, "escape")],
           };
         }
         const extra: CombatLogEntry[] = [];
-        if (bonusAtk > 0) {
-          extra.push(
-            logEntry(
-              prev.round,
-              `⚡ +${bonusAtk} to ${encounter.monster_name}'s Attack this round.`,
-              "reaction",
-            ),
-          );
+        if (bonusAtk > 0) extra.push(logEntry(prev.round, `⚡ +${bonusAtk} to ${encounter.monster_name}'s Attack this round.`, "reaction"));
+
+        if (prev.webBlockedThisRound) {
+          extra.push(logEntry(prev.round, `🕸️ Web binding — you cannot attack or escape this round. Monster attacks.`, "ability"));
+          const target = monsterAtkBase + bonusAtk
+            + (prev.darkMagicEffect === "dark_strike" ? 20 : 0)
+            + (hasPack ? Math.max(0, prev.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
+          extra.push(logEntry(prev.round, `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`, "monster_attack"));
+          return {
+            ...prev,
+            phase: "monster_attack_roll",
+            monsterAttackBonus: bonusAtk,
+            monsterAttacksRemaining: attacksCount,
+            log: [...prev.log, ...base, ...extra],
+          };
         }
-        extra.push(
-          logEntry(
-            prev.round,
-            `Do you want to escape, attack, or use a belt item?`,
-            "system",
-          ),
-        );
+
+        extra.push(logEntry(prev.round, `Do you want to escape, attack, or use a belt item?`, "system"));
         return {
           ...prev,
           phase: "adventurer_escape_decision",
@@ -508,30 +787,18 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         };
       });
     },
-    [
-      cs.monsterHpList,
-      cs.monsterMaxHpList,
-      cs.damagedLastRound,
-      encounter.monster_name,
-    ],
+    [cs.monsterHpList, cs.monsterMaxHpList, cs.damagedLastRound, encounter.monster_name, monsterAtkBase, hasPack, attacksCount],
   );
 
   // ---------------------------------------------------------------------------
-  // 2. Monster escape decision
+  // 4. Monster escape decision
   // ---------------------------------------------------------------------------
   const handleEscapeAllow = useCallback(() => {
     setCs((prev) => ({
       ...prev,
       phase: "combat_over",
       outcome: "monster_escaped",
-      log: [
-        ...prev.log,
-        logEntry(
-          prev.round,
-          `🏃 You allowed ${encounter.monster_name} to escape.`,
-          "outcome",
-        ),
-      ],
+      log: [...prev.log, logEntry(prev.round, `🏃 You allowed ${encounter.monster_name} to escape.`, "outcome")],
     }));
     onCombatEnd("monster_escaped", encounter.monster_name);
   }, [encounter.monster_name, onCombatEnd]);
@@ -540,14 +807,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     setCs((prev) => ({
       ...prev,
       phase: "monster_escape_kill_roll",
-      log: [
-        ...prev.log,
-        logEntry(
-          prev.round,
-          `Roll d100 to kill ${encounter.monster_name} before it escapes. Target: ${advAtk}.`,
-          "escape",
-        ),
-      ],
+      log: [...prev.log, logEntry(prev.round, `Roll d100 to kill ${encounter.monster_name} before it escapes. Target: ${advAtk}.`, "escape")],
     }));
   }, [encounter.monster_name, advAtk]);
 
@@ -556,417 +816,188 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     setCs((prev) => ({
       ...prev,
       phase: "monster_escape_block_roll",
-      log: [
-        ...prev.log,
-        logEntry(
-          prev.round,
-          `Roll d100 to block escape. Target: STR-10 = ${thr}.`,
-          "escape",
-        ),
-      ],
+      log: [...prev.log, logEntry(prev.round, `Roll d100 to block escape. Target: STR-10 = ${thr}.`, "escape")],
     }));
   }, [adventurer.characteristics.strength]);
 
-  // ---------------------------------------------------------------------------
-  // 2a. Kill attempt roll
-  // ---------------------------------------------------------------------------
-  const handleKillRoll = useCallback(
-    (roll: number) => {
-      const hit = roll <= advAtk;
-      const logs: CombatLogEntry[] = [
-        logEntry(
-          cs.round,
-          `🎲 Kill attempt: ${roll} vs ${advAtk} — ${hit ? "✓ HIT" : "✗ MISS"}`,
-          "escape",
-        ),
-      ];
-      if (!hit) {
-        logs.push(
-          logEntry(
-            cs.round,
-            `Missed — ${encounter.monster_name} escapes.`,
-            "outcome",
-          ),
-        );
-        setCs((prev) => ({
-          ...prev,
-          phase: "combat_over",
-          outcome: "monster_escaped",
-          log: [...prev.log, ...logs],
-        }));
-        onCombatEnd("monster_escaped", encounter.monster_name);
-        return;
-      }
-      const d6 = Math.floor(Math.random() * 6) + 1;
-      const dmg = Math.max(0, d6 + advWpnDmg - encounter.defense_value);
-      logs.push(
-        logEntry(
-          cs.round,
-          `💥 d6(${d6}) + weapon(${advWpnDmg}) - DEF(${encounter.defense_value}) = ${dmg} damage`,
-          "damage",
-        ),
-      );
-      const { updatedHp, allDead, summary } = applyDmgToMonsters(
-        dmg,
-        cs.monsterHpList,
-      );
-      if (allDead) {
-        logs.push(
-          logEntry(
-            cs.round,
-            `🎉 Victory! Slew ${encounter.monster_name} before it escaped!`,
-            "outcome",
-          ),
-        );
-        setCs((prev) => ({
-          ...prev,
-          phase: "combat_over",
-          outcome: "victory",
-          monsterHpList: updatedHp,
-          log: [...prev.log, ...logs],
-        }));
-        onCombatEnd("victory", encounter.monster_name);
-      } else {
-        logs.push(
-          logEntry(
-            cs.round,
-            `Wounded but not dead (HP: ${summary}) — ${encounter.monster_name} escapes.`,
-            "outcome",
-          ),
-        );
-        setCs((prev) => ({
-          ...prev,
-          phase: "combat_over",
-          outcome: "monster_escaped",
-          monsterHpList: updatedHp,
-          log: [...prev.log, ...logs],
-        }));
-        onCombatEnd("monster_escaped", encounter.monster_name);
-      }
-    },
-    [cs.round, cs.monsterHpList, advAtk, advWpnDmg, encounter, onCombatEnd],
-  );
+  const handleKillRoll = useCallback((roll: number) => {
+    const hit = roll <= advAtk;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Kill attempt: ${roll} vs ${advAtk} — ${hit ? "✓ HIT" : "✗ MISS"}`, "escape"),
+    ];
+    if (!hit) {
+      logs.push(logEntry(cs.round, `Missed — ${encounter.monster_name} escapes.`, "outcome"));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", log: [...prev.log, ...logs] }));
+      onCombatEnd("monster_escaped", encounter.monster_name);
+      return;
+    }
+    const d6 = Math.floor(Math.random() * 6) + 1;
+    const monDef = encounter.defense_value + (cs.darkMagicEffect === "shadowy_cloak" ? 4 : 0);
+    const dmg = Math.max(0, d6 + advWpnDmg - monDef);
+    logs.push(logEntry(cs.round, `💥 d6(${d6}) + weapon(${advWpnDmg}) - DEF(${monDef}) = ${dmg} damage`, "damage"));
+    const { updatedHp, allDead, summary } = applyDmgToMonsters(dmg, cs.monsterHpList, hasPack);
+    if (allDead) {
+      logs.push(logEntry(cs.round, `🎉 Victory! Slew ${encounter.monster_name} before it escaped!`, "outcome"));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "victory", monsterHpList: updatedHp, log: [...prev.log, ...logs] }));
+      onCombatEnd("victory", encounter.monster_name);
+    } else {
+      logs.push(logEntry(cs.round, `Wounded but not dead (HP: ${summary}) — ${encounter.monster_name} escapes.`, "outcome"));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", monsterHpList: updatedHp, log: [...prev.log, ...logs] }));
+      onCombatEnd("monster_escaped", encounter.monster_name);
+    }
+  }, [cs.round, cs.monsterHpList, cs.darkMagicEffect, advAtk, advWpnDmg, encounter, hasPack, onCombatEnd]);
+
+  const handleBlockRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.strength - 10;
+    const ok = roll <= thr;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Block escape: ${roll} vs STR-10 (${thr}) — ${ok ? "✓ BLOCKED" : "✗ FAILED"}`, "escape"),
+    ];
+    if (!ok) {
+      logs.push(logEntry(cs.round, `Block failed — ${encounter.monster_name} escapes.`, "outcome"));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", log: [...prev.log, ...logs] }));
+      onCombatEnd("monster_escaped", encounter.monster_name);
+      return;
+    }
+    logs.push(logEntry(cs.round, `Blocked! ${encounter.monster_name} must keep fighting but gets no attack this round.`, "escape"));
+    logs.push(logEntry(cs.round, `Choose your action.`, "system"));
+    setCs((prev) => ({ ...prev, phase: "adventurer_action_choice", monsterBlockedThisRound: true, log: [...prev.log, ...logs] }));
+  }, [cs.round, adventurer.characteristics.strength, encounter.monster_name, onCombatEnd]);
 
   // ---------------------------------------------------------------------------
-  // 2b. Block escape roll
+  // 5. Adventurer escape decision
   // ---------------------------------------------------------------------------
-  const handleBlockRoll = useCallback(
-    (roll: number) => {
-      const thr = adventurer.characteristics.strength - 10;
-      const ok = roll <= thr;
-      const logs: CombatLogEntry[] = [
-        logEntry(
-          cs.round,
-          `🎲 Block escape: ${roll} vs STR-10 (${thr}) — ${ok ? "✓ BLOCKED" : "✗ FAILED"}`,
-          "escape",
-        ),
-      ];
-      if (!ok) {
-        logs.push(
-          logEntry(
-            cs.round,
-            `Block failed — ${encounter.monster_name} escapes.`,
-            "outcome",
-          ),
-        );
-        setCs((prev) => ({
-          ...prev,
-          phase: "combat_over",
-          outcome: "monster_escaped",
-          log: [...prev.log, ...logs],
-        }));
-        onCombatEnd("monster_escaped", encounter.monster_name);
+  const handleAdvEscapeDecision = useCallback((wantsEscape: boolean) => {
+    if (!wantsEscape) {
+      if (cs.fearFailed) {
+        // Fear prevents attacking — go straight to monster attack
+        setCs((prev) => {
+          return startMonsterAttack(prev, [
+            logEntry(prev.round, `😨 Fear prevents your attack! ${encounter.monster_name} attacks.`, "ability"),
+          ]);
+        });
         return;
       }
-      logs.push(
-        logEntry(
-          cs.round,
-          `Blocked! ${encounter.monster_name} must keep fighting but gets no attack this round.`,
-          "escape",
-        ),
-      );
-      logs.push(logEntry(cs.round, `Choose your action.`, "system"));
       setCs((prev) => ({
         ...prev,
         phase: "adventurer_action_choice",
-        monsterBlockedThisRound: true,
-        log: [...prev.log, ...logs],
+        log: [...prev.log, logEntry(prev.round, `You choose to fight. Select your action.`, "system")],
       }));
-    },
-    [
-      cs.round,
-      adventurer.characteristics.strength,
-      encounter.monster_name,
-      onCombatEnd,
-    ],
-  );
+      return;
+    }
+    const thr = adventurer.characteristics.dexterity - 10;
+    setCs((prev) => ({
+      ...prev,
+      phase: "adventurer_escape_roll",
+      log: [...prev.log, logEntry(prev.round, `Roll d100 to escape. Target: DEX-10 = ${thr}.`, "escape")],
+    }));
+  }, [cs.fearFailed, adventurer.characteristics.dexterity, encounter.monster_name]);
+
+  const handleAdvEscapeRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.dexterity - 10;
+    const ok = roll <= thr;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Escape: ${roll} vs DEX-10 (${thr}) — ${ok ? "✓ ESCAPED" : "✗ FAILED (-2 HP, monster attacks)"}`, "escape"),
+    ];
+    if (ok) {
+      logs.push(logEntry(cs.round, `🏃 You escaped! ${encounter.monster_name} returned to the area.`, "outcome"));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "escaped", log: [...prev.log, ...logs] }));
+      onCombatEnd("escaped", encounter.monster_name);
+      return;
+    }
+    const newHp = cs.adventurerHp - 2;
+    patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -2 }).then(onAdventurerUpdate).catch(() => {});
+    setCs((prev) => {
+      return startMonsterAttack({ ...prev, adventurerHp: newHp }, [
+        ...logs,
+        logEntry(prev.round, `You lose 2 HP (now ${newHp}). ${encounter.monster_name} attacks.`, "escape"),
+      ]);
+    });
+  }, [cs.round, cs.adventurerHp, adventurer, encounter.monster_name, onCombatEnd, onAdventurerUpdate]);
 
   // ---------------------------------------------------------------------------
-  // 3. Adventurer escape decision
-  // ---------------------------------------------------------------------------
-  const handleAdvEscapeDecision = useCallback(
-    (wantsEscape: boolean) => {
-      if (!wantsEscape) {
-        setCs((prev) => ({
-          ...prev,
-          phase: "adventurer_action_choice",
-          log: [
-            ...prev.log,
-            logEntry(
-              prev.round,
-              `You choose to fight. Select your action.`,
-              "system",
-            ),
-          ],
-        }));
-        return;
-      }
-      const thr = adventurer.characteristics.dexterity - 10;
-      setCs((prev) => ({
-        ...prev,
-        phase: "adventurer_escape_roll",
-        log: [
-          ...prev.log,
-          logEntry(
-            prev.round,
-            `Roll d100 to escape. Target: DEX-10 = ${thr}.`,
-            "escape",
-          ),
-        ],
-      }));
-    },
-    [adventurer.characteristics.dexterity],
-  );
-
-  const handleAdvEscapeRoll = useCallback(
-    (roll: number) => {
-      const thr = adventurer.characteristics.dexterity - 10;
-      const ok = roll <= thr;
-      const logs: CombatLogEntry[] = [
-        logEntry(
-          cs.round,
-          `🎲 Escape: ${roll} vs DEX-10 (${thr}) — ${ok ? "✓ ESCAPED" : "✗ FAILED (-2 HP, monster attacks)"}`,
-          "escape",
-        ),
-      ];
-      if (ok) {
-        logs.push(
-          logEntry(
-            cs.round,
-            `🏃 You escaped! ${encounter.monster_name} returned to the area.`,
-            "outcome",
-          ),
-        );
-        setCs((prev) => ({
-          ...prev,
-          phase: "combat_over",
-          outcome: "escaped",
-          log: [...prev.log, ...logs],
-        }));
-        onCombatEnd("escaped", encounter.monster_name);
-        return;
-      }
-      const newHp = cs.adventurerHp - 2;
-      patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -2 })
-        .then(onAdventurerUpdate)
-        .catch(() => {});
-      setCs((prev) => ({
-        ...prev,
-        adventurerHp: newHp,
-        phase: "monster_attack_roll",
-        log: [
-          ...prev.log,
-          ...logs,
-          logEntry(
-            cs.round,
-            `You lose 2 HP (now ${newHp}). ${encounter.monster_name} attacks.`,
-            "escape",
-          ),
-          logEntry(
-            cs.round,
-            `Roll d100 for monster attack. Target: ${monsterAtkBase + cs.monsterAttackBonus}.`,
-            "monster_attack",
-          ),
-        ],
-      }));
-    },
-    [
-      cs.round,
-      cs.adventurerHp,
-      cs.monsterAttackBonus,
-      adventurer,
-      encounter.monster_name,
-      monsterAtkBase,
-      onCombatEnd,
-      onAdventurerUpdate,
-    ],
-  );
-
-  // ---------------------------------------------------------------------------
-  // 4. Adventurer action choice
+  // 6. Adventurer action choice
   // ---------------------------------------------------------------------------
   const handleAttackAction = useCallback(() => {
     setCs((prev) => ({
       ...prev,
       phase: "adventurer_attack_roll",
-      log: [
-        ...prev.log,
-        logEntry(
-          prev.round,
-          `Roll d100 to attack ${encounter.monster_name}. Target: ${advAtk}.`,
-          "player_attack",
-        ),
-      ],
+      log: [...prev.log, logEntry(prev.round, `Roll d100 to attack ${encounter.monster_name}. Target: ${advAtk}.`, "player_attack")],
     }));
   }, [encounter.monster_name, advAtk]);
 
-  const handleUseBeltItem = useCallback(
-    (itemName: string) => {
-      setCs((prev) => {
-        const logs = [
-          logEntry(
-            prev.round,
-            `🎒 Used: ${itemName}. Apply item effect manually.`,
-            "player_attack",
-          ),
-        ];
-        if (prev.monsterBlockedThisRound) {
-          return {
-            ...prev,
-            log: [
-              ...prev.log,
-              ...logs,
-              logEntry(
-                prev.round,
-                `${encounter.monster_name} was blocked — no attack this round.`,
-                "system",
-              ),
-            ],
-          };
-        }
-        const target = monsterAtkBase + prev.monsterAttackBonus;
-        return {
-          ...prev,
-          phase: "monster_attack_roll",
-          log: [
-            ...prev.log,
-            ...logs,
-            logEntry(
-              prev.round,
-              `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`,
-              "monster_attack",
-            ),
-          ],
-        };
-      });
-      if (cs.monsterBlockedThisRound) {
-        setTimeout(nextRound, 0);
+  const handleUseBeltItem = useCallback((itemName: string) => {
+    setCs((prev) => {
+      const logs = [logEntry(prev.round, `🎒 Used: ${itemName}. Apply item effect manually.`, "player_attack")];
+      if (prev.monsterBlockedThisRound) {
+        return { ...prev, log: [...prev.log, ...logs, logEntry(prev.round, `${encounter.monster_name} was blocked — no attack this round.`, "system")] };
       }
-    },
-    [
-      cs.monsterBlockedThisRound,
-      encounter.monster_name,
-      monsterAtkBase,
-      nextRound,
-    ],
-  );
+      return startMonsterAttack(prev, logs);
+    });
+    if (cs.monsterBlockedThisRound) {
+      setTimeout(nextRound, 0);
+    }
+  }, [cs.monsterBlockedThisRound, encounter.monster_name, nextRound]);
 
   // ---------------------------------------------------------------------------
-  // 4a. Adventurer attack roll (d100)
+  // 6a. Adventurer attack roll (d100)
   // ---------------------------------------------------------------------------
-  const handleAdvAtkRoll = useCallback(
-    (roll: number) => {
-      const hit = roll <= advAtk;
-      const logs = [
-        logEntry(
-          cs.round,
-          `🎲 Attack: ${roll} vs ${advAtk} — ${hit ? "✓ HIT!" : "✗ MISS"}`,
-          "player_attack",
-        ),
-      ];
-      if (!hit) {
-        logs.push(logEntry(cs.round, `Your attack missed.`, "player_attack"));
-        if (!cs.monsterBlockedThisRound) {
-          const target = monsterAtkBase + cs.monsterAttackBonus;
-          setCs((prev) => ({
-            ...prev,
-            phase: "monster_attack_roll",
-            log: [
-              ...prev.log,
-              ...logs,
-              logEntry(
-                prev.round,
-                `${encounter.monster_name} attacks. Roll d100. Target: ${target}.`,
-                "monster_attack",
-              ),
-            ],
-          }));
-        } else {
-          setCs((prev) => ({ ...prev, log: [...prev.log, ...logs] }));
-          setTimeout(nextRound, 0);
-        }
-        return;
+  const handleAdvAtkRoll = useCallback((roll: number) => {
+    const hit = roll <= advAtk;
+    const logs = [
+      logEntry(cs.round, `🎲 Attack: ${roll} vs ${advAtk} — ${hit ? "✓ HIT!" : "✗ MISS"}`, "player_attack"),
+    ];
+    if (!hit) {
+      logs.push(logEntry(cs.round, `Your attack missed.`, "player_attack"));
+      if (!cs.monsterBlockedThisRound) {
+        setCs((prev) => startMonsterAttack(prev, logs));
+      } else {
+        setCs((prev) => ({ ...prev, log: [...prev.log, ...logs] }));
+        setTimeout(nextRound, 0);
       }
+      return;
+    }
+
+    // ETHEREAL: prompt confirmation before damage
+    if (hasEthereal) {
+      logs.push(logEntry(cs.round, `👻 ETHEREAL: This monster can only be damaged by legendary weapons or scrolls!`, "ability"));
       setCs((prev) => ({
         ...prev,
         phase: "adventurer_damage_roll",
-        log: [
-          ...prev.log,
-          ...logs,
-          logEntry(prev.round, `Hit! Roll d6 for damage.`, "player_attack"),
-        ],
+        log: [...prev.log, ...logs, logEntry(prev.round, `⚠️ Your weapon must be legendary to deal damage. Continue with damage roll or treat as no damage.`, "ability"),
+          logEntry(prev.round, `Hit! Roll d6 for damage (only counts if weapon is legendary).`, "player_attack")],
       }));
-    },
-    [
-      cs.round,
-      cs.monsterBlockedThisRound,
-      cs.monsterAttackBonus,
-      advAtk,
-      encounter.monster_name,
-      monsterAtkBase,
-      nextRound,
-    ],
-  );
+    } else {
+      setCs((prev) => ({
+        ...prev,
+        phase: "adventurer_damage_roll",
+        log: [...prev.log, ...logs, logEntry(prev.round, `Hit! Roll d6 for damage.`, "player_attack")],
+      }));
+    }
+  }, [cs.round, cs.monsterBlockedThisRound, advAtk, encounter.monster_name, hasEthereal, nextRound]);
 
   // ---------------------------------------------------------------------------
-  // 4b. Adventurer damage d6
+  // 6b. Adventurer damage d6
   // ---------------------------------------------------------------------------
   const hasMightyBlow = adventurer.characteristics.mighty_blow_enabled === true;
 
-  const handleAdvDmgRoll = useCallback(
-    (roll: number) => {
-      if (roll === 6 && hasMightyBlow) {
-        setCs((prev) => ({
-          ...prev,
-          phase: "adventurer_mighty_blow_roll",
-          pendingAdvDmgRoll: roll,
-          log: [
-            ...prev.log,
-            logEntry(
-              prev.round,
-              `🎲 Damage d6: ${roll} — Mighty Blow! Roll another d6 and add it.`,
-              "player_attack",
-            ),
-          ],
-        }));
-      } else {
-        setCs((prev) => ({
-          ...prev,
-          phase: "adventurer_hit_location_roll",
-          pendingAdvDmgRoll: roll,
-          log: [
-            ...prev.log,
-            logEntry(
-              prev.round,
-              `🎲 Damage d6: ${roll}. Roll d10 for hit location.`,
-              "player_attack",
-            ),
-          ],
-        }));
-      }
-    },
-    [hasMightyBlow],
-  );
+  const handleAdvDmgRoll = useCallback((roll: number) => {
+    if (roll === 6 && hasMightyBlow) {
+      setCs((prev) => ({
+        ...prev,
+        phase: "adventurer_mighty_blow_roll",
+        pendingAdvDmgRoll: roll,
+        log: [...prev.log, logEntry(prev.round, `🎲 Damage d6: ${roll} — Mighty Blow! Roll another d6 and add it.`, "player_attack")],
+      }));
+    } else {
+      setCs((prev) => ({
+        ...prev,
+        phase: "adventurer_hit_location_roll",
+        pendingAdvDmgRoll: roll,
+        log: [...prev.log, logEntry(prev.round, `🎲 Damage d6: ${roll}. Roll d10 for hit location.`, "player_attack")],
+      }));
+    }
+  }, [hasMightyBlow]);
 
   const handleMightyBlowRoll = useCallback((roll: number) => {
     setCs((prev) => {
@@ -975,374 +1006,607 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ...prev,
         phase: "adventurer_hit_location_roll",
         pendingAdvDmgRoll: total,
-        log: [
-          ...prev.log,
-          logEntry(
-            prev.round,
-            `🎲 Mighty Blow bonus d6: ${roll} → total damage roll: ${total}. Roll d10 for hit location.`,
-            "player_attack",
-          ),
-        ],
+        log: [...prev.log, logEntry(prev.round, `🎲 Mighty Blow bonus d6: ${roll} → total damage roll: ${total}. Roll d10 for hit location.`, "player_attack")],
       };
     });
   }, []);
 
   // ---------------------------------------------------------------------------
-  // 4c. Adventurer hit location d10 → apply damage to monster
+  // 6c. Adventurer hit location → apply damage to monster
   // ---------------------------------------------------------------------------
-  const handleAdvLocRoll = useCallback(
-    (roll: number) => {
-      const loc = HIT_LOCATIONS[roll] ?? { name: "Unknown", modifier: 0 };
-      // Capture these from the closure for use in log strings and outside setCs
-      const d6Snapshot = cs.pendingAdvDmgRoll ?? 1;
-      const rawDmgSnapshot = d6Snapshot + advWpnDmg + loc.modifier;
-      const finalDmgSnapshot = Math.max(
-        0,
-        rawDmgSnapshot - encounter.defense_value,
-      );
-      const blockedSnapshot = cs.monsterBlockedThisRound;
-      const targetSnapshot = monsterAtkBase + cs.monsterAttackBonus;
+  const handleAdvLocRoll = useCallback((roll: number) => {
+    const loc = HIT_LOCATIONS[roll] ?? { name: "Unknown", modifier: 0 };
+    const d6Snapshot = cs.pendingAdvDmgRoll ?? 1;
+    const monDef = encounter.defense_value + (cs.darkMagicEffect === "shadowy_cloak" ? 4 : 0);
+    const rawDmgSnapshot = d6Snapshot + advWpnDmg + loc.modifier;
+    const finalDmgSnapshot = Math.max(0, rawDmgSnapshot - monDef);
+    const blockedSnapshot = cs.monsterBlockedThisRound;
 
-      // All damage computation and state update happen inside setCs so that
-      // prev.monsterHpList is always the freshest value at flush time.
-      let didWin = false;
-      setCs((prev) => {
-        const { updatedHp, allDead, summary } = applyDmgToMonsters(
-          finalDmgSnapshot,
-          prev.monsterHpList,
-        );
-        const modStr = `d6(${d6Snapshot}) + wpn(${advWpnDmg}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - DEF(${encounter.defense_value}) = ${finalDmgSnapshot}`;
-        const logs: CombatLogEntry[] = [
-          logEntry(
-            prev.round,
-            `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`,
-            "player_attack",
-          ),
-          logEntry(prev.round, `💥 ${modStr}`, "damage"),
-          logEntry(
-            prev.round,
-            `${encounter.monster_name} HP: ${prev.monsterHpList.join("/")} → ${summary}`,
-            "damage",
-          ),
-        ];
+    let didWin = false;
+    let checkResurrection = false;
 
-        if (allDead) {
-          didWin = true;
+    setCs((prev) => {
+      const { updatedHp, allDead, summary } = applyDmgToMonsters(finalDmgSnapshot, prev.monsterHpList, hasPack);
+      const modStr = `d6(${d6Snapshot}) + wpn(${advWpnDmg}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - DEF(${monDef}) = ${finalDmgSnapshot}`;
+      const logs: CombatLogEntry[] = [
+        logEntry(prev.round, `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`, "player_attack"),
+        logEntry(prev.round, `💥 ${modStr}`, "damage"),
+        logEntry(prev.round, `${encounter.monster_name} HP: ${prev.monsterHpList.join("/")} → ${summary}`, "damage"),
+      ];
+
+      if (allDead) {
+        if (hasResurrection) {
+          checkResurrection = true;
+          const d10thr = `Roll d10 — if 1 the monster resurrects!`;
           return {
             ...prev,
-            phase: "combat_over",
-            outcome: "victory",
+            phase: "resurrection_check",
             monsterHpList: updatedHp,
             pendingAdvDmgRoll: null,
-            log: [
-              ...prev.log,
-              ...logs,
-              logEntry(
-                prev.round,
-                `🎉 Victory! ${encounter.monster_name} defeated!`,
-                "outcome",
-              ),
-            ],
-          };
-        }
-
-        if (blockedSnapshot) {
-          return {
-            ...prev,
-            monsterHpList: updatedHp,
             damagedLastRound: finalDmgSnapshot > 0,
-            pendingAdvDmgRoll: null,
-            log: [...prev.log, ...logs],
+            log: [...prev.log, ...logs, logEntry(prev.round, `💀 ${encounter.monster_name} falls... but has RESURRECTION ability! ${d10thr}`, "ability")],
           };
         }
-
+        didWin = true;
         return {
           ...prev,
-          phase: "monster_attack_roll",
+          phase: "combat_over",
+          outcome: "victory",
           monsterHpList: updatedHp,
-          damagedLastRound: finalDmgSnapshot > 0,
           pendingAdvDmgRoll: null,
-          log: [
-            ...prev.log,
-            ...logs,
-            logEntry(
-              prev.round,
-              `${encounter.monster_name} attacks. Roll d100. Target: ${targetSnapshot}.`,
-              "monster_attack",
-            ),
-          ],
+          log: [...prev.log, ...logs, logEntry(prev.round, `🎉 Victory! ${encounter.monster_name} defeated!`, "outcome")],
         };
+      }
+
+      if (blockedSnapshot) {
+        return { ...prev, monsterHpList: updatedHp, damagedLastRound: finalDmgSnapshot > 0, pendingAdvDmgRoll: null, log: [...prev.log, ...logs] };
+      }
+
+      return startMonsterAttack({ ...prev, monsterHpList: updatedHp, damagedLastRound: finalDmgSnapshot > 0, pendingAdvDmgRoll: null }, logs);
+    });
+
+    if (didWin) {
+      post(`/adventurers/${adventurer.id}/combat-track`, { encounter_id: encounter.id }).catch(() => {});
+      onCombatEnd("victory", encounter.monster_name);
+      addToActionLog(`Victory! Defeated ${encounter.monster_name}.`, "info");
+    } else if (blockedSnapshot && !checkResurrection) {
+      setTimeout(nextRound, 0);
+    }
+  }, [
+    adventurer.id, cs.pendingAdvDmgRoll, cs.monsterBlockedThisRound, cs.darkMagicEffect,
+    advWpnDmg, encounter, hasPack, hasResurrection, nextRound, onCombatEnd, addToActionLog,
+  ]);
+
+  // ---------------------------------------------------------------------------
+  // 6d. RESURRECTION check
+  // ---------------------------------------------------------------------------
+  const handleResurrectionCheck = useCallback((roll: number) => {
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Resurrection d10: ${roll}`, "ability"),
+    ];
+    if (roll === 1) {
+      const fullHp = cs.monsterMaxHpList;
+      logs.push(logEntry(cs.round, `💀 ${encounter.monster_name} RESURRECTS with full HP! (${fullHp.join("/")})`, "ability"));
+      setCs((prev) => {
+        return startMonsterAttack({ ...prev, monsterHpList: [...fullHp] }, logs);
       });
+    } else {
+      logs.push(logEntry(cs.round, `${encounter.monster_name} stays dead. 🎉 Victory!`, "outcome"));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "victory", log: [...prev.log, ...logs] }));
+      post(`/adventurers/${adventurer.id}/combat-track`, { encounter_id: encounter.id }).catch(() => {});
+      onCombatEnd("victory", encounter.monster_name);
+      addToActionLog(`Victory! Defeated ${encounter.monster_name}.`, "info");
+    }
+  }, [cs.round, cs.monsterMaxHpList, adventurer.id, encounter, onCombatEnd, addToActionLog]);
 
-      // Side effects outside setCs (must not depend on post-update state)
-      if (didWin) {
-        post(`/adventurers/${adventurer.id}/combat-track`, {
-          encounter_id: encounter.id,
-        }).catch(() => {});
-        onCombatEnd("victory", encounter.monster_name);
-        addToActionLog(`Victory! Defeated ${encounter.monster_name}.`, "info");
-      } else if (blockedSnapshot) {
-        setTimeout(nextRound, 0);
+  // ---------------------------------------------------------------------------
+  // 7. Monster attack roll (d100)
+  // ---------------------------------------------------------------------------
+  const handleMonAtkRoll = useCallback((roll: number) => {
+    const target = monsterAtkBase + cs.monsterAttackBonus
+      + (cs.darkMagicEffect === "dark_strike" ? 20 : 0)
+      + (hasPack ? Math.max(0, cs.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
+    const hit = roll <= target;
+    const logs = [
+      logEntry(cs.round, `🎲 ${encounter.monster_name} attack: ${roll} vs ${target} — ${hit ? "✓ HIT!" : "✗ MISS"}`, "monster_attack"),
+    ];
+    if (!hit) {
+      logs.push(logEntry(cs.round, `${encounter.monster_name} missed!`, "monster_attack"));
+      setCs((prev) => {
+        // Check if more attacks remain
+        const remaining = prev.monsterAttacksRemaining - 1;
+        if (remaining > 0) {
+          const nextTarget = monsterAtkBase + prev.monsterAttackBonus
+            + (prev.darkMagicEffect === "dark_strike" ? 20 : 0)
+            + (hasPack ? Math.max(0, prev.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
+          return {
+            ...prev,
+            monsterAttacksRemaining: remaining,
+            phase: "monster_attack_roll",
+            log: [...prev.log, ...logs, logEntry(prev.round, `⚔️ ${encounter.monster_name} attacks again! Roll d100. Target: ${nextTarget}.`, "monster_attack")],
+          };
+        }
+        // Check WEB
+        if (hasWeb && prev.monsterHpList.some(hp => hp > 0)) {
+          const webThr = adventurer.characteristics.dexterity + 20;
+          return {
+            ...prev,
+            monsterAttacksRemaining: 0,
+            phase: "avoid_web_roll",
+            log: [...prev.log, ...logs, logEntry(prev.round, `🕸️ WEB — Roll d100 vs DEX+20 (${webThr}) or be caught in webs next round!`, "ability")],
+          };
+        }
+        return { ...prev, monsterAttacksRemaining: 0, log: [...prev.log, ...logs] };
+      });
+      if (cs.monsterAttacksRemaining <= 1) {
+        if (!hasWeb || !cs.monsterHpList.some(hp => hp > 0)) {
+          setTimeout(nextRound, 0);
+        }
       }
-    },
-    [
-      adventurer.id,
-      cs.pendingAdvDmgRoll,
-      cs.monsterBlockedThisRound,
-      cs.monsterAttackBonus,
-      advWpnDmg,
-      encounter,
-      monsterAtkBase,
-      nextRound,
-      onCombatEnd,
-      addToActionLog,
-    ],
-  );
+      return;
+    }
+    setCs((prev) => ({
+      ...prev,
+      phase: "monster_damage_roll",
+      log: [...prev.log, ...logs, logEntry(prev.round, `You were hit! Roll d6 for monster damage.`, "monster_attack")],
+    }));
+  }, [cs.round, cs.monsterAttackBonus, cs.darkMagicEffect, cs.monsterHpList, cs.monsterAttacksRemaining, encounter.monster_name, monsterAtkBase, hasPack, hasWeb, adventurer.characteristics.dexterity, nextRound]);
 
   // ---------------------------------------------------------------------------
-  // 5. Monster attack roll (d100)
+  // 7a. Monster damage d6
   // ---------------------------------------------------------------------------
-  const handleMonAtkRoll = useCallback(
-    (roll: number) => {
-      const target = monsterAtkBase + cs.monsterAttackBonus;
-      const hit = roll <= target;
-      const logs = [
-        logEntry(
-          cs.round,
-          `🎲 ${encounter.monster_name} attack: ${roll} vs ${target} — ${hit ? "✓ HIT!" : "✗ MISS"}`,
-          "monster_attack",
-        ),
-      ];
-      if (!hit) {
-        logs.push(
-          logEntry(
-            cs.round,
-            `${encounter.monster_name} missed!`,
-            "monster_attack",
-          ),
-        );
-        setCs((prev) => ({ ...prev, log: [...prev.log, ...logs] }));
-        setTimeout(nextRound, 0);
-        return;
+  const handleMonDmgRoll = useCallback((roll: number) => {
+    // LARGE: d6 roll of 1 or 2 gets +2 bonus
+    const effectiveRoll = (hasLarge && roll <= 2) ? roll + 2 : roll;
+    const largeBonusMsg = (hasLarge && roll <= 2) ? ` (LARGE +2 → ${effectiveRoll})` : "";
+    setCs((prev) => ({
+      ...prev,
+      phase: "monster_hit_location_roll",
+      pendingMonDmgRoll: effectiveRoll,
+      pendingNat1: roll === 1,
+      log: [...prev.log, logEntry(prev.round, `🎲 ${encounter.monster_name} damage d6: ${roll}${largeBonusMsg}. Roll d10 for hit location.`, "monster_attack")],
+    }));
+  }, [encounter.monster_name, hasLarge]);
+
+  // ---------------------------------------------------------------------------
+  // 7b. Monster hit location → calculate damage, apply nat-1 effects, check stun
+  // ---------------------------------------------------------------------------
+
+  // Helper to determine next phase after all monster-side effects for this attack
+  const getPostDamagePhase = useCallback((
+    prev: CombatState,
+    damageDealt: number,
+    isNat1: boolean,
+    skipStun: boolean,
+    skipFire: boolean,
+    skipFreeze: boolean,
+  ): { phase: CombatPhase; logs: CombatLogEntry[] } => {
+    const logs: CombatLogEntry[] = [];
+
+    if (!skipStun && hasStun && damageDealt > 0) {
+      const thr = adventurer.characteristics.strength - 15;
+      logs.push(logEntry(prev.round, `😵 STUN — Roll d100 vs STR-15 (${thr}) or lose next attack!`, "ability"));
+      return { phase: "dazed_test_roll", logs };
+    }
+
+    if (!skipFire && hasFire && isNat1) {
+      logs.push(logEntry(prev.round, `🔥 FIRE — Roll d100 vs DEX-5 (${adventurer.characteristics.dexterity - 5}) to avoid being set on fire!`, "ability"));
+      return { phase: "avoid_fire_roll", logs };
+    }
+
+    if (!skipFreeze && hasFreeze && isNat1) {
+      logs.push(logEntry(prev.round, `❄️ FREEZE — Roll d100 vs DEX (${adventurer.characteristics.dexterity}) to avoid being frozen!`, "ability"));
+      return { phase: "avoid_freeze_roll", logs };
+    }
+
+    // Check if more attacks remain
+    const remaining = prev.monsterAttacksRemaining - 1;
+    if (remaining > 0) {
+      const target = monsterAtkBase + prev.monsterAttackBonus
+        + (prev.darkMagicEffect === "dark_strike" ? 20 : 0)
+        + (hasPack ? Math.max(0, prev.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
+      logs.push(logEntry(prev.round, `⚔️ ${encounter.monster_name} attacks again! Roll d100. Target: ${target}.`, "monster_attack"));
+      return { phase: "monster_attack_roll", logs };
+    }
+
+    // WEB check at end of round
+    if (hasWeb && prev.monsterHpList.some(hp => hp > 0)) {
+      const webThr = adventurer.characteristics.dexterity + 20;
+      logs.push(logEntry(prev.round, `🕸️ WEB — Roll d100 vs DEX+20 (${webThr}) or be caught in webs next round!`, "ability"));
+      return { phase: "avoid_web_roll", logs };
+    }
+
+    return { phase: "reaction_pending", logs }; // signal: call nextRound
+  }, [
+    hasStun, hasFire, hasFreeze, hasWeb, hasPack,
+    adventurer.characteristics.strength, adventurer.characteristics.dexterity,
+    encounter.monster_name, monsterAtkBase,
+  ]);
+
+  const handleMonLocRoll = useCallback((roll: number) => {
+    const loc = HIT_LOCATIONS[roll] ?? { name: "Unknown", modifier: 0 };
+    const d6 = cs.pendingMonDmgRoll ?? 1;
+    const isNat1 = cs.pendingNat1;
+    const dmgMod = encounter.damage_value + (cs.darkMagicEffect === "evil_touch" ? 2 : 0);
+    const rawDmg = d6 + dmgMod + loc.modifier;
+    const afterDef = Math.max(0, rawDmg - advDef);
+    const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${advDef}) = ${afterDef}`;
+
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`, "monster_attack"),
+      logEntry(cs.round, `💥 ${modStr}`, "damage"),
+    ];
+
+    // REGENERATE: nat 1 → monster heals 2 HP
+    let regenHpList: number[] | null = null;
+    if (hasRegenerate && isNat1) {
+      regenHpList = cs.monsterHpList.map((hp, i) => {
+        const maxHp = cs.monsterMaxHpList[i] ?? hp;
+        return Math.min(hp + 2, maxHp);
+      });
+      logs.push(logEntry(cs.round, `♻️ REGENERATE — ${encounter.monster_name} restores 2 HP! (${regenHpList.join("/")})`, "ability"));
+    }
+
+    // DISEASE/POISON auto-apply on nat 1
+    let newDiseasePips = cs.diseasePips;
+    let newPoisonPips = cs.poisonPips;
+    if (isNat1) {
+      if (hasDisease) {
+        newDiseasePips++;
+        logs.push(logEntry(cs.round, `☣️ DISEASE — You are infected! Shade 1 Disease pip on your Adventure Sheet. (Total: ${newDiseasePips})`, "ability"));
       }
-      setCs((prev) => ({
-        ...prev,
-        phase: "monster_damage_roll",
-        log: [
-          ...prev.log,
-          ...logs,
-          logEntry(
-            prev.round,
-            `You were hit! Roll d6 for monster damage.`,
-            "monster_attack",
-          ),
-        ],
-      }));
-    },
-    [
-      cs.round,
-      cs.monsterAttackBonus,
-      encounter.monster_name,
-      monsterAtkBase,
-      nextRound,
-    ],
-  );
-
-  // ---------------------------------------------------------------------------
-  // 5a. Monster damage d6
-  // ---------------------------------------------------------------------------
-  const handleMonDmgRoll = useCallback(
-    (roll: number) => {
-      setCs((prev) => ({
-        ...prev,
-        phase: "monster_hit_location_roll",
-        pendingMonDmgRoll: roll,
-        log: [
-          ...prev.log,
-          logEntry(
-            prev.round,
-            `🎲 ${encounter.monster_name} damage d6: ${roll}. Roll d10 for hit location.`,
-            "monster_attack",
-          ),
-        ],
-      }));
-    },
-    [encounter.monster_name],
-  );
-
-  // ---------------------------------------------------------------------------
-  // 5b. Monster hit location d10 → calculate damage, prompt deflection
-  // ---------------------------------------------------------------------------
-  const handleMonLocRoll = useCallback(
-    (roll: number) => {
-      const loc = HIT_LOCATIONS[roll] ?? { name: "Unknown", modifier: 0 };
-      const d6 = cs.pendingMonDmgRoll ?? 1;
-      const rawDmg = d6 + encounter.damage_value + loc.modifier;
-      const afterDef = Math.max(0, rawDmg - advDef);
-      const modStr = `d6(${d6}) + DMG(${encounter.damage_value}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${advDef}) = ${afterDef}`;
-
-      const logs: CombatLogEntry[] = [
-        logEntry(
-          cs.round,
-          `🎲 Hit location d10: ${roll} → ${loc.name} (${loc.modifier >= 0 ? "+" : ""}${loc.modifier})`,
-          "monster_attack",
-        ),
-        logEntry(cs.round, `💥 ${modStr}`, "damage"),
-      ];
-
-      if (afterDef <= 0) {
-        logs.push(
-          logEntry(cs.round, `Your armor absorbed all damage!`, "damage"),
-        );
-        setCs((prev) => ({
-          ...prev,
-          pendingMonDmgRoll: null,
-          log: [...prev.log, ...logs],
-        }));
-        setTimeout(nextRound, 0);
-        return;
+      if (hasPoison) {
+        newPoisonPips++;
+        logs.push(logEntry(cs.round, `🐍 POISON — You are poisoned! Shade 1 Poison pip on your Adventure Sheet. (Total: ${newPoisonPips})`, "ability"));
       }
+    }
 
-      const opts = getDeflectOptions(adventurer);
-      if (opts.length > 0) {
-        logs.push(
-          logEntry(
-            cs.round,
-            `You face ${afterDef} HP damage. Deflect to armor? Each point deflected → ½ damage track (rounded up).`,
-            "damage",
-          ),
-        );
-        setCs((prev) => ({
-          ...prev,
-          phase: "damage_deflection",
-          pendingMonFinalDmg: afterDef,
-          pendingMonHitLoc: loc.name,
-          pendingMonDmgRoll: null,
-          log: [...prev.log, ...logs],
-        }));
-      } else {
-        logs.push(
-          logEntry(
-            cs.round,
-            `No eligible armor to deflect to — taking ${afterDef} HP damage.`,
-            "damage",
-          ),
-        );
-        const newHp = cs.adventurerHp - afterDef;
-        const isDefeated = newHp <= 0;
-        setCs((prev) => ({
-          ...prev,
-          adventurerHp: Math.max(0, prev.adventurerHp - afterDef),
-          pendingMonDmgRoll: null,
-          phase: isDefeated ? "combat_over" : prev.phase,
-          outcome: isDefeated ? "defeat" : prev.outcome,
-          log: [
-            ...prev.log,
-            ...logs,
-            ...(isDefeated
-              ? [logEntry(prev.round, `☠️ You have been defeated!`, "outcome")]
-              : []),
-          ],
-        }));
-        patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -afterDef })
-          .then(onAdventurerUpdate)
-          .catch(() => {});
-        if (!isDefeated) setTimeout(nextRound, 0);
-        else setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
-      }
-    },
-    [
-      cs.round,
-      cs.pendingMonDmgRoll,
-      cs.adventurerHp,
-      adventurer,
-      encounter,
-      advDef,
-      nextRound,
-      onAdventurerUpdate,
-      onCombatEnd,
-    ],
-  );
-
-  // ---------------------------------------------------------------------------
-  // 6. Damage deflection
-  // ---------------------------------------------------------------------------
-  const handleDeflect = useCallback(
-    async (opt: DeflectOption) => {
-      const damage = cs.pendingMonFinalDmg ?? 0;
-      const tracksToAdd = Math.ceil(damage / 2);
-      const newTracks = Math.min(
-        opt.currentTracks + tracksToAdd,
-        opt.maxTracks,
+    if (afterDef <= 0) {
+      logs.push(logEntry(cs.round, `Your armor absorbed all damage!`, "damage"));
+      const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
+        { ...cs, monsterHpList: regenHpList ?? cs.monsterHpList, monsterAttacksRemaining: cs.monsterAttacksRemaining },
+        0, isNat1, false, false, false,
       );
-      const destroyed = newTracks >= opt.maxTracks;
+      const newState: Partial<CombatState> = {
+        pendingMonDmgRoll: null,
+        pendingNat1: false,
+        diseasePips: newDiseasePips,
+        poisonPips: newPoisonPips,
+        ...(regenHpList ? { monsterHpList: regenHpList } : {}),
+        monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? cs.monsterAttacksRemaining - 1 : 0,
+      };
+      setCs((prev) => ({ ...prev, ...newState, phase: nextPhase, log: [...prev.log, ...logs, ...extraLogs] }));
+      if (nextPhase === "reaction_pending") setTimeout(nextRound, 0);
+      return;
+    }
 
-      const msg = `🛡️ Deflected ${damage} HP to ${opt.name}: +${newTracks - opt.currentTracks} damage tracks (${newTracks}/${opt.maxTracks})${destroyed ? " — ITEM DESTROYED, remove from equipment!" : ""}`;
+    const opts = getDeflectOptions(adventurer);
+    if (opts.length > 0) {
+      logs.push(logEntry(cs.round, `You face ${afterDef} HP damage. Deflect to armor? Each point deflected → ½ damage track (rounded up).`, "damage"));
       setCs((prev) => ({
         ...prev,
-        phase: "reaction_pending", // placeholder; nextRound will set correctly
+        phase: "damage_deflection",
+        pendingMonFinalDmg: afterDef,
+        pendingMonHitLoc: loc.name,
+        pendingMonDmgRoll: null,
+        pendingNat1: false,
+        diseasePips: newDiseasePips,
+        poisonPips: newPoisonPips,
+        ...(regenHpList ? { monsterHpList: regenHpList } : {}),
+        log: [...prev.log, ...logs],
+      }));
+      return;
+    }
+
+    // Apply HP damage directly
+    const newHp = cs.adventurerHp - afterDef;
+    const defeated = newHp <= 0;
+
+    // Drain Life: monster restores HP equal to damage dealt
+    let drainHpList = regenHpList ?? cs.monsterHpList;
+    if (cs.darkMagicEffect === "drain_life" && afterDef > 0) {
+      drainHpList = drainHpList.map((hp, i) => {
+        const maxHp = cs.monsterMaxHpList[i] ?? hp;
+        return Math.min(hp + afterDef, maxHp);
+      });
+      logs.push(logEntry(cs.round, `🩸 DRAIN LIFE — ${encounter.monster_name} restores ${afterDef} HP! (${drainHpList.join("/")})`, "ability"));
+    }
+
+    if (defeated) {
+      logs.push(logEntry(cs.round, `☠️ You have been defeated!`, "outcome"));
+      setCs((prev) => ({
+        ...prev,
+        adventurerHp: 0,
+        phase: "combat_over",
+        outcome: "defeat",
+        pendingMonDmgRoll: null,
+        pendingNat1: false,
+        diseasePips: newDiseasePips,
+        poisonPips: newPoisonPips,
+        monsterHpList: drainHpList,
+        log: [...prev.log, ...logs],
+      }));
+      patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -afterDef }).then(onAdventurerUpdate).catch(() => {});
+      setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
+      return;
+    }
+
+    const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
+      { ...cs, monsterHpList: drainHpList, monsterAttacksRemaining: cs.monsterAttacksRemaining },
+      afterDef, isNat1, false, false, false,
+    );
+
+    setCs((prev) => ({
+      ...prev,
+      adventurerHp: Math.max(0, newHp),
+      phase: nextPhase,
+      pendingMonDmgRoll: null,
+      pendingNat1: false,
+      diseasePips: newDiseasePips,
+      poisonPips: newPoisonPips,
+      monsterHpList: drainHpList,
+      monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? cs.monsterAttacksRemaining - 1 : 0,
+      log: [...prev.log, ...logs, ...extraLogs],
+    }));
+    patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -afterDef }).then(onAdventurerUpdate).catch(() => {});
+    if (nextPhase === "reaction_pending") setTimeout(nextRound, 0);
+  }, [
+    cs, advDef, adventurer, encounter, hasRegenerate, hasDisease, hasPoison,
+    getPostDamagePhase, nextRound, onAdventurerUpdate, onCombatEnd,
+  ]);
+
+  // ---------------------------------------------------------------------------
+  // 8. Damage deflection (shared for all incoming damage phases)
+  // ---------------------------------------------------------------------------
+  const handleDeflect = useCallback(async (opt: DeflectOption) => {
+    const damage = cs.pendingMonFinalDmg ?? 0;
+    const tracksToAdd = Math.ceil(damage / 2);
+    const newTracks = Math.min(opt.currentTracks + tracksToAdd, opt.maxTracks);
+    const destroyed = newTracks >= opt.maxTracks;
+    const msg = `🛡️ Deflected ${damage} HP to ${opt.name}: +${newTracks - opt.currentTracks} damage tracks (${newTracks}/${opt.maxTracks})${destroyed ? " — ITEM DESTROYED, remove from equipment!" : ""}`;
+
+    setCs((prev) => {
+      const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
+        { ...prev, monsterAttacksRemaining: prev.monsterAttacksRemaining },
+        0, prev.pendingNat1 ?? false, false, false, false,
+      );
+      return {
+        ...prev,
+        phase: nextPhase === "reaction_pending" ? "reaction_pending" : nextPhase,
         pendingMonFinalDmg: null,
         pendingMonHitLoc: null,
-        log: [...prev.log, logEntry(prev.round, msg, "escape")],
-      }));
+        monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
+        log: [...prev.log, logEntry(prev.round, msg, "escape"), ...extraLogs],
+      };
+    });
 
-      try {
-        await put(`/adventurers/${adventurer.id}`, {
-          [opt.fieldKey]: newTracks,
-        });
-        onAdventurerUpdate();
-      } catch {
-        // non-critical
-      }
-      setTimeout(nextRound, 0);
-    },
-    [cs.pendingMonFinalDmg, adventurer.id, nextRound, onAdventurerUpdate],
-  );
+    try {
+      await put(`/adventurers/${adventurer.id}`, { [opt.fieldKey]: newTracks });
+      onAdventurerUpdate();
+    } catch { /* non-critical */ }
+
+    // nextRound will be called if needed (check phase after setCs resolves)
+    setTimeout(() => {
+      setCs((current) => {
+        if (current.phase === "reaction_pending") {
+          setTimeout(nextRound, 0);
+        }
+        return current;
+      });
+    }, 0);
+  }, [cs.pendingMonFinalDmg, cs.pendingNat1, cs.monsterAttacksRemaining, adventurer.id, nextRound, onAdventurerUpdate, getPostDamagePhase]);
 
   const handleTakeDamage = useCallback(() => {
     const damage = cs.pendingMonFinalDmg ?? 0;
     const isDefeated = cs.adventurerHp - damage <= 0;
+
+    // Drain Life
+    let drainHpList = cs.monsterHpList;
+    const drainLogs: CombatLogEntry[] = [];
+    if (cs.darkMagicEffect === "drain_life" && damage > 0) {
+      drainHpList = cs.monsterHpList.map((hp, i) => {
+        const maxHp = cs.monsterMaxHpList[i] ?? hp;
+        return Math.min(hp + damage, maxHp);
+      });
+      drainLogs.push(logEntry(cs.round, `🩸 DRAIN LIFE — ${encounter.monster_name} restores ${damage} HP! (${drainHpList.join("/")})`, "ability"));
+    }
+
+    if (isDefeated) {
+      setCs((prev) => ({
+        ...prev,
+        adventurerHp: 0,
+        pendingMonFinalDmg: null,
+        pendingMonHitLoc: null,
+        phase: "combat_over",
+        outcome: "defeat",
+        monsterHpList: drainHpList,
+        log: [...prev.log, ...drainLogs, logEntry(prev.round, `☠️ You have been defeated!`, "outcome")],
+      }));
+      patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -damage }).then(onAdventurerUpdate).catch(() => {});
+      setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
+      return;
+    }
+
+    const newHp = cs.adventurerHp - damage;
     setCs((prev) => {
-      const newHp = prev.adventurerHp - damage;
-      const defeated = newHp <= 0;
+      const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
+        { ...prev, monsterHpList: drainHpList, monsterAttacksRemaining: prev.monsterAttacksRemaining },
+        damage, prev.pendingNat1 ?? false, false, false, false,
+      );
       return {
         ...prev,
         adventurerHp: Math.max(0, newHp),
         pendingMonFinalDmg: null,
         pendingMonHitLoc: null,
-        phase: defeated ? "combat_over" : prev.phase,
-        outcome: defeated ? "defeat" : prev.outcome,
-        log: [
-          ...prev.log,
-          logEntry(
-            prev.round,
-            defeated
-              ? `☠️ You have been defeated!`
-              : `You take ${damage} HP damage.`,
-            defeated ? "outcome" : "damage",
-          ),
-        ],
+        phase: nextPhase,
+        monsterHpList: drainHpList,
+        monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
+        log: [...prev.log, logEntry(prev.round, `You take ${damage} HP damage.`, "damage"), ...drainLogs, ...extraLogs],
       };
     });
-    patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -damage })
-      .then(onAdventurerUpdate)
-      .catch(() => {});
-    if (!isDefeated) setTimeout(nextRound, 0);
-    else setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
+    patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -damage }).then(onAdventurerUpdate).catch(() => {});
+    setTimeout(() => {
+      setCs((current) => {
+        if (current.phase === "reaction_pending") setTimeout(nextRound, 0);
+        return current;
+      });
+    }, 0);
   }, [
-    cs.pendingMonFinalDmg,
-    cs.adventurerHp,
-    adventurer.id,
-    onAdventurerUpdate,
-    nextRound,
-    onCombatEnd,
-    encounter.monster_name,
+    cs, adventurer.id, encounter.monster_name, nextRound,
+    onAdventurerUpdate, onCombatEnd, getPostDamagePhase,
   ]);
+
+  // ---------------------------------------------------------------------------
+  // 9. STUN / FIRE / FREEZE / WEB tests
+  // ---------------------------------------------------------------------------
+  const handleDazedTestRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.strength - 15;
+    const ok = roll <= thr;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Dazed test: ${roll} vs STR-15 (${thr}) — ${ok ? "✓ SHRUGGED OFF" : "✗ STUNNED!"}`, "ability"),
+    ];
+    if (!ok) {
+      logs.push(logEntry(cs.round, `😵 You are stunned! Your next Attack and Attack Action are forfeited.`, "ability"));
+    }
+
+    setCs((prev) => {
+      const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
+        prev, prev.pendingMonFinalDmg ?? 0, prev.pendingNat1 ?? false, true, false, false,
+      );
+      return {
+        ...prev,
+        phase: nextPhase,
+        fearFailed: !ok || prev.fearFailed, // stun also forfeits next attack
+        monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
+        log: [...prev.log, ...logs, ...extraLogs],
+      };
+    });
+    setTimeout(() => {
+      setCs((current) => {
+        if (current.phase === "reaction_pending") setTimeout(nextRound, 0);
+        return current;
+      });
+    }, 0);
+  }, [cs.round, adventurer.characteristics.strength, getPostDamagePhase, nextRound]);
+
+  const handleAvoidFireRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.dexterity - 5;
+    const ok = roll <= thr;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Avoid Fire: ${roll} vs DEX-5 (${thr}) — ${ok ? "✓ DODGED" : "✗ ON FIRE! (-2 HP)"}`, "ability"),
+    ];
+    let hpAdjust = 0;
+    if (!ok) {
+      hpAdjust = 2;
+      const newHp = cs.adventurerHp - 2;
+      const defeated = newHp <= 0;
+      if (defeated) {
+        logs.push(logEntry(cs.round, `☠️ The fire kills you!`, "outcome"));
+        setCs((prev) => ({ ...prev, adventurerHp: 0, phase: "combat_over", outcome: "defeat", log: [...prev.log, ...logs] }));
+        patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -2 }).then(onAdventurerUpdate).catch(() => {});
+        setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
+        return;
+      }
+      logs.push(logEntry(cs.round, `🔥 You are on fire and lose 2 HP (now ${newHp}).`, "damage"));
+    }
+
+    setCs((prev) => {
+      const updatedHp = ok ? prev.adventurerHp : prev.adventurerHp - 2;
+      const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
+        prev, 0, prev.pendingNat1 ?? false, true, true, false,
+      );
+      return {
+        ...prev,
+        adventurerHp: Math.max(0, updatedHp),
+        phase: nextPhase,
+        monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
+        log: [...prev.log, ...logs, ...extraLogs],
+      };
+    });
+    if (hpAdjust > 0) patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -hpAdjust }).then(onAdventurerUpdate).catch(() => {});
+    setTimeout(() => {
+      setCs((current) => {
+        if (current.phase === "reaction_pending") setTimeout(nextRound, 0);
+        return current;
+      });
+    }, 0);
+  }, [cs.round, cs.adventurerHp, adventurer, encounter.monster_name, getPostDamagePhase, nextRound, onAdventurerUpdate, onCombatEnd]);
+
+  const handleAvoidFreezeRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.dexterity;
+    const ok = roll <= thr;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Avoid Freeze: ${roll} vs DEX (${thr}) — ${ok ? "✓ DODGED" : "✗ FROZEN! (-1 HP, -2 DEF next round)"}`, "ability"),
+    ];
+    let hpAdjust = 0;
+    let freezePenalty = 0;
+    if (!ok) {
+      hpAdjust = 1;
+      freezePenalty = 2;
+      const newHp = cs.adventurerHp - 1;
+      const defeated = newHp <= 0;
+      if (defeated) {
+        logs.push(logEntry(cs.round, `☠️ The freeze kills you!`, "outcome"));
+        setCs((prev) => ({ ...prev, adventurerHp: 0, phase: "combat_over", outcome: "defeat", log: [...prev.log, ...logs] }));
+        patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -1 }).then(onAdventurerUpdate).catch(() => {});
+        setTimeout(() => onCombatEnd("defeat", encounter.monster_name), 0);
+        return;
+      }
+      logs.push(logEntry(cs.round, `❄️ You are frozen! Lose 1 HP and suffer -2 DEF next round (now ${newHp} HP).`, "damage"));
+    }
+
+    setCs((prev) => {
+      const updatedHp = ok ? prev.adventurerHp : prev.adventurerHp - 1;
+      const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
+        prev, 0, prev.pendingNat1 ?? false, true, true, true,
+      );
+      return {
+        ...prev,
+        adventurerHp: Math.max(0, updatedHp),
+        phase: nextPhase,
+        webBlockNextRound: prev.webBlockNextRound,
+        frozenDefPenalty: freezePenalty,
+        monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
+        log: [...prev.log, ...logs, ...extraLogs],
+      };
+    });
+    if (hpAdjust > 0) patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -hpAdjust }).then(onAdventurerUpdate).catch(() => {});
+    setTimeout(() => {
+      setCs((current) => {
+        if (current.phase === "reaction_pending") setTimeout(nextRound, 0);
+        return current;
+      });
+    }, 0);
+  }, [cs.round, cs.adventurerHp, adventurer, encounter.monster_name, getPostDamagePhase, nextRound, onAdventurerUpdate, onCombatEnd]);
+
+  const handleAvoidWebRoll = useCallback((roll: number) => {
+    const thr = adventurer.characteristics.dexterity + 20;
+    const ok = roll <= thr;
+    const logs: CombatLogEntry[] = [
+      logEntry(cs.round, `🎲 Avoid Web: ${roll} vs DEX+20 (${thr}) — ${ok ? "✓ FREE" : "✗ CAUGHT! (cannot attack/escape next round)"}`, "ability"),
+    ];
+    if (!ok) {
+      logs.push(logEntry(cs.round, `🕸️ You are caught in webs! Your attack and escape options are forfeited next round.`, "ability"));
+    }
+    setCs((prev) => ({
+      ...prev,
+      webBlockNextRound: !ok,
+      phase: "reaction_pending", // signal nextRound
+      log: [...prev.log, ...logs],
+    }));
+    setTimeout(nextRound, 0);
+  }, [cs.round, adventurer.characteristics.dexterity, nextRound]);
 
   // ---------------------------------------------------------------------------
   // Roll routing
   // ---------------------------------------------------------------------------
   const rollForPhase: Partial<Record<CombatPhase, number | null>> = {
+    surprise_test_roll: lastD100Roll,
+    surprise_free_atk_roll: lastD100Roll,
+    surprise_free_atk_dmg_roll: lastD6Roll,
+    surprise_free_atk_loc_roll: lastD10Roll,
+    dark_magic_roll: lastD10Roll,
+    fear_test_roll: lastD100Roll,
     reaction_pending: lastD10Roll,
     monster_escape_kill_roll: lastD100Roll,
     monster_escape_block_roll: lastD100Roll,
@@ -1351,12 +1615,23 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     adventurer_damage_roll: lastD6Roll,
     adventurer_mighty_blow_roll: lastD6Roll,
     adventurer_hit_location_roll: lastD10Roll,
+    resurrection_check: lastD10Roll,
     monster_attack_roll: lastD100Roll,
     monster_damage_roll: lastD6Roll,
     monster_hit_location_roll: lastD10Roll,
+    dazed_test_roll: lastD100Roll,
+    avoid_fire_roll: lastD100Roll,
+    avoid_freeze_roll: lastD100Roll,
+    avoid_web_roll: lastD100Roll,
   };
 
   const rollInstructionForPhase: Partial<Record<CombatPhase, string>> = {
+    surprise_test_roll: `Roll d100 — Surprise test (INT-10 = ${adventurer.characteristics.intelligence - 10})`,
+    surprise_free_atk_roll: "Roll d100 — Monster surprise attack",
+    surprise_free_atk_dmg_roll: "Roll d6 — Surprise damage",
+    surprise_free_atk_loc_roll: "Roll d10 — Surprise hit location",
+    dark_magic_roll: "Roll d10 — Dark Magic spell",
+    fear_test_roll: `Roll d100 — Fear test (INT-10 = ${adventurer.characteristics.intelligence - 10})`,
     reaction_pending: "Roll d10 — monster reaction",
     monster_escape_kill_roll: "Roll d100 — kill attempt",
     monster_escape_block_roll: "Roll d100 — block escape",
@@ -1365,12 +1640,23 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     adventurer_damage_roll: "Roll d6 — damage",
     adventurer_mighty_blow_roll: "Mighty Blow! Roll d6 — bonus damage",
     adventurer_hit_location_roll: "Roll d10 — hit location",
+    resurrection_check: "Roll d10 — Resurrection check",
     monster_attack_roll: "Roll d100 — monster attacks",
     monster_damage_roll: "Roll d6 — monster damage",
     monster_hit_location_roll: "Roll d10 — monster hit location",
+    dazed_test_roll: `Roll d100 — Dazed test (STR-15 = ${adventurer.characteristics.strength - 15})`,
+    avoid_fire_roll: `Roll d100 — Avoid Fire (DEX-5 = ${adventurer.characteristics.dexterity - 5})`,
+    avoid_freeze_roll: `Roll d100 — Avoid Freeze (DEX = ${adventurer.characteristics.dexterity})`,
+    avoid_web_roll: `Roll d100 — Avoid Web (DEX+20 = ${adventurer.characteristics.dexterity + 20})`,
   };
 
   const phaseHandlers: Partial<Record<CombatPhase, (r: number) => void>> = {
+    surprise_test_roll: handleSurpriseRoll,
+    surprise_free_atk_roll: handleSurpriseFreeAtkRoll,
+    surprise_free_atk_dmg_roll: handleSurpriseFreeAtkDmgRoll,
+    surprise_free_atk_loc_roll: handleSurpriseFreeAtkLocRoll,
+    dark_magic_roll: handleDarkMagicRoll,
+    fear_test_roll: handleFearRoll,
     reaction_pending: handleReactionRoll,
     monster_escape_kill_roll: handleKillRoll,
     monster_escape_block_roll: handleBlockRoll,
@@ -1379,9 +1665,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     adventurer_damage_roll: handleAdvDmgRoll,
     adventurer_mighty_blow_roll: handleMightyBlowRoll,
     adventurer_hit_location_roll: handleAdvLocRoll,
+    resurrection_check: handleResurrectionCheck,
     monster_attack_roll: handleMonAtkRoll,
     monster_damage_roll: handleMonDmgRoll,
     monster_hit_location_roll: handleMonLocRoll,
+    dazed_test_roll: handleDazedTestRoll,
+    avoid_fire_roll: handleAvoidFireRoll,
+    avoid_freeze_roll: handleAvoidFreezeRoll,
+    avoid_web_roll: handleAvoidWebRoll,
   };
 
   const currentRoll = rollForPhase[cs.phase] ?? null;
@@ -1402,7 +1693,21 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     monster_attack: "var(--health)",
     damage: "var(--health)",
     outcome: "var(--text-h)",
+    ability: "#9b59b6",
   };
+
+  // Active ability badges for current round
+  const activeBadges: string[] = [];
+  if (cs.darkMagicEffect === "dark_strike")   activeBadges.push("⚔️ Dark Strike (+20 AV)");
+  if (cs.darkMagicEffect === "shadowy_cloak") activeBadges.push("🌑 Shadowy Cloak (+4 DEF)");
+  if (cs.darkMagicEffect === "evil_touch")    activeBadges.push("💀 Evil Touch (+2 DMG)");
+  if (cs.darkMagicEffect === "drain_life")    activeBadges.push("🩸 Drain Life");
+  if (cs.fearFailed)                          activeBadges.push("😨 Feared (no attack)");
+  if (cs.webBlockedThisRound)                 activeBadges.push("🕸️ Web Bound");
+  if (cs.frozenDefPenalty > 0)                activeBadges.push(`❄️ Frozen (-${cs.frozenDefPenalty} DEF)`);
+  if (hasFly)    activeBadges.push("🦅 Fly (-10 ATK)");
+  if (hasPhase)  activeBadges.push("👻 Phase (-10 ATK)");
+  if (hasDeathTouch) activeBadges.push("💀 Death Touch (-2 DEF)");
 
   return (
     <div
@@ -1431,17 +1736,63 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         </span>
         <div style={{ display: "flex", gap: "1.5rem" }}>
           <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.85rem" }}>
-            You:{" "}
-            <strong style={{ color: "white" }}>
-              {Math.max(0, cs.adventurerHp)}/{maxAdvHp} HP
-            </strong>
+            You: <strong style={{ color: "white" }}>{Math.max(0, cs.adventurerHp)}/{maxAdvHp} HP</strong>
           </span>
           <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.85rem" }}>
-            {encounter.monster_name}:{" "}
-            <strong style={{ color: "white" }}>{monHpDisplay} HP</strong>
+            {encounter.monster_name}: <strong style={{ color: "white" }}>{monHpDisplay} HP</strong>
           </span>
         </div>
       </div>
+
+      {/* Active ability badges */}
+      {activeBadges.length > 0 && (
+        <div
+          style={{
+            padding: "0.4rem 0.75rem",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "0.4rem",
+            borderBottom: "1px solid var(--border-light)",
+            background: "rgba(155,89,182,0.05)",
+          }}
+        >
+          {activeBadges.map((b) => (
+            <span
+              key={b}
+              style={{
+                fontSize: "0.72rem",
+                padding: "2px 7px",
+                borderRadius: "10px",
+                background: "rgba(155,89,182,0.15)",
+                color: "#9b59b6",
+                fontWeight: 600,
+              }}
+            >
+              {b}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Status tracks */}
+      {(cs.diseasePips > 0 || cs.poisonPips > 0) && (
+        <div
+          style={{
+            padding: "0.3rem 0.75rem",
+            display: "flex",
+            gap: "1rem",
+            borderBottom: "1px solid var(--border-light)",
+            fontSize: "0.75rem",
+          }}
+        >
+          {cs.diseasePips > 0 && (
+            <span style={{ color: "#e67e22" }}>☣️ Disease Pips: {cs.diseasePips} (shade on Adventure Sheet)</span>
+          )}
+          {cs.poisonPips > 0 && (
+            <span style={{ color: "#27ae60" }}>🐍 Poison Pips: {cs.poisonPips} (shade on Adventure Sheet)</span>
+          )}
+        </div>
+      )}
 
       {/* Log */}
       <div
@@ -1467,15 +1818,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               color: logColors[e.type] ?? "var(--text-h)",
             }}
           >
-            <span
-              style={{
-                color: "var(--text-secondary)",
-                fontSize: "0.7rem",
-                marginRight: "6px",
-              }}
-            >
-              R{e.round}
-            </span>
+            <span style={{ color: "var(--text-secondary)", fontSize: "0.7rem", marginRight: "6px" }}>R{e.round}</span>
             {e.message}
           </div>
         ))}
@@ -1488,47 +1831,25 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Roll prompt */}
           {instruction && (
             <div style={{ marginBottom: "0.5rem" }}>
-              <div
-                style={{
-                  fontSize: "0.85rem",
-                  fontWeight: 600,
-                  color: "var(--text-h)",
-                  marginBottom: "0.4rem",
-                }}
-              >
+              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-h)", marginBottom: "0.4rem" }}>
                 {instruction}
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.75rem",
-                }}
-              >
+              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                 <span
                   style={{
                     fontSize: "0.85rem",
-                    color:
-                      currentRoll !== null
-                        ? "var(--accent)"
-                        : "var(--text-secondary)",
+                    color: currentRoll !== null ? "var(--accent)" : "var(--text-secondary)",
                     fontFamily: "var(--mono)",
                     fontWeight: 600,
                   }}
                 >
-                  {currentRoll !== null
-                    ? `Last roll: ${currentRoll}`
-                    : "No roll yet — use dice roller"}
+                  {currentRoll !== null ? `Last roll: ${currentRoll}` : "No roll yet — use dice roller"}
                 </span>
                 <button
                   className="game-button primary"
                   style={{ fontSize: "0.8rem", padding: "4px 12px" }}
                   disabled={currentRoll === null}
-                  onClick={() =>
-                    rollHandler &&
-                    currentRoll !== null &&
-                    rollHandler(currentRoll)
-                  }
+                  onClick={() => rollHandler && currentRoll !== null && rollHandler(currentRoll)}
                 >
                   Use This Roll
                 </button>
@@ -1539,38 +1860,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Monster escape decision */}
           {cs.phase === "monster_escape_decision" && (
             <div>
-              <div
-                style={{
-                  fontSize: "0.85rem",
-                  fontWeight: 600,
-                  color: "var(--health)",
-                  marginBottom: "0.5rem",
-                }}
-              >
+              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--health)", marginBottom: "0.5rem" }}>
                 {encounter.monster_name} is attempting to escape!
               </div>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                <button
-                  className="game-button"
-                  style={{ fontSize: "0.8rem" }}
-                  onClick={handleEscapeAllow}
-                >
-                  Allow Escape
-                </button>
-                <button
-                  className="game-button primary"
-                  style={{ fontSize: "0.8rem" }}
-                  onClick={handleEscapeKillChoice}
-                >
-                  Attempt Kill (d100)
-                </button>
-                <button
-                  className="game-button primary"
-                  style={{ fontSize: "0.8rem" }}
-                  onClick={handleEscapeBlockChoice}
-                >
-                  Block Escape (d100)
-                </button>
+                <button className="game-button" style={{ fontSize: "0.8rem" }} onClick={handleEscapeAllow}>Allow Escape</button>
+                <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={handleEscapeKillChoice}>Attempt Kill (d100)</button>
+                <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={handleEscapeBlockChoice}>Block Escape (d100)</button>
               </div>
             </div>
           )}
@@ -1578,30 +1874,19 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Adventurer escape decision */}
           {cs.phase === "adventurer_escape_decision" && (
             <div>
-              <div
-                style={{
-                  fontSize: "0.85rem",
-                  fontWeight: 600,
-                  marginBottom: "0.5rem",
-                }}
-              >
+              <div style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.5rem" }}>
                 Do you want to escape or fight?
+                {cs.fearFailed && <span style={{ color: "#9b59b6", marginLeft: "0.5rem" }}>(FEARED — attack forfeited if you fight)</span>}
               </div>
               <div style={{ display: "flex", gap: "0.5rem" }}>
-                <button
-                  className="game-button"
-                  style={{ fontSize: "0.8rem" }}
-                  onClick={() => handleAdvEscapeDecision(false)}
-                >
-                  Continue Fighting
+                <button className="game-button" style={{ fontSize: "0.8rem" }} onClick={() => handleAdvEscapeDecision(false)}>
+                  {cs.fearFailed ? "🏃 Cower (skip attack)" : "Continue Fighting"}
                 </button>
-                <button
-                  className="game-button primary"
-                  style={{ fontSize: "0.8rem" }}
-                  onClick={() => handleAdvEscapeDecision(true)}
-                >
-                  Attempt Escape (d100)
-                </button>
+                {!cs.webBlockedThisRound && (
+                  <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={() => handleAdvEscapeDecision(true)}>
+                    Attempt Escape (d100)
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1609,91 +1894,56 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {/* Action choice */}
           {cs.phase === "adventurer_action_choice" && (
             <div>
-              <div
-                style={{
-                  fontSize: "0.85rem",
-                  fontWeight: 600,
-                  marginBottom: "0.5rem",
-                }}
-              >
-                Choose your action:
-              </div>
+              <div style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: "0.5rem" }}>Choose your action:</div>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                <button
-                  className="game-button primary"
-                  style={{ fontSize: "0.8rem" }}
-                  onClick={handleAttackAction}
-                >
-                  ⚔️ Attack
-                </button>
+                {!cs.fearFailed && !cs.webBlockedThisRound && (
+                  <button className="game-button primary" style={{ fontSize: "0.8rem" }} onClick={handleAttackAction}>⚔️ Attack</button>
+                )}
                 {adventurer.belt_items.map((bi) => (
-                  <button
-                    key={bi.id}
-                    className="game-button"
-                    style={{ fontSize: "0.8rem" }}
-                    onClick={() => handleUseBeltItem(bi.item_name)}
-                  >
+                  <button key={bi.id} className="game-button" style={{ fontSize: "0.8rem" }} onClick={() => handleUseBeltItem(bi.item_name)}>
                     🎒 {bi.item_name} (d10 {bi.d10_range})
                   </button>
                 ))}
+                {(cs.fearFailed || cs.webBlockedThisRound) && (
+                  <span style={{ fontSize: "0.8rem", color: "#9b59b6", alignSelf: "center" }}>
+                    {cs.webBlockedThisRound ? "🕸️ Web-bound — attack forfeited" : "😨 Feared — attack forfeited"}
+                  </span>
+                )}
               </div>
             </div>
           )}
 
           {/* Damage deflection */}
-          {cs.phase === "damage_deflection" &&
-            cs.pendingMonFinalDmg !== null && (
-              <div>
-                <div
-                  style={{
-                    fontSize: "0.85rem",
-                    fontWeight: 600,
-                    color: "var(--health)",
-                    marginBottom: "0.4rem",
-                  }}
-                >
-                  Incoming: {cs.pendingMonFinalDmg} HP damage
-                  {cs.pendingMonHitLoc ? ` (${cs.pendingMonHitLoc})` : ""}
-                </div>
-                <div
-                  style={{
-                    fontSize: "0.78rem",
-                    color: "var(--text-secondary)",
-                    marginBottom: "0.5rem",
-                  }}
-                >
-                  Deflect to armor? Deflected damage → ½ rounded up = damage
-                  tracks on that piece.
-                </div>
-                <div
-                  style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}
-                >
-                  <button
-                    className="game-button"
-                    style={{ fontSize: "0.8rem" }}
-                    onClick={handleTakeDamage}
-                  >
-                    Take {cs.pendingMonFinalDmg} HP Damage
-                  </button>
-                  {getDeflectOptions(adventurer).map((opt) => {
-                    const tracks = Math.ceil(cs.pendingMonFinalDmg! / 2);
-                    const wouldDestroy =
-                      opt.currentTracks + tracks >= opt.maxTracks;
-                    return (
-                      <button
-                        key={opt.fieldKey}
-                        className="game-button primary"
-                        style={{ fontSize: "0.8rem" }}
-                        onClick={() => handleDeflect(opt)}
-                      >
-                        🛡️ {opt.name} (+{tracks} tracks, {opt.currentTracks}/
-                        {opt.maxTracks}){wouldDestroy ? " ⚠️" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
+          {cs.phase === "damage_deflection" && cs.pendingMonFinalDmg !== null && (
+            <div>
+              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--health)", marginBottom: "0.4rem" }}>
+                Incoming: {cs.pendingMonFinalDmg} HP damage{cs.pendingMonHitLoc ? ` (${cs.pendingMonHitLoc})` : ""}
               </div>
-            )}
+              <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.5rem" }}>
+                Deflect to armor? Deflected damage → ½ rounded up = damage tracks on that piece.
+                {hasDeathTouch && <span style={{ color: "#9b59b6" }}> ⚠️ Death Touch: armor has A0 — deflection costs tracks but doesn't reduce HP damage.</span>}
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button className="game-button" style={{ fontSize: "0.8rem" }} onClick={handleTakeDamage}>
+                  Take {cs.pendingMonFinalDmg} HP Damage
+                </button>
+                {getDeflectOptions(adventurer).map((opt) => {
+                  const tracks = Math.ceil(cs.pendingMonFinalDmg! / 2);
+                  const wouldDestroy = opt.currentTracks + tracks >= opt.maxTracks;
+                  return (
+                    <button
+                      key={opt.fieldKey}
+                      className="game-button primary"
+                      style={{ fontSize: "0.8rem" }}
+                      onClick={() => handleDeflect(opt)}
+                    >
+                      🛡️ {opt.name} (+{tracks} tracks, {opt.currentTracks}/{opt.maxTracks}){wouldDestroy ? " ⚠️" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1706,17 +1956,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             fontWeight: 700,
             fontSize: "1rem",
             color:
-              cs.outcome === "victory"
-                ? "var(--accent)"
-                : cs.outcome === "defeat"
-                  ? "var(--health)"
-                  : "var(--text-secondary)",
+              cs.outcome === "victory" ? "var(--accent)" :
+              cs.outcome === "defeat"  ? "var(--health)" :
+              "var(--text-secondary)",
           }}
         >
-          {cs.outcome === "victory" && "🎉 Victory!"}
-          {cs.outcome === "defeat" && "☠️ Defeated"}
-          {cs.outcome === "escaped" && "🏃 You escaped!"}
-          {cs.outcome === "monster_escaped" && "🏃 Monster escaped"}
+          {cs.outcome === "victory"          && "🎉 Victory!"}
+          {cs.outcome === "defeat"           && "☠️ Defeated"}
+          {cs.outcome === "escaped"          && "🏃 You escaped!"}
+          {cs.outcome === "monster_escaped"  && "🏃 Monster escaped"}
         </div>
       )}
     </div>

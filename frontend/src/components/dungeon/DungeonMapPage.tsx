@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dungeonMapsApi, mapAreasApi } from "@/api/maps";
-import { get } from "@/api/client";
+import { get, post } from "@/api/client";
 import { DungeonGrid } from "./DungeonGrid";
 import { TileRoller } from "./TileRoller";
 import { AreaDetailPanel } from "./AreaDetailPanel";
@@ -75,14 +75,71 @@ interface ItemsResult {
   damage_tracks?: number;
 }
 
+interface KillOption {
+  table: string;
+  modifier: number;
+}
+
+interface EncounterResult {
+  id: number;
+  d100_min: number;
+  d100_max: number;
+  monster_name: string;
+  attack_value: string;
+  defense_value: number;
+  damage_value: number;
+  health_points: string;
+  kill_options: KillOption[];
+  abilities: string;
+}
+
 interface DungeonMapPageProps {
   adventurerId: string;
   adventurer?: Adventurer;
   onAdventurerUpdate?: () => void;
+  /** Encounter modifier from active quests (sum of all active quest encounter_modifier values) */
+  encounterModifier?: number;
+  /** Called when the user wants to start combat from the dungeon encounter card */
+  onStartCombat?: (encounter: EncounterResult, roll: number) => void;
 }
 
-function getActionLogStorageKey(adventurerId: string): string {
-  return `actionLog-${adventurerId}`;
+// ── localStorage helpers ────────────────────────────────────────────────────
+
+/** Builds a namespaced localStorage key for this adventurer. */
+function dungeonStorageKey(suffix: string, adventurerId: string): string {
+  return `dungeon-${suffix}-${adventurerId}`;
+}
+
+/** Safely reads and JSON-parses a localStorage value, returning `fallback` on any error. */
+function readLocalStorage<T>(key: string, fallback: T): T {
+  try {
+    const stored = localStorage.getItem(key);
+    return stored ? (JSON.parse(stored) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Returns a setter that updates React state AND keeps localStorage in sync.
+ * Pass `null` to remove the key; any other value is JSON-serialised and stored.
+ */
+function makeLocalStorageSetter<T>(
+  key: string,
+  setState: React.Dispatch<React.SetStateAction<T | null>>,
+) {
+  return (value: T | null) => {
+    setState(value);
+    try {
+      if (value !== null) {
+        localStorage.setItem(key, JSON.stringify(value));
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
 }
 
 function addDungeonRollToActionLog(
@@ -90,7 +147,7 @@ function addDungeonRollToActionLog(
   message: string,
   type: ActionLogEntry["type"] = "roll",
 ) {
-  const key = getActionLogStorageKey(adventurerId);
+  const key = `actionLog-${adventurerId}`;
   try {
     const stored = localStorage.getItem(key);
     let log: ActionLogEntry[] = stored ? JSON.parse(stored) : [];
@@ -107,18 +164,12 @@ function addDungeonRollToActionLog(
   }
 }
 
-function getRollHistoryKey(adventurerId: string): string {
-  return `dungeon-rollHistory-${adventurerId}`;
-}
-
-function getLastD100RollKey(adventurerId: string): string {
-  return `dungeon-lastD100Roll-${adventurerId}`;
-}
-
 export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   adventurerId,
   adventurer,
   onAdventurerUpdate,
+  encounterModifier = 0,
+  onStartCombat,
 }) => {
   const queryClient = useQueryClient();
   const [activeMapId, setActiveMapId] = useState<number | null>(null);
@@ -128,76 +179,86 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   const [showNewMapForm, setShowNewMapForm] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
-  // Persistent roll history — survives page navigation
-  const [rollHistory, setRollHistory] = useState<RollHistoryEntry[]>(() => {
-    try {
-      const stored = localStorage.getItem(getRollHistoryKey(adventurerId));
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
-  });
+  // ── Persisted state (survives page navigation) ───────────────────────────
 
-  // Persist roll history to localStorage whenever it changes
+  const rollHistoryKey = dungeonStorageKey("rollHistory", adventurerId);
+  const lastD100Key = dungeonStorageKey("lastD100Roll", adventurerId);
+  const doorResultKey = dungeonStorageKey("doorResult", adventurerId);
+  const findResultKey = dungeonStorageKey("findResult", adventurerId);
+  const itemsResultKey = dungeonStorageKey("itemsResult", adventurerId);
+  const encounterResultKey = dungeonStorageKey("encounterResult", adventurerId);
+
+  const [rollHistory, setRollHistory] = useState<RollHistoryEntry[]>(() =>
+    readLocalStorage(rollHistoryKey, []),
+  );
+  const [lastD100Roll, setLastD100Roll] = useState<number | null>(() =>
+    readLocalStorage(lastD100Key, null),
+  );
+  const [doorResult, setDoorResult] = useState<DoorResult | null>(() =>
+    readLocalStorage(doorResultKey, null),
+  );
+  const [findResult, setFindResult] = useState<FindResult | null>(() =>
+    readLocalStorage(findResultKey, null),
+  );
+  const [itemsResult, setItemsResult] = useState<ItemsResult | null>(() =>
+    readLocalStorage(itemsResultKey, null),
+  );
+  const [encounterResult, setEncounterResult] =
+    useState<EncounterResult | null>(() =>
+      readLocalStorage(encounterResultKey, null),
+    );
+
+  // Setters that keep localStorage in sync
+  const persistDoorResult = makeLocalStorageSetter(
+    doorResultKey,
+    setDoorResult,
+  );
+  const persistFindResult = makeLocalStorageSetter(
+    findResultKey,
+    setFindResult,
+  );
+  const persistItemsResult = makeLocalStorageSetter(
+    itemsResultKey,
+    setItemsResult,
+  );
+  const persistEncounterResult = makeLocalStorageSetter(
+    encounterResultKey,
+    setEncounterResult,
+  );
+
+  const persistLastD100Roll = makeLocalStorageSetter(
+    lastD100Key,
+    setLastD100Roll,
+  );
+
   const persistRollHistory = (history: RollHistoryEntry[]) => {
     setRollHistory(history);
     try {
-      localStorage.setItem(
-        getRollHistoryKey(adventurerId),
-        JSON.stringify(history),
-      );
+      localStorage.setItem(rollHistoryKey, JSON.stringify(history));
     } catch {
       // ignore storage errors
     }
   };
-
-  // Persistent last d100 roll — survives page navigation
-  const [lastD100Roll, setLastD100Roll] = useState<number | null>(() => {
-    try {
-      const stored = localStorage.getItem(getLastD100RollKey(adventurerId));
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
 
   // Track effective result (raw roll + modifier) for door lookups
   const [effectiveD100Roll, setEffectiveD100Roll] = useState<number | null>(
     () => lastD100Roll,
   );
 
-  const persistLastD100Roll = (roll: number | null) => {
-    setLastD100Roll(roll);
-    try {
-      if (roll !== null) {
-        localStorage.setItem(
-          getLastD100RollKey(adventurerId),
-          JSON.stringify(roll),
-        );
-      } else {
-        localStorage.removeItem(getLastD100RollKey(adventurerId));
-      }
-    } catch {
-      // ignore storage errors
-    }
-  };
-
   const handleEffectiveResultChange = useCallback((effectiveResult: number) => {
     setEffectiveD100Roll(effectiveResult);
   }, []);
 
-  // Door lookup result
-  const [doorResult, setDoorResult] = useState<DoorResult | null>(null);
+  // ── Fetch state for table lookup buttons ─────────────────────────────────
+
   const [isFetchingDoor, setIsFetchingDoor] = useState(false);
   const [doorError, setDoorError] = useState<string | null>(null);
-  // Find lookup result
-  const [findResult, setFindResult] = useState<FindResult | null>(null);
   const [isFetchingFind, setIsFetchingFind] = useState(false);
   const [findError, setFindError] = useState<string | null>(null);
-  // Items lookup result
-  const [itemsResult, setItemsResult] = useState<ItemsResult | null>(null);
   const [isFetchingItems, setIsFetchingItems] = useState(false);
   const [itemsError, setItemsError] = useState<string | null>(null);
+  const [isFetchingEncounter, setIsFetchingEncounter] = useState(false);
+  const [encounterError, setEncounterError] = useState<string | null>(null);
 
   const { data: maps = [], isLoading: mapsLoading } = useQuery({
     queryKey: ["dungeon-maps", adventurerId],
@@ -317,9 +378,13 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       "roll",
     );
 
-    // Track the last d100 roll
+    // Track the last d100 roll and clear previous card results
     if (dieType === "d100") {
       persistLastD100Roll(result);
+      persistDoorResult(null);
+      persistFindResult(null);
+      persistItemsResult(null);
+      persistEncounterResult(null);
     }
 
     // Build the history entry — use raw tens/ones digits passed from DiceRollerPanel
@@ -351,80 +416,135 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     persistRollHistory(updated);
   };
 
-  const handleGetDoor = async () => {
-    const rollToUse = effectiveD100Roll ?? lastD100Roll;
-    if (rollToUse === null) return;
-    setIsFetchingDoor(true);
-    setDoorError(null);
-    setDoorResult(null);
+  /**
+   * Shared fetch flow for all four d100 table lookups.
+   * Clears the previous result, hits the API, persists the new result, and
+   * logs to the action log — all in one place.
+   */
+  async function handleTableLookup<T>(opts: {
+    roll: number;
+    endpoint: string;
+    setFetching: (v: boolean) => void;
+    setError: (v: string | null) => void;
+    persist: (v: T | null) => void;
+    logMessage: (result: T) => string;
+    fallbackError: string;
+  }) {
+    const {
+      roll,
+      endpoint,
+      setFetching,
+      setError,
+      persist,
+      logMessage,
+      fallbackError,
+    } = opts;
+    setFetching(true);
+    setError(null);
+    persist(null);
     try {
-      const door = await get<DoorResult>(`/doors/roll/${rollToUse}`);
-      setDoorResult(door);
-      addDungeonRollToActionLog(
-        adventurerId,
-        `Door: ${door.code} — ${door.description} (roll ${rollToUse})`,
-        "info",
-      );
+      const result = await get<T>(endpoint);
+      persist(result);
+      addDungeonRollToActionLog(adventurerId, logMessage(result), "info");
     } catch (err: unknown) {
       const apiErr = err as { message?: string; detail?: string };
-      const msg = apiErr.detail ?? apiErr.message ?? "Failed to fetch door";
-      setDoorError(msg);
+      const msg = apiErr.detail ?? apiErr.message ?? fallbackError;
+      setError(msg);
       addDungeonRollToActionLog(adventurerId, msg, "error");
     } finally {
-      setIsFetchingDoor(false);
+      setFetching(false);
     }
+  }
+
+  const handleGetDoor = () => {
+    const roll = effectiveD100Roll ?? lastD100Roll;
+    if (roll === null) return;
+    handleTableLookup<DoorResult>({
+      roll,
+      endpoint: `/doors/roll/${roll}`,
+      setFetching: setIsFetchingDoor,
+      setError: setDoorError,
+      persist: persistDoorResult,
+      logMessage: (d) => `Door: ${d.code} — ${d.description} (roll ${roll})`,
+      fallbackError: "Failed to fetch door",
+    });
   };
 
-  const handleGetFind = async () => {
-    const rollToUse = effectiveD100Roll ?? lastD100Roll;
-    if (rollToUse === null) return;
-
-    const modifiedRoll = Math.min(100, Math.max(1, rollToUse + findModifier));
-
-    setIsFetchingFind(true);
-    setFindError(null);
-    setFindResult(null);
-    try {
-      const result = await get<FindResult>(`/find/roll/${modifiedRoll}`);
-      setFindResult(result);
-      addDungeonRollToActionLog(
-        adventurerId,
-        `Find: ${result.details} (roll ${rollToUse}${findModifier !== 0 ? ` + ${findModifier} = ${modifiedRoll}` : ""})`,
-        "info",
-      );
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; detail?: string };
-      const msg =
-        apiErr.detail ?? apiErr.message ?? "Failed to fetch find result";
-      setFindError(msg);
-      addDungeonRollToActionLog(adventurerId, msg, "error");
-    } finally {
-      setIsFetchingFind(false);
-    }
+  const handleGetFind = () => {
+    const roll = effectiveD100Roll ?? lastD100Roll;
+    if (roll === null) return;
+    const modifiedRoll = Math.min(100, Math.max(1, roll + findModifier));
+    handleTableLookup<FindResult>({
+      roll,
+      endpoint: `/find/roll/${modifiedRoll}`,
+      setFetching: setIsFetchingFind,
+      setError: setFindError,
+      persist: persistFindResult,
+      logMessage: (r) =>
+        `Find: ${r.details} (roll ${roll}${findModifier !== 0 ? ` + ${findModifier} = ${modifiedRoll}` : ""})`,
+      fallbackError: "Failed to fetch find result",
+    });
   };
 
-  const handleGetItems = async () => {
-    const rollToUse = effectiveD100Roll ?? lastD100Roll;
-    if (rollToUse === null) return;
-    setIsFetchingItems(true);
-    setItemsError(null);
-    setItemsResult(null);
+  const handleGetItems = () => {
+    const roll = effectiveD100Roll ?? lastD100Roll;
+    if (roll === null) return;
+    handleTableLookup<ItemsResult>({
+      roll,
+      endpoint: `/items/roll/${roll}`,
+      setFetching: setIsFetchingItems,
+      setError: setItemsError,
+      persist: persistItemsResult,
+      logMessage: (r) => `Items: ${r.name} — ${r.description} (roll ${roll})`,
+      fallbackError: "Failed to fetch items result",
+    });
+  };
+
+  const handleGetEncounter = () => {
+    const roll = effectiveD100Roll ?? lastD100Roll;
+    if (roll === null) return;
+    // Apply the encounter modifier from active quests
+    const adjustedRoll = Math.min(100, Math.max(1, roll + encounterModifier));
+    handleTableLookup<EncounterResult>({
+      roll,
+      endpoint: `/encounters/roll/${adjustedRoll}`,
+      setFetching: setIsFetchingEncounter,
+      setError: setEncounterError,
+      persist: persistEncounterResult,
+      logMessage: (r) => {
+        const modStr =
+          encounterModifier !== 0
+            ? ` ${encounterModifier >= 0 ? "+" : ""}${encounterModifier} = ${adjustedRoll}`
+            : "";
+        return `Encounter: ${r.monster_name} (roll ${roll}${modStr})`;
+      },
+      fallbackError: "Failed to fetch encounter",
+    });
+  };
+
+  // ── Combat button handler ────────────────────────────────────────────────
+
+  const [isStartingCombat, setIsStartingCombat] = useState(false);
+  const [combatStartError, setCombatStartError] = useState<string | null>(null);
+
+  const handleStartCombat = async () => {
+    const roll = effectiveD100Roll ?? lastD100Roll;
+    if (roll === null || !encounterResult) return;
+
+    setIsStartingCombat(true);
+    setCombatStartError(null);
+
     try {
-      const result = await get<ItemsResult>(`/items/roll/${rollToUse}`);
-      setItemsResult(result);
-      addDungeonRollToActionLog(
-        adventurerId,
-        `Items: ${result.name} — ${result.description} (roll ${rollToUse})`,
-        "info",
-      );
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; detail?: string };
-      const msg =
-        apiErr.detail ?? apiErr.message ?? "Failed to fetch items result";
-      setItemsError(msg);
-      addDungeonRollToActionLog(adventurerId, msg, "error");
+      // Log the encounter to the combat track
+      await post(`/adventurers/${adventurerId}/combat-track`, {
+        d100_roll: roll,
+      });
+      // Notify GameHub to switch to gameplay tab with this encounter
+      onStartCombat?.(encounterResult, roll);
+    } catch {
+      setCombatStartError("Failed to start combat. Please try again.");
     } finally {
-      setIsFetchingItems(false);
+      setIsStartingCombat(false);
     }
   };
 
@@ -542,6 +662,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             onDoorCodeApplied={() => setDoorResult(null)}
             adventurerId={adventurerId}
             onAdventurerUpdate={onAdventurerUpdate}
+            onAreaUpdate={(updatedArea) => setSelectedArea(updatedArea)}
           />
         )}
       </div>
@@ -633,10 +754,11 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           }}
           onRollComplete={handleRollComplete}
           externalRollHistory={rollHistory}
+          onClearHistory={() => persistRollHistory([])}
           onEffectiveResultChange={handleEffectiveResultChange}
         />
 
-        {/* Door lookup button, Find lookup button, Items lookup button & result */}
+        {/* Door lookup button, Find lookup button, Items lookup button, Encounter lookup button & result */}
         {rollHistory.some((r) => r.dieType === "d100") && (
           <div className="door-lookup-section">
             <div className="door-lookup-header">
@@ -681,6 +803,21 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 >
                   {isFetchingItems ? "..." : "📦 Items"}
                 </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={handleGetEncounter}
+                  disabled={!hasRecentRoll || isFetchingEncounter}
+                  title={
+                    hasRecentRoll
+                      ? `Encounter for roll ${lastD100Roll}${encounterModifier !== 0 ? ` (Enc Mod: ${encounterModifier >= 0 ? "+" : ""}${encounterModifier})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingEncounter
+                    ? "..."
+                    : `⚔️ Encounter${encounterModifier !== 0 ? ` (${encounterModifier >= 0 ? "+" : ""}${encounterModifier})` : ""}`}
+                </button>
               </div>
             </div>
 
@@ -703,10 +840,31 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                     Find <strong>No modifier</strong>
                   </>
                 )}
+                {encounterModifier !== 0 && (
+                  <>
+                    {" "}
+                    | Enc{" "}
+                    <strong>
+                      {encounterModifier >= 0 ? "+" : ""}
+                      {encounterModifier}
+                    </strong>
+                  </>
+                )}
               </div>
             ) : (
               <div className="find-modifier-hint find-modifier-unset">
-                No tile placed yet — Find table has no modifier
+                {encounterModifier !== 0 ? (
+                  <>
+                    Enc Mod:{" "}
+                    <strong>
+                      {encounterModifier >= 0 ? "+" : ""}
+                      {encounterModifier}
+                    </strong>{" "}
+                    — No tile placed yet
+                  </>
+                ) : (
+                  "No tile placed yet — Find table has no modifier"
+                )}
               </div>
             )}
 
@@ -735,6 +893,94 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 <div className="door-result-desc">{itemsResult.name}</div>
                 <div className="door-result-desc">
                   {itemsResult.description}
+                </div>
+              </div>
+            )}
+
+            {encounterError && (
+              <div className="door-error-msg">{encounterError}</div>
+            )}
+            {encounterResult && (
+              <div className="encounter-card">
+                <div className="encounter-card-header">
+                  <span className="encounter-card-monster">
+                    {encounterResult.monster_name}
+                  </span>
+                  <span className="encounter-card-abilities">
+                    {encounterResult.abilities}
+                  </span>
+                </div>
+                <div className="encounter-card-stats">
+                  <div className="encounter-stat">
+                    <span className="encounter-stat-label">ATK</span>
+                    <span className="encounter-stat-value">
+                      {encounterResult.attack_value}
+                    </span>
+                  </div>
+                  <div className="encounter-stat">
+                    <span className="encounter-stat-label">DEF</span>
+                    <span className="encounter-stat-value">
+                      {encounterResult.defense_value}
+                    </span>
+                  </div>
+                  <div className="encounter-stat">
+                    <span className="encounter-stat-label">DMG</span>
+                    <span className="encounter-stat-value">
+                      {encounterResult.damage_value}
+                    </span>
+                  </div>
+                  <div className="encounter-stat">
+                    <span className="encounter-stat-label">HP</span>
+                    <span className="encounter-stat-value">
+                      {encounterResult.health_points}
+                    </span>
+                  </div>
+                </div>
+                {encounterResult.kill_options.length > 0 && (
+                  <div className="encounter-card-kill-options">
+                    <span className="encounter-card-kill-label">
+                      Kill Options:
+                    </span>
+                    <div className="encounter-card-kill-list">
+                      {encounterResult.kill_options.map((ko, idx) => (
+                        <span key={idx} className="encounter-kill-option">
+                          {ko.table}
+                          {ko.modifier !== 0
+                            ? ` (${ko.modifier >= 0 ? "+" : ""}${ko.modifier})`
+                            : ""}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="encounter-card-roll-line">
+                  {(() => {
+                    const roll = effectiveD100Roll ?? lastD100Roll ?? 0;
+                    const adjustedRoll = Math.min(
+                      100,
+                      Math.max(1, roll + encounterModifier),
+                    );
+                    return `Roll ${roll}${encounterModifier !== 0 ? ` ${encounterModifier >= 0 ? "+" : ""}${encounterModifier} = ${adjustedRoll}` : ""} (range ${encounterResult.d100_min}-${encounterResult.d100_max})`;
+                  })()}
+                </div>
+
+                {/* Combat button */}
+                <div className="encounter-card-combat-btn-row">
+                  {combatStartError && (
+                    <div className="door-error-msg">{combatStartError}</div>
+                  )}
+                  <button
+                    className="game-button combat-start-btn"
+                    onClick={handleStartCombat}
+                    disabled={isStartingCombat || !onStartCombat}
+                    title={
+                      onStartCombat
+                        ? "Move to Game Play and start combat"
+                        : "Combat not available"
+                    }
+                  >
+                    {isStartingCombat ? "Starting Combat..." : "⚔️ Combat"}
+                  </button>
                 </div>
               </div>
             )}

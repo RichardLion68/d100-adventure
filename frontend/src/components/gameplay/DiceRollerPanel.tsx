@@ -26,6 +26,7 @@ interface DiceRollerPanelProps {
     onesDigit?: number,
   ) => void;
   externalRollHistory?: RollHistoryEntry[];
+  onClearHistory?: () => void;
   onEffectiveResultChange?: (effectiveResult: number) => void;
   onModifierChange?: (modifier: number, mode: "add" | "subtract") => void;
 }
@@ -76,6 +77,7 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
   onFateUpdated,
   onRollComplete,
   externalRollHistory,
+  onClearHistory,
   onEffectiveResultChange,
   onModifierChange,
 }) => {
@@ -661,7 +663,18 @@ export const DiceRollerPanel: React.FC<DiceRollerPanelProps> = ({
       {/* Roll history */}
       {displayedHistory.length > 0 && (
         <div className="roll-history">
-          <h4>Recent Rolls</h4>
+          <div className="roll-history-header">
+            <h4>Recent Rolls</h4>
+            {onClearHistory && (
+              <button
+                className="clear-history-btn"
+                onClick={onClearHistory}
+                title="Clear roll history"
+              >
+                Clear
+              </button>
+            )}
+          </div>
           <div className="history-list">
             {displayedHistory.map((roll, idx) => (
               <div key={idx} className="history-item">

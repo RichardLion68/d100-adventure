@@ -199,12 +199,21 @@ interface GamePlayPageProps {
   adventurer: Adventurer;
   onAdventurerUpdate: () => void;
   encounterModifier?: number;
+  /** When set, the GamePlayPage will auto-start combat with this encounter (from dungeon) */
+  pendingCombatFromDungeon?: {
+    encounter: EncounterResult;
+    roll: number;
+  } | null;
+  /** Called after the pending dungeon combat has been fully processed */
+  onClearPendingCombatFromDungeon?: () => void;
 }
 
 export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   adventurer,
   onAdventurerUpdate,
   encounterModifier = 0,
+  pendingCombatFromDungeon,
+  onClearPendingCombatFromDungeon,
 }) => {
   const storagePrefix = `gameplay-${adventurer.id}`;
 
@@ -706,7 +715,11 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       }
       // Show the end-of-combat modal (action log entry written on dismiss)
       setCombatEndData({
-        outcome: outcome as "victory" | "defeat" | "escaped" | "monster_escaped",
+        outcome: outcome as
+          | "victory"
+          | "defeat"
+          | "escaped"
+          | "monster_escaped",
         monsterName,
         killOptions: outcome === "victory" ? killOptions : [],
       });
@@ -723,6 +736,26 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     [addActionLogEntry, onAdventurerUpdate],
   );
   const hasRecentRoll = effectiveD100Roll !== null;
+
+  // ── Handle pending combat from Dungeon Map ──────────────────────────────
+  useEffect(() => {
+    if (!pendingCombatFromDungeon) return;
+
+    const { encounter, roll } = pendingCombatFromDungeon;
+
+    // Set the d100 roll and start combat
+    setLastD100Roll(roll);
+    setActiveCombatEncounter(encounter);
+    setIsCombatActive(true);
+    addActionLogEntry(
+      `⚔️ Combat started against ${encounter.monster_name} (from dungeon, roll ${roll})`,
+      "info",
+    );
+
+    onAdventurerUpdate();
+    onClearPendingCombatFromDungeon?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCombatFromDungeon]);
 
   const handleEffectiveResultChange = useCallback((effectiveResult: number) => {
     setEffectiveD100Roll(effectiveResult);

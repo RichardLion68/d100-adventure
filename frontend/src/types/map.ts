@@ -33,6 +33,7 @@ export interface MapArea {
   encounter_escaped: boolean | null;
   feature_ref: string | null;
   feature_used: boolean | null;
+  find_ref: string | null;
   notes: string | null;
   doors: MapAreaDoor[];
 }
@@ -68,6 +69,7 @@ export interface UpdateAreaRequest {
   encounter_escaped?: boolean | null;
   feature_ref?: string | null;
   feature_used?: boolean | null;
+  find_ref?: string | null;
   notes?: string | null;
 }
 
