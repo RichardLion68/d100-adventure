@@ -63,6 +63,7 @@ def init_db():
     from data.seed_data.parts_3 import seed_parts_3
     from data.seed_data.parts_4 import seed_parts_4
     from data.seed_data.legends import seed_legends
+    from data.seed_data.geographic import seed_geographic
 
     seed_armor()
     seed_weapons()
@@ -83,3 +84,4 @@ def init_db():
     seed_parts_3()
     seed_parts_4()
     seed_legends()
+    seed_geographic()

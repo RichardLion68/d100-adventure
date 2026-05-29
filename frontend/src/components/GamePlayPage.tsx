@@ -138,6 +138,11 @@ interface Adventurer {
     health_points: number;
     health_points_adjusted: number;
     mighty_blow_enabled?: boolean;
+    perfect_aim_enabled?: boolean;
+    spell_caster_enabled?: boolean;
+    strength_experience_tracks?: number;
+    dexterity_experience_tracks?: number;
+    intelligence_experience_tracks?: number;
   };
   strength: number;
   dexterity: number;
@@ -168,7 +173,7 @@ interface Adventurer {
     item_name: string;
     d10_range: string;
   }>;
-  skills: Array<{ skill: string; rank: number }>;
+  skills: Array<{ skill: string; rank: number; experience_tracks?: number }>;
   equipment_backpack?: Array<{
     id: string;
     slot: number;

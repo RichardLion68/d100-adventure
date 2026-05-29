@@ -102,6 +102,8 @@ interface CombatState {
   surpriseDone: boolean;
   monsterAttacksRemaining: number;
   pendingNat1: boolean;           // whether the last monster d6 roll was a nat 1
+  pendingXP: PendingXP | null;    // XP opportunity from a ≤10 natural roll
+  xpSkillAlloc: Record<string, number>; // tokens allocated to each skill (for pick-and-click UI)
 }
 
 interface ArmorItem {
@@ -127,7 +129,13 @@ interface Adventurer {
     dexterity: number;
     intelligence: number;
     mighty_blow_enabled?: boolean;
+    perfect_aim_enabled?: boolean;
+    spell_caster_enabled?: boolean;
+    strength_experience_tracks?: number;
+    dexterity_experience_tracks?: number;
+    intelligence_experience_tracks?: number;
   };
+  skills?: Array<{ skill: string; rank: number; experience_tracks?: number }>;
   armor_head?: ArmorItem;
   armor_back?: ArmorItem;
   armor_torso?: ArmorItem;
@@ -160,6 +168,31 @@ interface EncounterResult {
   health_points: string;
   abilities: string;
 }
+
+// ---------------------------------------------------------------------------
+// Experience XP types
+// ---------------------------------------------------------------------------
+
+/** One XP opportunity created when a d100 test rolls ≤ 10. */
+interface PendingXP {
+  /** Which characteristic was being tested */
+  characteristic: "strength" | "dexterity" | "intelligence";
+  /** Current pip count on that characteristic's track (0-10) */
+  charTracks: number;
+  /** True if this characteristic is the primary (mighty_blow/perfect_aim/spell_caster enabled)
+   *  → pips are doubled for that characteristic */
+  charStarShaded: boolean;
+  /** Assisted skills available for this test */
+  skills: Array<{
+    name: string;
+    tracks: number;       // current pip count (0-10)
+    starShaded: boolean;  // rank > 0 → pips are doubled for this skill
+  }>;
+}
+
+const XP_PIPS_PER_TRACK = 10;
+const CHAR_MAX_VALUE    = 80;
+const SKILL_MAX_VALUE   = 20;
 
 export interface CombatPanelProps {
   adventurer: Adventurer;
@@ -327,6 +360,71 @@ function logEntry(
 }
 
 // ---------------------------------------------------------------------------
+// XP helpers
+// ---------------------------------------------------------------------------
+
+/** Map a characteristic to its "star shaded" flag (primary characteristic ability) */
+function charStarShaded(
+  char: "strength" | "dexterity" | "intelligence",
+  adv: Adventurer,
+): boolean {
+  if (char === "strength")     return adv.characteristics.mighty_blow_enabled  ?? false;
+  if (char === "dexterity")    return adv.characteristics.perfect_aim_enabled   ?? false;
+  if (char === "intelligence") return adv.characteristics.spell_caster_enabled  ?? false;
+  return false;
+}
+
+/** Current experience track pips for a characteristic */
+function charTracks(
+  char: "strength" | "dexterity" | "intelligence",
+  adv: Adventurer,
+): number {
+  if (char === "strength")     return adv.characteristics.strength_experience_tracks     ?? 0;
+  if (char === "dexterity")    return adv.characteristics.dexterity_experience_tracks    ?? 0;
+  if (char === "intelligence") return adv.characteristics.intelligence_experience_tracks ?? 0;
+  return 0;
+}
+
+/** Current value of a characteristic */
+function charValue(
+  char: "strength" | "dexterity" | "intelligence",
+  adv: Adventurer,
+): number {
+  return adv.characteristics[char] ?? 0;
+}
+
+/**
+ * Build a PendingXP object if the natural roll ≤ 10.
+ * Returns null if the roll doesn't qualify.
+ */
+function buildPendingXP(
+  roll: number,
+  characteristic: "strength" | "dexterity" | "intelligence",
+  skillNames: string[],
+  adv: Adventurer,
+): PendingXP | null {
+  if (roll > 10) return null;
+  const skills = skillNames
+    .map((name) => {
+      const s = adv.skills?.find(
+        (sk) => sk.skill.toLowerCase() === name.toLowerCase(),
+      );
+      // Skills not in adventurer's list are still shown but with 0 tracks/rank
+      return {
+        name,
+        tracks: s?.experience_tracks ?? 0,
+        starShaded: (s?.rank ?? 0) > 0,
+      };
+    });
+  return {
+    characteristic,
+    charTracks: charTracks(characteristic, adv),
+    charStarShaded: charStarShaded(characteristic, adv),
+    skills,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
@@ -438,6 +536,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       surpriseDone: false,
       monsterAttacksRemaining: attacksCount,
       pendingNat1: false,
+      pendingXP: null,
+      xpSkillAlloc: {},
     };
   };
 
@@ -540,9 +640,11 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleSurpriseRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.intelligence - 10;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "intelligence", ["Aware"], adventurer);
     setCs((prev) => {
       const logs: CombatLogEntry[] = [
         logEntry(prev.round, `🎲 Surprise test: ${roll} vs INT-10 (${thr}) — ${ok ? "✓ AWARE" : "✗ SURPRISED!"}`, "ability"),
+        ...(xp ? [logEntry(prev.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
       ];
       if (ok) {
         const nextPhase = hasDarkMagic ? "dark_magic_roll" : hasFear ? "fear_test_roll" : "reaction_pending";
@@ -554,12 +656,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         } else {
           logs.push(logEntry(prev.round, `Roll a d10 to check ${encounter.monster_name}'s reaction.`));
         }
-        return { ...prev, surpriseDone: true, phase: nextPhase, log: [...prev.log, ...logs] };
+        return { ...prev, surpriseDone: true, phase: nextPhase, pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] };
       }
       logs.push(logEntry(prev.round, `⚠️ ${encounter.monster_name} gets a free attack before the round begins!`, "ability"));
       const target = monsterAtkBase + (hasPack ? Math.max(0, prev.monsterHpList.filter(hp => hp > 0).length - 1) * 5 : 0);
       logs.push(logEntry(prev.round, `Roll d100 for monster's free surprise attack. Target: ${target}.`, "monster_attack"));
-      return { ...prev, surpriseDone: true, phase: "surprise_free_atk_roll", log: [...prev.log, ...logs] };
+      return { ...prev, surpriseDone: true, phase: "surprise_free_atk_roll", pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] };
     });
   }, [adventurer.characteristics.intelligence, hasDarkMagic, hasFear, encounter.monster_name, monsterAtkBase, hasPack]);
 
@@ -700,8 +802,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleFearRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.intelligence - 10;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "intelligence", ["Bravery"], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Fear test: ${roll} vs INT-10 (${thr}) — ${ok ? "✓ BRAVE" : "✗ FEARED!"}`, "ability"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     const nextPhase = phaseAfterFear();
     if (!ok) {
@@ -712,9 +816,11 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       ...prev,
       phase: nextPhase,
       fearFailed: !ok,
+      pendingXP: xp,
+      xpSkillAlloc: {},
       log: [...prev.log, ...logs],
     }));
-  }, [cs.round, adventurer.characteristics.intelligence, encounter.monster_name]);
+  }, [cs.round, adventurer, encounter.monster_name]);
 
   // ---------------------------------------------------------------------------
   // 3. Monster reaction
@@ -822,12 +928,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const handleKillRoll = useCallback((roll: number) => {
     const hit = roll <= advAtk;
+    const primaryChar = adventurer.characteristics.primary_characteristic;
+    const xp = buildPendingXP(roll, primaryChar, [], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Kill attempt: ${roll} vs ${advAtk} — ${hit ? "✓ HIT" : "✗ MISS"}`, "escape"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     if (!hit) {
       logs.push(logEntry(cs.round, `Missed — ${encounter.monster_name} escapes.`, "outcome"));
-      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", log: [...prev.log, ...logs] }));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] }));
       onCombatEnd("monster_escaped", encounter.monster_name);
       return;
     }
@@ -838,20 +947,22 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     const { updatedHp, allDead, summary } = applyDmgToMonsters(dmg, cs.monsterHpList, hasPack);
     if (allDead) {
       logs.push(logEntry(cs.round, `🎉 Victory! Slew ${encounter.monster_name} before it escaped!`, "outcome"));
-      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "victory", monsterHpList: updatedHp, log: [...prev.log, ...logs] }));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "victory", monsterHpList: updatedHp, pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] }));
       onCombatEnd("victory", encounter.monster_name);
     } else {
       logs.push(logEntry(cs.round, `Wounded but not dead (HP: ${summary}) — ${encounter.monster_name} escapes.`, "outcome"));
-      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", monsterHpList: updatedHp, log: [...prev.log, ...logs] }));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "monster_escaped", monsterHpList: updatedHp, pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] }));
       onCombatEnd("monster_escaped", encounter.monster_name);
     }
-  }, [cs.round, cs.monsterHpList, cs.darkMagicEffect, advAtk, advWpnDmg, encounter, hasPack, onCombatEnd]);
+  }, [cs.round, cs.monsterHpList, cs.darkMagicEffect, advAtk, advWpnDmg, encounter, hasPack, onCombatEnd, adventurer]);
 
   const handleBlockRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.strength - 10;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "strength", [], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Block escape: ${roll} vs STR-10 (${thr}) — ${ok ? "✓ BLOCKED" : "✗ FAILED"}`, "escape"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     if (!ok) {
       logs.push(logEntry(cs.round, `Block failed — ${encounter.monster_name} escapes.`, "outcome"));
@@ -861,8 +972,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     }
     logs.push(logEntry(cs.round, `Blocked! ${encounter.monster_name} must keep fighting but gets no attack this round.`, "escape"));
     logs.push(logEntry(cs.round, `Choose your action.`, "system"));
-    setCs((prev) => ({ ...prev, phase: "adventurer_action_choice", monsterBlockedThisRound: true, log: [...prev.log, ...logs] }));
-  }, [cs.round, adventurer.characteristics.strength, encounter.monster_name, onCombatEnd]);
+    setCs((prev) => ({ ...prev, phase: "adventurer_action_choice", monsterBlockedThisRound: true, pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] }));
+  }, [cs.round, adventurer, encounter.monster_name, onCombatEnd]);
 
   // ---------------------------------------------------------------------------
   // 5. Adventurer escape decision
@@ -896,19 +1007,21 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAdvEscapeRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.dexterity - 10;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "dexterity", ["Escape", "Dodge"], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Escape: ${roll} vs DEX-10 (${thr}) — ${ok ? "✓ ESCAPED" : "✗ FAILED (-2 HP, monster attacks)"}`, "escape"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     if (ok) {
       logs.push(logEntry(cs.round, `🏃 You escaped! ${encounter.monster_name} returned to the area.`, "outcome"));
-      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "escaped", log: [...prev.log, ...logs] }));
+      setCs((prev) => ({ ...prev, phase: "combat_over", outcome: "escaped", pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] }));
       onCombatEnd("escaped", encounter.monster_name);
       return;
     }
     const newHp = cs.adventurerHp - 2;
     patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -2 }).then(onAdventurerUpdate).catch(() => {});
     setCs((prev) => {
-      return startMonsterAttack({ ...prev, adventurerHp: newHp }, [
+      return startMonsterAttack({ ...prev, adventurerHp: newHp, pendingXP: xp, xpSkillAlloc: {} }, [
         ...logs,
         logEntry(prev.round, `You lose 2 HP (now ${newHp}). ${encounter.monster_name} attacks.`, "escape"),
       ]);
@@ -944,15 +1057,18 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
   const handleAdvAtkRoll = useCallback((roll: number) => {
     const hit = roll <= advAtk;
+    const primaryChar = adventurer.characteristics.primary_characteristic;
+    const xp = buildPendingXP(roll, primaryChar, [], adventurer);
     const logs = [
       logEntry(cs.round, `🎲 Attack: ${roll} vs ${advAtk} — ${hit ? "✓ HIT!" : "✗ MISS"}`, "player_attack"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     if (!hit) {
       logs.push(logEntry(cs.round, `Your attack missed.`, "player_attack"));
       if (!cs.monsterBlockedThisRound) {
-        setCs((prev) => startMonsterAttack(prev, logs));
+        setCs((prev) => startMonsterAttack({ ...prev, pendingXP: xp, xpSkillAlloc: {} }, logs));
       } else {
-        setCs((prev) => ({ ...prev, log: [...prev.log, ...logs] }));
+        setCs((prev) => ({ ...prev, pendingXP: xp, xpSkillAlloc: {}, log: [...prev.log, ...logs] }));
         setTimeout(nextRound, 0);
       }
       return;
@@ -964,6 +1080,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       setCs((prev) => ({
         ...prev,
         phase: "adventurer_damage_roll",
+        pendingXP: xp,
+        xpSkillAlloc: {},
         log: [...prev.log, ...logs, logEntry(prev.round, `⚠️ Your weapon must be legendary to deal damage. Continue with damage roll or treat as no damage.`, "ability"),
           logEntry(prev.round, `Hit! Roll d6 for damage (only counts if weapon is legendary).`, "player_attack")],
       }));
@@ -971,10 +1089,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       setCs((prev) => ({
         ...prev,
         phase: "adventurer_damage_roll",
+        pendingXP: xp,
+        xpSkillAlloc: {},
         log: [...prev.log, ...logs, logEntry(prev.round, `Hit! Roll d6 for damage.`, "player_attack")],
       }));
     }
-  }, [cs.round, cs.monsterBlockedThisRound, advAtk, encounter.monster_name, hasEthereal, nextRound]);
+  }, [cs.round, cs.monsterBlockedThisRound, advAtk, adventurer, encounter.monster_name, hasEthereal, nextRound]);
 
   // ---------------------------------------------------------------------------
   // 6b. Adventurer damage d6
@@ -1462,8 +1582,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleDazedTestRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.strength - 15;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "strength", ["Dodge"], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Dazed test: ${roll} vs STR-15 (${thr}) — ${ok ? "✓ SHRUGGED OFF" : "✗ STUNNED!"}`, "ability"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     if (!ok) {
       logs.push(logEntry(cs.round, `😵 You are stunned! Your next Attack and Attack Action are forfeited.`, "ability"));
@@ -1477,6 +1599,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ...prev,
         phase: nextPhase,
         fearFailed: !ok || prev.fearFailed, // stun also forfeits next attack
+        pendingXP: xp,
+        xpSkillAlloc: {},
         monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
         log: [...prev.log, ...logs, ...extraLogs],
       };
@@ -1492,8 +1616,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAvoidFireRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.dexterity - 5;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Avoid Fire: ${roll} vs DEX-5 (${thr}) — ${ok ? "✓ DODGED" : "✗ ON FIRE! (-2 HP)"}`, "ability"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     let hpAdjust = 0;
     if (!ok) {
@@ -1519,6 +1645,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ...prev,
         adventurerHp: Math.max(0, updatedHp),
         phase: nextPhase,
+        pendingXP: xp,
+        xpSkillAlloc: {},
         monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
         log: [...prev.log, ...logs, ...extraLogs],
       };
@@ -1535,8 +1663,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAvoidFreezeRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.dexterity;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Avoid Freeze: ${roll} vs DEX (${thr}) — ${ok ? "✓ DODGED" : "✗ FROZEN! (-1 HP, -2 DEF next round)"}`, "ability"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     let hpAdjust = 0;
     let freezePenalty = 0;
@@ -1566,6 +1696,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         phase: nextPhase,
         webBlockNextRound: prev.webBlockNextRound,
         frozenDefPenalty: freezePenalty,
+        pendingXP: xp,
+        xpSkillAlloc: {},
         monsterAttacksRemaining: nextPhase === "monster_attack_roll" ? prev.monsterAttacksRemaining - 1 : 0,
         log: [...prev.log, ...logs, ...extraLogs],
       };
@@ -1582,8 +1714,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAvoidWebRoll = useCallback((roll: number) => {
     const thr = adventurer.characteristics.dexterity + 20;
     const ok = roll <= thr;
+    const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
     const logs: CombatLogEntry[] = [
       logEntry(cs.round, `🎲 Avoid Web: ${roll} vs DEX+20 (${thr}) — ${ok ? "✓ FREE" : "✗ CAUGHT! (cannot attack/escape next round)"}`, "ability"),
+      ...(xp ? [logEntry(cs.round, `✨ Natural ≤10! Experience available.`, "ability")] : []),
     ];
     if (!ok) {
       logs.push(logEntry(cs.round, `🕸️ You are caught in webs! Your attack and escape options are forfeited next round.`, "ability"));
@@ -1592,10 +1726,154 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       ...prev,
       webBlockNextRound: !ok,
       phase: "reaction_pending", // signal nextRound
+      pendingXP: xp,
+      xpSkillAlloc: {},
       log: [...prev.log, ...logs],
     }));
     setTimeout(nextRound, 0);
-  }, [cs.round, adventurer.characteristics.dexterity, nextRound]);
+  }, [cs.round, adventurer, nextRound]);
+
+  // ---------------------------------------------------------------------------
+  // Experience track claim handlers
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Claim XP by adding a pip to the characteristic track.
+   * If star is shaded → 2 pips instead of 1.
+   * If the track completes (reaches 10) → +5 to characteristic, reset track.
+   */
+  const handleClaimCharXP = useCallback(async () => {
+    if (!cs.pendingXP) return;
+    const { characteristic, charTracks: currentTracks, charStarShaded: starShaded } = cs.pendingXP;
+    const pipsToAdd = starShaded ? 2 : 1;
+    const newTracks = currentTracks + pipsToAdd;
+    const completed = newTracks >= XP_PIPS_PER_TRACK;
+
+    // Current characteristic value (cap check)
+    const currentValue = charValue(characteristic, adventurer);
+    const canLevel = currentValue < CHAR_MAX_VALUE;
+
+    const finalTracks = completed ? newTracks - XP_PIPS_PER_TRACK : newTracks;
+    const newValue    = (completed && canLevel) ? currentValue + 5 : currentValue;
+
+    const msg = completed && canLevel
+      ? `✨ ${characteristic.toUpperCase()} track complete! +5 ${characteristic.toUpperCase()} (now ${newValue}). Track reset.`
+      : completed
+        ? `✨ ${characteristic.toUpperCase()} track filled but already at max (${CHAR_MAX_VALUE}). Track reset.`
+        : `✨ +${pipsToAdd} pip${pipsToAdd > 1 ? "s" : ""}${starShaded ? " (★ doubled)" : ""} on ${characteristic.toUpperCase()} track (${finalTracks}/${XP_PIPS_PER_TRACK}).`;
+
+    setCs((prev) => ({
+      ...prev,
+      pendingXP: null,
+      xpSkillAlloc: {},
+      log: [...prev.log, logEntry(prev.round, msg, "ability")],
+    }));
+
+    try {
+      const charUpdate: Record<string, number> = {
+        [`${characteristic}_experience_tracks`]: Math.min(finalTracks, XP_PIPS_PER_TRACK),
+      };
+      if (completed && canLevel) {
+        charUpdate[characteristic] = newValue;
+      }
+      await put(`/adventurers/${adventurer.id}`, { characteristics: charUpdate });
+      onAdventurerUpdate();
+    } catch { /* non-critical */ }
+  }, [cs.pendingXP, adventurer, onAdventurerUpdate]);
+
+  /**
+   * Allocate one XP token to a skill (interactive, before committing).
+   * Player gets 2 tokens total; each token counts as 1 pip (2 if star shaded for that skill).
+   */
+  const handleAllocSkillToken = useCallback((skillName: string) => {
+    if (!cs.pendingXP) return;
+    const tokensUsed = Object.values(cs.xpSkillAlloc).reduce((a, b) => a + b, 0);
+    if (tokensUsed >= 2) return; // all tokens used
+    setCs((prev) => ({
+      ...prev,
+      xpSkillAlloc: {
+        ...prev.xpSkillAlloc,
+        [skillName]: (prev.xpSkillAlloc[skillName] ?? 0) + 1,
+      },
+    }));
+  }, [cs.pendingXP, cs.xpSkillAlloc]);
+
+  const handleDeallocSkillToken = useCallback((skillName: string) => {
+    setCs((prev) => {
+      const current = prev.xpSkillAlloc[skillName] ?? 0;
+      if (current <= 0) return prev;
+      const next = { ...prev.xpSkillAlloc, [skillName]: current - 1 };
+      if (next[skillName] === 0) delete next[skillName];
+      return { ...prev, xpSkillAlloc: next };
+    });
+  }, []);
+
+  /**
+   * Commit the skill XP allocation — apply tokens to tracks, handle completions.
+   */
+  const handleCommitSkillXP = useCallback(async () => {
+    if (!cs.pendingXP) return;
+    const alloc = cs.xpSkillAlloc;
+    const totalTokens = Object.values(alloc).reduce((a, b) => a + b, 0);
+    if (totalTokens === 0) {
+      // Dismiss without claiming
+      setCs((prev) => ({ ...prev, pendingXP: null, xpSkillAlloc: {} }));
+      return;
+    }
+
+    const skillUpdates: Array<{ skill: string; experience_tracks: number; rank?: number }> = [];
+    const logMessages: string[] = [];
+
+    for (const [skillName, tokens] of Object.entries(alloc)) {
+      if (tokens === 0) continue;
+      const skillInfo = cs.pendingXP!.skills.find((s) => s.name === skillName);
+      const starShaded = skillInfo?.starShaded ?? false;
+      const pipsToAdd  = tokens * (starShaded ? 2 : 1);
+      const currentTracks = skillInfo?.tracks ?? 0;
+      const newTracks  = currentTracks + pipsToAdd;
+      const completed  = newTracks >= XP_PIPS_PER_TRACK;
+
+      // Look up current rank
+      const currentRank = adventurer.skills?.find(
+        (s) => s.skill.toLowerCase() === skillName.toLowerCase(),
+      )?.rank ?? 0;
+      const canLevel = currentRank < SKILL_MAX_VALUE;
+      const finalTracks = completed ? newTracks - XP_PIPS_PER_TRACK : newTracks;
+      const newRank     = (completed && canLevel) ? currentRank + 5 : currentRank;
+
+      skillUpdates.push({
+        skill: skillName,
+        experience_tracks: Math.min(finalTracks, XP_PIPS_PER_TRACK),
+        rank: newRank,
+      });
+
+      if (completed && canLevel) {
+        logMessages.push(`✨ ${skillName} track complete! +5 ${skillName} (now ${newRank}). Track reset.`);
+      } else if (completed) {
+        logMessages.push(`✨ ${skillName} track filled but already at max (+${SKILL_MAX_VALUE}). Track reset.`);
+      } else {
+        logMessages.push(`✨ +${pipsToAdd} pip${pipsToAdd > 1 ? "s" : ""}${starShaded ? " (★ doubled)" : ""} on ${skillName} track (${finalTracks}/${XP_PIPS_PER_TRACK}).`);
+      }
+    }
+
+    const newLogs = logMessages.map((m) => logEntry(cs.round, m, "ability"));
+    setCs((prev) => ({
+      ...prev,
+      pendingXP: null,
+      xpSkillAlloc: {},
+      log: [...prev.log, ...newLogs],
+    }));
+
+    try {
+      await put(`/adventurers/${adventurer.id}`, { skills: skillUpdates });
+      onAdventurerUpdate();
+    } catch { /* non-critical */ }
+  }, [cs.pendingXP, cs.xpSkillAlloc, cs.round, adventurer, onAdventurerUpdate]);
+
+  /** Dismiss XP opportunity without claiming */
+  const handleDismissXP = useCallback(() => {
+    setCs((prev) => ({ ...prev, pendingXP: null, xpSkillAlloc: {} }));
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Roll routing
@@ -1965,6 +2243,121 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           {cs.outcome === "defeat"           && "☠️ Defeated"}
           {cs.outcome === "escaped"          && "🏃 You escaped!"}
           {cs.outcome === "monster_escaped"  && "🏃 Monster escaped"}
+        </div>
+      )}
+
+      {/* ── Experience Gain Panel ──────────────────────────────────────────── */}
+      {cs.pendingXP && (
+        <div
+          style={{
+            margin: "0.5rem",
+            padding: "0.75rem 1rem",
+            border: "2px solid #f39c12",
+            borderRadius: "8px",
+            background: "rgba(243,156,18,0.06)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+            <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "#f39c12" }}>
+              ✨ Natural ≤10 — Claim Experience
+            </span>
+            <button
+              className="game-button"
+              style={{ fontSize: "0.72rem", padding: "2px 8px" }}
+              onClick={handleDismissXP}
+            >
+              Skip
+            </button>
+          </div>
+
+          {/* OPTION A — Characteristic pip */}
+          <div style={{ marginBottom: "0.5rem" }}>
+            <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.3rem" }}>
+              Option A — {cs.pendingXP.charStarShaded ? "2 pips (★ doubled)" : "1 pip"} on{" "}
+              <strong>{cs.pendingXP.characteristic.toUpperCase()}</strong> track
+              ({cs.pendingXP.charTracks}/{XP_PIPS_PER_TRACK}
+              {cs.pendingXP.charStarShaded ? " ★" : ""})
+              {charValue(cs.pendingXP.characteristic, adventurer) >= CHAR_MAX_VALUE && (
+                <span style={{ color: "var(--health)", marginLeft: "0.3rem" }}>[at max {CHAR_MAX_VALUE}]</span>
+              )}
+            </div>
+            <button
+              className="game-button primary"
+              style={{ fontSize: "0.8rem" }}
+              onClick={handleClaimCharXP}
+              disabled={charValue(cs.pendingXP.characteristic, adventurer) >= CHAR_MAX_VALUE}
+            >
+              +{cs.pendingXP.charStarShaded ? 2 : 1} pip{cs.pendingXP.charStarShaded ? "s" : ""} → {cs.pendingXP.characteristic.toUpperCase()}
+            </button>
+          </div>
+
+          {/* OPTION B — Skill pips (only shown if there are skills) */}
+          {cs.pendingXP.skills.length > 0 && (
+            <div>
+              <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.3rem" }}>
+                Option B — Distribute 2 tokens across skills
+                {Object.keys(cs.xpSkillAlloc).length > 0 && (
+                  <span style={{ color: "#f39c12", marginLeft: "0.4rem" }}>
+                    ({Object.values(cs.xpSkillAlloc).reduce((a, b) => a + b, 0)}/2 tokens placed)
+                  </span>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "0.4rem" }}>
+                {cs.pendingXP.skills.map((s) => {
+                  const allocated = cs.xpSkillAlloc[s.name] ?? 0;
+                  const tokensUsed = Object.values(cs.xpSkillAlloc).reduce((a, b) => a + b, 0);
+                  const pipsIfAdded = s.starShaded ? 2 : 1;
+                  const currentRankForSkill = adventurer.skills?.find(
+                    (sk) => sk.skill.toLowerCase() === s.name.toLowerCase(),
+                  )?.rank ?? 0;
+                  const atMax = currentRankForSkill >= SKILL_MAX_VALUE;
+                  return (
+                    <div key={s.name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+                      <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>
+                        {s.name}{s.starShaded ? " ★" : ""}
+                        <br />
+                        <span style={{ color: "#f39c12" }}>{s.tracks}/{XP_PIPS_PER_TRACK}</span>
+                        {atMax && <span style={{ color: "var(--health)" }}> max</span>}
+                      </div>
+                      <div style={{ display: "flex", gap: "3px" }}>
+                        <button
+                          className="game-button"
+                          style={{ fontSize: "0.72rem", padding: "2px 6px" }}
+                          disabled={tokensUsed >= 2 || atMax}
+                          onClick={() => handleAllocSkillToken(s.name)}
+                        >
+                          +{pipsIfAdded}
+                        </button>
+                        {allocated > 0 && (
+                          <button
+                            className="game-button"
+                            style={{ fontSize: "0.72rem", padding: "2px 6px" }}
+                            onClick={() => handleDeallocSkillToken(s.name)}
+                          >
+                            ↩
+                          </button>
+                        )}
+                      </div>
+                      {allocated > 0 && (
+                        <span style={{ fontSize: "0.68rem", color: "#f39c12" }}>
+                          +{allocated * pipsIfAdded} pip{allocated * pipsIfAdded > 1 ? "s" : ""}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {Object.values(cs.xpSkillAlloc).reduce((a, b) => a + b, 0) > 0 && (
+                <button
+                  className="game-button primary"
+                  style={{ fontSize: "0.8rem" }}
+                  onClick={handleCommitSkillXP}
+                >
+                  Claim Skill XP
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

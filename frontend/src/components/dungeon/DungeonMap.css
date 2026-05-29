@@ -916,6 +916,53 @@
   margin-top: 2px;
 }
 
+.encounter-abilities {
+  font-size: 10px;
+  color: #a78bfa;
+  font-style: italic;
+}
+
+.encounter-mod-info {
+  font-size: 10px;
+  color: #fbbf24;
+}
+
+.encounter-combat-btn-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.combat-start-error {
+  font-size: 11px;
+  color: #f87171;
+  background: rgba(185, 28, 28, 0.2);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.encounter-combat-btn-row .combat-start-btn {
+  background: #b91c1c;
+  color: #fff;
+  border: none;
+  border-radius: 5px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.encounter-combat-btn-row .combat-start-btn:hover:not(:disabled) {
+  background: #dc2626;
+}
+
+.encounter-combat-btn-row .combat-start-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ============================================================
    Main Map Area
    ============================================================ */

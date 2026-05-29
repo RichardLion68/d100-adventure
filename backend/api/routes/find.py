@@ -20,7 +20,7 @@ class DetailEffects(BaseModel):
     damage_tracks: Optional[int] = Field(None,description="Number of pips to shade against the Damage Tracks.")
     belt_check: Optional[int] = Field(None,description="Number of Belt Checks to make.")
     tomb_check: Optional[str] = Field(None,description="Indicator to make a Tomb Check.")
-    magic_scoll: Optional[int] = Field(None,description="Amount of gold cost for the scroll if user wants to sell.")
+    magic_scroll: Optional[int] = Field(None,description="Amount of gold cost for the scroll if user wants to sell.")
     lever_track: Optional[int] = Field(None,description="Number to add to Lever Tracks.")
     secret_tunnel: Optional[int] = Field(None,description="Number of secret tunnels available to open in room.")
     count: Optional[int] = Field(None,description="Number of spells to roll on Spell Table.")

@@ -723,6 +723,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                   <TimeTrackWidget
                     adventurerId={adventurerId}
                     onAdventurerUpdate={onAdventurerUpdate}
+                    encounterModifier={encounterModifier}
+                    onStartCombat={onStartCombat}
                   />
                 </div>
               </div>
