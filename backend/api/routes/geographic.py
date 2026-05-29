@@ -45,6 +45,12 @@ class TrapType(str, Enum):
     STAIRS = "stairs"
     GRATE = "grate"
     TREAURE_TROVE = "treasure_trove"
+    LEVER = "lever"
+    PORTCULLIS = "portcullis"
+    BOULDER = "boulder"
+    FORGE = "forge"
+    ALTAR = "altar"
+    TREASURE_HUNTER = "treasure_hunter"
 
 class TrapEffect(BaseModel):
     trap_type: TrapType = Field(..., description="Type of trap to check for.")

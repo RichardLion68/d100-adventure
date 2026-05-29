@@ -10,12 +10,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "ball", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "avoid", 
-                "failure_effect": "belt_check, hp_loss_6", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "ball", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "belt_check, hp_loss_6", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -27,12 +31,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "gas", 
-                "check_required": "dexterity", 
-                "check_modifier": 0, 
-                "success_effect": "avoid", 
-                "failure_effect": "hp_loss_3, time_track", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "gas", 
+                        "check_required": "dexterity", 
+                        "check_modifier": 0, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "hp_loss_3, time_track", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -44,12 +52,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "pendulum", 
-                "check_required": "dexterity", 
-                "check_modifier": -10, 
-                "success_effect": "avoid", 
-                "failure_effect": "hp_loss_4", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "pendulum", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -10, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "hp_loss_4", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -61,12 +73,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "snake", 
-                "check_required": "dexterity", 
-                "check_modifier": 0, 
-                "success_effect": "avoid", 
-                "failure_effect": "belt_check, hp_loss_2, time_track, encounter_table_roll_73", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "snake", 
+                        "check_required": "dexterity", 
+                        "check_modifier": 0, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "belt_check, hp_loss_2, time_track, encounter_table_roll_73", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -78,12 +94,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "spiked_pit", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "avoid", 
-                "failure_effect": "belt_check, hp_loss_2, spikes, time_track", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "spiked_pit", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "belt_check, hp_loss_2, spikes, time_track", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -95,12 +115,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "pit", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "avoid", 
-                "failure_effect": "belt_check, hp_loss_2, time_track", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "pit", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "belt_check, hp_loss_2, time_track", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -112,12 +136,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "cave_in", 
-                "check_required": "dexterity", 
-                "check_modifier": -10, 
-                "success_effect": "avoid", 
-                "failure_effect": "belt_check, hp_loss_2, time_track", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "cave_in", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -10, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "belt_check, hp_loss_2, time_track", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -129,12 +157,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "spear", 
-                "check_required": "dexterity", 
-                "check_modifier": -15, 
-                "success_effect": "avoid", 
-                "failure_effect": "hp_loss_2", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "spear", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -15, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "hp_loss_2", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -146,12 +178,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "fire", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "avoid", 
-                "failure_effect": "hp_loss_1", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "fire", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "hp_loss_1", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -163,12 +199,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "crossfire", 
-                "check_required": "dexterity", 
-                "check_modifier": 0, 
-                "success_effect": "avoid", 
-                "failure_effect": "hp_loss_1", 
-                "skills_affected": ["traps", "aware", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "crossfire", 
+                        "check_required": "dexterity", 
+                        "check_modifier": 0, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "hp_loss_1", 
+                        "skills_affected": ["traps", "aware", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -180,12 +220,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "cage", 
-                "check_required": "dexterity", 
-                "check_modifier": -10, 
-                "success_effect": "avoid", 
-                "failure_effect": "trapped, lift_cage", 
-                "skills_affected": ["traps", "aware"]
+                "traps": [
+                    {
+                        "trap_type": "cage", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -10, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "trapped, lift_cage", 
+                        "skills_affected": ["traps", "aware"]
+                    }
+                ]
             }
         ]
     },
@@ -197,7 +241,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "barrels", 
+                "traps": [
+                    {
+                        "trap_type": "barrels", 
+                    }
+                ]
             }
         ]
     },
@@ -209,7 +257,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "spiders_web", 
+                "traps": [
+                    {
+                        "trap_type": "spiders_web", 
+                    }
+                ]
             }
         ]
     },
@@ -221,7 +273,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "moss", 
+                "traps": [
+                    {
+                        "trap_type": "moss", 
+                    }
+                ]
             }
         ]
     },
@@ -233,12 +289,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "cross_bridge", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "avoid", 
-                "failure_effect": "falls, hp_loss_10", 
-                "skills_affected": ["agility", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "cross_bridge", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "falls, hp_loss_10", 
+                        "skills_affected": ["agility", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -250,12 +310,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "trapped_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -20, 
-                "success_effect": "treasure_c_10", 
-                "failure_effect": "time_track, hp_loss_5", 
-                "skills_affected": ["traps", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "trapped_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -20, 
+                        "success_effect": "treasure_c_10", 
+                        "failure_effect": "time_track, hp_loss_5", 
+                        "skills_affected": ["traps", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -267,7 +331,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "lever", 
+                "traps": [
+                    {
+                        "trap_type": "lever", 
+                    }
+                ]
             }
         ]
     },
@@ -279,12 +347,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "lava", 
-                "check_required": "dexterity", 
-                "check_modifier": -10, 
-                "success_effect": "hp_loss_1", 
-                "failure_effect": "hp_loss_3", 
-                "skills_affected": ["agility", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "lava", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -10, 
+                        "success_effect": "hp_loss_1", 
+                        "failure_effect": "hp_loss_3", 
+                        "skills_affected": ["agility", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -296,12 +368,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "locked_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -20, 
-                "success_effect": "table_tc", 
-                "failure_effect": "pick_1, time_track", 
-                "skills_affected": ["locks", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "locked_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -20, 
+                        "success_effect": "table_tc", 
+                        "failure_effect": "pick_1, time_track", 
+                        "skills_affected": ["locks", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -313,12 +389,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "cross_bridge", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "avoid", 
-                "failure_effect": "falls, hp_loss_10", 
-                "skills_affected": ["agility", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "cross_bridge", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "falls, hp_loss_10", 
+                        "skills_affected": ["agility", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -330,12 +410,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "jump_pit", 
-                "check_required": "dexterity", 
-                "check_modifier": -10, 
-                "success_effect": "avoid", 
-                "failure_effect": "death, lose_all_hp", 
-                "skills_affected": ["agility", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "jump_pit", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -10, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "death, lose_all_hp", 
+                        "skills_affected": ["agility", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -347,7 +431,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "cave_in", 
+                "traps": [
+                    {
+                        "trap_type": "cave_in", 
+                    }
+                ]
             }
         ]
     },
@@ -359,7 +447,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "barrels", 
+                "traps": [
+                    {
+                        "trap_type": "barrels", 
+                    }
+                ]
             }
         ]
     },
@@ -371,7 +463,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "lever", 
+                "traps": [
+                    {
+                        "trap_type": "lever", 
+                    }
+                ]
             }
         ]
     },
@@ -383,12 +479,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "swim_river", 
-                "check_required": "strength", 
-                "check_modifier": -10, 
-                "success_effect": "avoid", 
-                "failure_effect": "time_track, hp_loss_2", 
-                "skills_affected": ["strong"]
+                "traps": [
+                    {
+                        "trap_type": "swim_river", 
+                        "check_required": "strength", 
+                        "check_modifier": -10, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "time_track, hp_loss_2", 
+                        "skills_affected": ["strong"]
+                    }
+                ]
             }
         ]
     },
@@ -400,12 +500,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "trapped_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -15, 
-                "success_effect": "treasure_tb_10", 
-                "failure_effect": "time_track, hp_loss_4", 
-                "skills_affected": ["traps", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "trapped_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -15, 
+                        "success_effect": "treasure_tb_10", 
+                        "failure_effect": "time_track, hp_loss_4", 
+                        "skills_affected": ["traps", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -417,12 +521,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "locked_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -15, 
-                "success_effect": "table_tb", 
-                "failure_effect": "pick_1, time_track", 
-                "skills_affected": ["locks", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "locked_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -15, 
+                        "success_effect": "table_tb", 
+                        "failure_effect": "pick_1, time_track", 
+                        "skills_affected": ["locks", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -434,12 +542,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "swim_river", 
-                "check_required": "strength", 
-                "check_modifier": -10, 
-                "success_effect": "avoid", 
-                "failure_effect": "time_track, hp_loss_2", 
-                "skills_affected": ["strong"]
+                "traps": [
+                    {
+                        "trap_type": "swim_river", 
+                        "check_required": "strength", 
+                        "check_modifier": -10, 
+                        "success_effect": "avoid", 
+                        "failure_effect": "time_track, hp_loss_2", 
+                        "skills_affected": ["strong"]
+                    }
+                ]
             }
         ]
     },
@@ -451,12 +563,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "trapped_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -10, 
-                "success_effect": "treasure_ta_10", 
-                "failure_effect": "time_track, hp_loss_3", 
-                "skills_affected": ["traps", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "trapped_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -10, 
+                        "success_effect": "treasure_ta_10", 
+                        "failure_effect": "time_track, hp_loss_3", 
+                        "skills_affected": ["traps", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -468,12 +584,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "portcullis", 
-                "check_required": "strength", 
-                "check_modifier": -15, 
-                "success_effect": "lifted", 
-                "failure_effect": "time_track, hp_loss_1", 
-                "skills_affected": ["strong"]
+                "traps": [
+                    {
+                        "trap_type": "portcullis", 
+                        "check_required": "strength", 
+                        "check_modifier": -15, 
+                        "success_effect": "lifted", 
+                        "failure_effect": "time_track, hp_loss_1", 
+                        "skills_affected": ["strong"]
+                    }
+                ]
             }
         ]
     },
@@ -485,7 +605,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "barrels", 
+                "traps": [
+                    {
+                        "trap_type": "barrels", 
+                    }
+                ]
             }
         ]
     },
@@ -497,12 +621,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "boulder", 
-                "check_required": "strength", 
-                "check_modifier": -10, 
-                "success_effect": "moved", 
-                "failure_effect": "time_track, hp_loss_1", 
-                "skills_affected": ["strong"]
+                "traps": [
+                    {
+                        "trap_type": "boulder", 
+                        "check_required": "strength", 
+                        "check_modifier": -10, 
+                        "success_effect": "moved", 
+                        "failure_effect": "time_track, hp_loss_1", 
+                        "skills_affected": ["strong"]
+                    }
+                ]
             }
         ]
     },
@@ -514,7 +642,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "lever", 
+                "traps": [
+                    {
+                        "trap_type": "lever", 
+                    }
+                ]
             }
         ]
     },
@@ -526,7 +658,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "crypt", 
+                "traps": [
+                    {
+                        "trap_type": "crypt", 
+                    }
+                ]
             }
         ]
     },
@@ -538,12 +674,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "locked_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -10, 
-                "success_effect": "table_ta", 
-                "failure_effect": "pick_1, time_track", 
-                "skills_affected": ["locks", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "locked_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -10, 
+                        "success_effect": "table_ta", 
+                        "failure_effect": "pick_1, time_track", 
+                        "skills_affected": ["locks", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -555,7 +695,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "chasm", 
+                "traps": [
+                    {
+                        "trap_type": "chasm", 
+                    }
+                ]
             }
         ]
     },
@@ -567,7 +711,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "carved_circle", 
+                "traps": [
+                    {
+                        "trap_type": "carved_circle", 
+                    }
+                ]
             }
         ]
     },
@@ -579,7 +727,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "forge", 
+                "traps": [
+                    {
+                        "trap_type": "forge", 
+                    }
+                ]
             }
         ]
     },
@@ -591,7 +743,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "chasm", 
+                "traps": [
+                    {
+                        "trap_type": "chasm", 
+                    }
+                ]
             }
         ]
     },
@@ -603,7 +759,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "fountain", 
+                "traps": [
+                    {
+                        "trap_type": "fountain", 
+                    }
+                ]
             }
         ]
     },
@@ -615,7 +775,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "tree", 
+                "traps": [
+                    {
+                        "trap_type": "tree", 
+                    }
+                ]
             }
         ]
     },
@@ -627,7 +791,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "mushrooms", 
+                "traps": [
+                    {
+                        "trap_type": "mushrooms", 
+                    }
+                ]
             }
         ]
     },
@@ -639,7 +807,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "barrels", 
+                "traps": [
+                    {
+                        "trap_type": "barrels", 
+                    }
+                ]
             }
         ]
     },
@@ -651,7 +823,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "lever", 
+                "traps": [
+                    {
+                        "trap_type": "lever", 
+                    }
+                ]
             }
         ]
     },
@@ -663,12 +839,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "locked_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "table_ta_10", 
-                "failure_effect": "pick_1, time_track", 
-                "skills_affected": ["locks", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "locked_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "table_ta_10", 
+                        "failure_effect": "pick_1, time_track", 
+                        "skills_affected": ["locks", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -680,7 +860,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "shrine", 
+                "traps": [
+                    {
+                        "trap_type": "shrine", 
+                    }
+                ]
             }
         ]
     },
@@ -692,12 +876,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "trapped_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": -5, 
-                "success_effect": "treasure_ta", 
-                "failure_effect": "time_track, hp_loss_2", 
-                "skills_affected": ["traps", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "trapped_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": -5, 
+                        "success_effect": "treasure_ta", 
+                        "failure_effect": "time_track, hp_loss_2", 
+                        "skills_affected": ["traps", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -709,7 +897,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "altar", 
+                "traps": [
+                    {
+                        "trap_type": "altar", 
+                    }
+                ]
             }
         ]
     },
@@ -721,7 +913,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "treasure_hunter", 
+                "traps": [
+                    {
+                        "trap_type": "treasure_hunter", 
+                    }
+                ]
             }
         ]
     },
@@ -733,7 +929,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "lever", 
+                "traps": [
+                    {
+                        "trap_type": "lever", 
+                    }
+                ]
             }
         ]
     },
@@ -745,7 +945,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "stairs", 
+                "traps": [
+                    {
+                        "trap_type": "stairs", 
+                    }
+                ]
             }
         ]
     },
@@ -757,12 +961,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "locked_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": 0, 
-                "success_effect": "table_w", 
-                "failure_effect": "pick_1, time_track", 
-                "skills_affected": ["locks", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "locked_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": 0, 
+                        "success_effect": "table_w", 
+                        "failure_effect": "pick_1, time_track", 
+                        "skills_affected": ["locks", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -774,12 +982,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "trapped_chest", 
-                "check_required": "dexterity", 
-                "check_modifier": 0, 
-                "success_effect": "treasure_w_10", 
-                "failure_effect": "time_track, hp_loss_1", 
-                "skills_affected": ["traps", "lucky"]
+                "traps": [
+                    {
+                        "trap_type": "trapped_chest", 
+                        "check_required": "dexterity", 
+                        "check_modifier": 0, 
+                        "success_effect": "treasure_w_10", 
+                        "failure_effect": "time_track, hp_loss_1", 
+                        "skills_affected": ["traps", "lucky"]
+                    }
+                ]
             }
         ]
     },
@@ -791,12 +1003,16 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "grate", 
-                "check_required": "strength",
-                "check_modifier": -10,
-                "success_effect": "lifted, find",
-                "failure_effect": "time_track",
-                "skills_affected": ["strong"]
+                "traps": [
+                    {
+                        "trap_type": "grate", 
+                        "check_required": "strength",
+                        "check_modifier": -10,
+                        "success_effect": "lifted, find",
+                        "failure_effect": "time_track",
+                        "skills_affected": ["strong"]
+                    }
+                ]
             }
         ]
     },
@@ -808,7 +1024,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "treasure_trove", 
+                "traps": [
+                    {
+                        "trap_type": "treasure_trove", 
+                    }
+                ]
             }
         ]
     },
@@ -820,7 +1040,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "treasure_trove", 
+                "traps": [
+                    {
+                        "trap_type": "treasure_trove", 
+                    }
+                ]
             }
         ]
     },
@@ -832,7 +1056,11 @@ geographic_table = [
         "detail_effects": 
         [
             {
-                "trap_type": "treasure_trove", 
+                "traps": [
+                    {
+                        "trap_type": "treasure_trove", 
+                    }
+                ]
             }
         ]
     }

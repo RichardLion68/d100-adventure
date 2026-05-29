@@ -43,3 +43,7 @@ Need to create functions to handle all of these:
 - stairs
 - grate
 - treasure_trove
+
+## Dungeon AreaMapTile
+
+- Hook up the Search Area button to immediately get a d100 result, utilizing any modifiers for the tile and return the result as a card.

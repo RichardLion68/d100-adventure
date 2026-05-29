@@ -41,6 +41,24 @@ interface DoorResult {
   }>;
 }
 
+interface GeographicResult {
+  id: number;
+  name: string;
+  d100_min: number;
+  d100_max: number;
+  details: string;
+  detail_effects: Array<{
+    traps?: Array<{
+      trap_type: string;
+      check_required?: string;
+      check_modifier?: number;
+      success_effect?: string;
+      failure_effect?: string;
+      skills_affected?: string[];
+    }>;
+  }>;
+}
+
 interface FindResult {
   id: number;
   time_modifier?: number;
@@ -187,6 +205,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   const findResultKey = dungeonStorageKey("findResult", adventurerId);
   const itemsResultKey = dungeonStorageKey("itemsResult", adventurerId);
   const encounterResultKey = dungeonStorageKey("encounterResult", adventurerId);
+  const geographicResultKey = dungeonStorageKey(
+    "geographicResult",
+    adventurerId,
+  );
 
   const [rollHistory, setRollHistory] = useState<RollHistoryEntry[]>(() =>
     readLocalStorage(rollHistoryKey, []),
@@ -207,6 +229,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     useState<EncounterResult | null>(() =>
       readLocalStorage(encounterResultKey, null),
     );
+  const [geographicResult, setGeographicResult] =
+    useState<GeographicResult | null>(() =>
+      readLocalStorage(geographicResultKey, null),
+    );
 
   // Setters that keep localStorage in sync
   const persistDoorResult = makeLocalStorageSetter(
@@ -224,6 +250,11 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   const persistEncounterResult = makeLocalStorageSetter(
     encounterResultKey,
     setEncounterResult,
+  );
+
+  const persistGeographicResult = makeLocalStorageSetter(
+    geographicResultKey,
+    setGeographicResult,
   );
 
   const persistLastD100Roll = makeLocalStorageSetter(
@@ -259,6 +290,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [isFetchingEncounter, setIsFetchingEncounter] = useState(false);
   const [encounterError, setEncounterError] = useState<string | null>(null);
+  const [isFetchingGeographic, setIsFetchingGeographic] = useState(false);
+  const [geographicError, setGeographicError] = useState<string | null>(null);
 
   const { data: maps = [], isLoading: mapsLoading } = useQuery({
     queryKey: ["dungeon-maps", adventurerId],
@@ -522,6 +555,20 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     });
   };
 
+  const handleGetGeographic = () => {
+    const roll = effectiveD100Roll ?? lastD100Roll;
+    if (roll === null) return;
+    handleTableLookup<GeographicResult>({
+      roll,
+      endpoint: `/geographic/roll/${roll}`,
+      setFetching: setIsFetchingGeographic,
+      setError: setGeographicError,
+      persist: persistGeographicResult,
+      logMessage: (r) => `Geographic: ${r.name} (roll ${roll})`,
+      fallbackError: "Failed to fetch geographic result",
+    });
+  };
+
   // ── Combat button handler ────────────────────────────────────────────────
 
   const [isStartingCombat, setIsStartingCombat] = useState(false);
@@ -760,7 +807,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           onEffectiveResultChange={handleEffectiveResultChange}
         />
 
-        {/* Door lookup button, Find lookup button, Items lookup button, Encounter lookup button & result */}
+        {/* Door lookup button, Find lookup button, Items lookup button, Encounter lookup button, Geographic lookup button & result */}
         {rollHistory.some((r) => r.dieType === "d100") && (
           <div className="door-lookup-section">
             <div className="door-lookup-header">
@@ -819,6 +866,19 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                   {isFetchingEncounter
                     ? "..."
                     : `⚔️ Encounter${encounterModifier !== 0 ? ` (${encounterModifier >= 0 ? "+" : ""}${encounterModifier})` : ""}`}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={handleGetGeographic}
+                  disabled={!hasRecentRoll || isFetchingGeographic}
+                  title={
+                    hasRecentRoll
+                      ? `Geographic for roll ${lastD100Roll}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingGeographic ? "..." : "🗺️ Geographic"}
                 </button>
               </div>
             </div>
@@ -895,6 +955,18 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 <div className="door-result-desc">{itemsResult.name}</div>
                 <div className="door-result-desc">
                   {itemsResult.description}
+                </div>
+              </div>
+            )}
+
+            {geographicError && (
+              <div className="door-error-msg">{geographicError}</div>
+            )}
+            {geographicResult && (
+              <div className="door-result-card">
+                <div className="door-result-code">{geographicResult.name}</div>
+                <div className="door-result-desc">
+                  {geographicResult.details}
                 </div>
               </div>
             )}
