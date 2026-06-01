@@ -1,8 +1,7 @@
 # Combat Updates
 
-1. Combat is currently ending immediately after adventurer kills monster. This needs to be changed so that the monster still gets its last attack.
-2. When getting loot after combat, the d100 roll isn't taking into account any map tile modifiers.
-3. Look at Belt checks and also Hand checks during combat. If those rolls are made on the Hit Location table then the effects need to be applied.
+1. When getting loot after combat, the d100 roll isn't taking into account any map tile modifiers.
+2. Look at Belt checks and also Hand checks during combat. If those rolls are made on the Hit Location table then the effects need to be applied.
 
 ## Adventurer Updates
 

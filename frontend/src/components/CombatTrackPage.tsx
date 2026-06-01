@@ -665,7 +665,7 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({
                               fontWeight: 600,
                             }}
                           >
-                            +5 Skill — apply to:
+                            +5 Random Skill Bonus:
                           </span>
                           {entry.reward_applied ? (
                             <span
@@ -676,7 +676,9 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({
                               }}
                             >
                               {entry.reward}{" "}
-                              <span style={{ color: "#2e7d32" }}>✓</span>
+                              <span style={{ color: "#2e7d32" }}>
+                                ✓ Applied
+                              </span>
                             </span>
                           ) : (
                             <div
@@ -686,59 +688,46 @@ export const CombatTrackPage: React.FC<CombatTrackPageProps> = ({
                                 alignItems: "center",
                               }}
                             >
-                              <select
-                                value={entry.reward.replace("+5 ", "") || ""}
-                                onChange={async (e) => {
-                                  const skill = e.target.value;
-                                  if (!skill) return;
-                                  await saveReward(entry.id, `+5 ${skill}`);
+                              <button
+                                onClick={async () => {
+                                  const randomSkill =
+                                    SKILL_OPTIONS[
+                                      Math.floor(
+                                        Math.random() * SKILL_OPTIONS.length,
+                                      )
+                                    ];
+                                  await saveReward(
+                                    entry.id,
+                                    `+5 ${randomSkill}`,
+                                  );
+                                  showNotif(
+                                    "success",
+                                    `🎲 Random skill: +5 ${randomSkill}!`,
+                                  );
+                                  await handleApplyReward(entry.id);
                                 }}
                                 style={{
-                                  flex: 1,
-                                  padding: "5px 8px",
+                                  padding: "6px 16px",
                                   borderRadius: "5px",
-                                  border: "1px solid var(--border)",
-                                  background: "var(--surface-raised)",
-                                  color: "var(--gold)",
-                                  fontSize: "0.8rem",
-                                  fontWeight: 600,
-                                  outline: "none",
+                                  border: "none",
+                                  background: "var(--gold)",
+                                  color: "#1a1a1a",
+                                  fontWeight: 700,
+                                  fontSize: "0.78rem",
                                   cursor: "pointer",
+                                  whiteSpace: "nowrap",
+                                  transition: "transform 0.1s",
                                 }}
-                                onFocus={(e) => {
-                                  e.currentTarget.style.borderColor =
-                                    "var(--gold)";
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.transform =
+                                    "scale(1.03)";
                                 }}
-                                onBlur={(e) => {
-                                  e.currentTarget.style.borderColor =
-                                    "var(--border)";
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.transform = "scale(1)";
                                 }}
                               >
-                                <option value="">— select skill —</option>
-                                {SKILL_OPTIONS.map((s) => (
-                                  <option key={s} value={s}>
-                                    {s}
-                                  </option>
-                                ))}
-                              </select>
-                              {entry.reward && (
-                                <button
-                                  onClick={() => handleApplyReward(entry.id)}
-                                  style={{
-                                    padding: "4px 10px",
-                                    borderRadius: "5px",
-                                    border: "none",
-                                    background: "var(--gold)",
-                                    color: "#1a1a1a",
-                                    fontWeight: 700,
-                                    fontSize: "0.72rem",
-                                    cursor: "pointer",
-                                    whiteSpace: "nowrap",
-                                  }}
-                                >
-                                  Apply
-                                </button>
-                              )}
+                                🎲 Apply Skill
+                              </button>
                             </div>
                           )}
                         </div>

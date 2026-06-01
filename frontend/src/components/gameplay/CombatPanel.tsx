@@ -2025,8 +2025,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // 6b. Adventurer damage d6
   // ---------------------------------------------------------------------------
 
-  /** STR primary ability: a natural 6 on the damage d6 grants a second bonus d6. */
-  const hasMightyBlow = adventurer.characteristics.mighty_blow_enabled === true;
+  /** STR primary ability: a natural 6 on the damage d6 grants a second bonus d6.
+   *  Using Boolean() rather than === true so the check works whether the API returns
+   *  a JS boolean, an integer 1, or any other truthy value. */
+  const hasMightyBlow = Boolean(adventurer.characteristics.mighty_blow_enabled);
 
   const handleAdvDmgRoll = useCallback(
     (roll: number) => {
@@ -2088,8 +2090,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
 
   /** DEX primary ability: after the initial hit-location roll the adventurer may roll a
-   *  second location and choose which result to use. */
-  const hasPerfectAim = adventurer.characteristics.perfect_aim_enabled === true;
+   *  second location and choose which result to use.
+   *  Boolean() cast for the same reason as hasMightyBlow above. */
+  const hasPerfectAim = Boolean(adventurer.characteristics.perfect_aim_enabled);
 
   /**
    * Stores the second hit-location roll so the player can compare both results.

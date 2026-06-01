@@ -1253,16 +1253,24 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                   fontSize: "0.95rem",
                 }}
                 onClick={async () => {
-                  if (lastD100Roll === null) {
+                  const rollToUse = effectiveD100Roll ?? lastD100Roll;
+                  if (rollToUse === null) {
                     addActionLogEntry(
                       "No valid d100 roll available for combat",
                       "error",
                     );
                     return;
                   }
+                  // Apply the same quest encounter modifier that was used when the
+                  // encounter was looked up, so the Combat Track records the correct
+                  // encounter rather than the raw unmodified roll.
+                  const combatRoll =
+                    encounterModifier !== 0
+                      ? Math.max(1, Math.min(100, rollToUse + encounterModifier))
+                      : rollToUse;
                   try {
                     await post(`/adventurers/${adventurer.id}/combat-track`, {
-                      d100_roll: lastD100Roll,
+                      d100_roll: combatRoll,
                     });
                     setActiveCombatEncounter(rolledEncounter);
                     setIsCombatActive(true);
