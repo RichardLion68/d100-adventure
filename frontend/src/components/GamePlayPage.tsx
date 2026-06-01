@@ -32,6 +32,201 @@ import type { DragItem } from "../types/drag-item";
 import { CombatPanel } from "./gameplay/CombatPanel";
 import { CombatEndModal } from "./gameplay/CombatEndModal";
 
+// ---------------------------------------------------------------------------
+// Reusable hook
+// ---------------------------------------------------------------------------
+
+/**
+ * Pairs useState with a localStorage persistence effect.
+ * Reads the stored value on mount, writes every change, and removes the key
+ * when the value is null/undefined so stale entries don't accumulate.
+ */
+function useLocalStorageState<T>(
+  key: string,
+  fallback: T,
+): [T, React.Dispatch<React.SetStateAction<T>>] {
+  const [state, setState] = useState<T>(() => {
+    try {
+      const stored = localStorage.getItem(key);
+      return stored ? (JSON.parse(stored) as T) : fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (state !== null && state !== undefined) {
+        localStorage.setItem(key, JSON.stringify(state));
+      } else {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      // ignore quota errors
+    }
+  }, [key, state]);
+  return [state, setState];
+}
+
+// ---------------------------------------------------------------------------
+// Reusable components
+// ---------------------------------------------------------------------------
+
+interface DraggableItemCardProps {
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+  /** CSS value for the title and badge text color */
+  accentColor: string;
+  /** CSS value for the badge background */
+  accentBg: string;
+  /** CSS value for the card background */
+  bgColor: string;
+  badgeText: string;
+  title: React.ReactNode;
+  description: string;
+  stats: Array<{ label: string; value: React.ReactNode }>;
+  damageTracks?: number;
+}
+
+/** Draggable result card for a rolled armor or weapon. Drag it onto an equipment slot to equip. */
+const DraggableItemCard: React.FC<DraggableItemCardProps> = ({
+  onDragStart,
+  onDragEnd,
+  accentColor,
+  accentBg,
+  bgColor,
+  badgeText,
+  title,
+  description,
+  stats,
+  damageTracks,
+}) => (
+  <div
+    className="armor-result-card"
+    draggable
+    onDragStart={onDragStart}
+    onDragEnd={onDragEnd}
+    style={{
+      marginTop: "1rem",
+      padding: "1rem",
+      border: "1px solid var(--border)",
+      borderRadius: "8px",
+      backgroundColor: bgColor,
+      textAlign: "left",
+      cursor: "grab",
+      transition: "box-shadow 0.2s ease, transform 0.2s ease",
+    }}
+    onMouseDown={(e) => {
+      e.currentTarget.style.transform = "scale(0.98)";
+      e.currentTarget.style.boxShadow = "var(--shadow-lg)";
+    }}
+    onMouseUp={(e) => {
+      e.currentTarget.style.transform = "";
+      e.currentTarget.style.boxShadow = "";
+    }}
+    onMouseLeave={(e) => {
+      e.currentTarget.style.transform = "";
+      e.currentTarget.style.boxShadow = "";
+    }}
+  >
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: "0.5rem",
+        marginBottom: "0.5rem",
+      }}
+    >
+      <span
+        style={{
+          fontSize: "0.7rem",
+          padding: "2px 8px",
+          borderRadius: "4px",
+          background: accentBg,
+          color: accentColor,
+          fontWeight: 700,
+          textTransform: "uppercase",
+          letterSpacing: "0.5px",
+        }}
+      >
+        {badgeText}
+      </span>
+    </div>
+    <h3 style={{ margin: "0 0 0.5rem 0", color: accentColor }}>{title}</h3>
+    <p
+      style={{
+        margin: "0 0 0.75rem 0",
+        fontSize: "0.9rem",
+        color: "var(--text-secondary)",
+      }}
+    >
+      {description}
+    </p>
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr",
+        gap: "0.5rem",
+        fontSize: "0.85rem",
+      }}
+    >
+      {stats.map(({ label, value }) => (
+        <div key={label}>
+          <strong>{label}:</strong> {value}
+        </div>
+      ))}
+    </div>
+    {damageTracks !== undefined && (
+      <div style={{ marginTop: "0.75rem" }}>
+        <div
+          style={{
+            fontSize: "0.7rem",
+            color: "var(--text-secondary)",
+            marginBottom: "0.25rem",
+          }}
+        >
+          DAMAGE TRACKS ({damageTracks}/3)
+        </div>
+        <StarRating
+          totalStars={6}
+          initialShaded={damageTracks}
+          compact
+          color="var(--health)"
+        />
+      </div>
+    )}
+  </div>
+);
+
+interface RollActionButtonProps {
+  icon: string;
+  onClick: () => void;
+  hasRoll: boolean;
+  isFetching: boolean;
+  rollValue: number | null;
+}
+
+/** Button that triggers a d100-based lookup. Disabled until a d100 roll has been made. */
+const RollActionButton: React.FC<RollActionButtonProps> = ({
+  icon,
+  onClick,
+  hasRoll,
+  isFetching,
+  rollValue,
+}) => (
+  <button
+    className="game-button primary"
+    onClick={onClick}
+    disabled={!hasRoll || isFetching}
+    title={
+      hasRoll
+        ? `Look up result for d100 roll ${rollValue}`
+        : "Roll d100 first to enable"
+    }
+  >
+    {isFetching ? "Fetching..." : icon}
+  </button>
+);
+
 /** Weapon item data structure for roll generation */
 interface Weapon {
   id: number;
@@ -220,76 +415,54 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   pendingCombatFromDungeon,
   onClearPendingCombatFromDungeon,
 }) => {
+  // Per-adventurer storage prefix so state is isolated when switching characters
   const storagePrefix = `gameplay-${adventurer.id}`;
 
-  const [lastD100Roll, setLastD100Roll] = useState<number | null>(() => {
-    try {
-      const stored = localStorage.getItem(`${storagePrefix}-lastD100Roll`);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [lastD100Roll, setLastD100Roll] = useLocalStorageState<number | null>(
+    `${storagePrefix}-lastD100Roll`,
+    null,
+  );
 
-  // Track effective result (raw roll + modifier) for lookups
+  // effectiveD100Roll applies any active quest encounter modifier to the raw roll.
+  // Most lookups use this adjusted value; the raw roll is kept for display purposes.
   const [effectiveD100Roll, setEffectiveD100Roll] = useState<number | null>(
     () => lastD100Roll,
   );
 
-  // Persisted rolled items - survive page navigation
-  const [rolledArmor, setRolledArmor] = useState<Armor | null>(() => {
-    try {
-      const stored = localStorage.getItem(`${storagePrefix}-rolledArmor`);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  // Rolled results persist across page navigation so the player can still equip/use them
+  const [rolledArmor, setRolledArmor] = useLocalStorageState<Armor | null>(
+    `${storagePrefix}-rolledArmor`,
+    null,
+  );
   const [armorError, setArmorError] = useState<string | null>(null);
   const [isFetchingArmor, setIsFetchingArmor] = useState(false);
 
-  const [rolledWeapon, setRolledWeapon] = useState<Armor | null>(() => {
-    try {
-      const stored = localStorage.getItem(`${storagePrefix}-rolledWeapon`);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [rolledWeapon, setRolledWeapon] = useLocalStorageState<Armor | null>(
+    `${storagePrefix}-rolledWeapon`,
+    null,
+  );
   const [weaponError, setWeaponError] = useState<string | null>(null);
   const [isFetchingWeapon, setIsFetchingWeapon] = useState(false);
 
   const [rolledEncounter, setRolledEncounter] =
-    useState<EncounterResult | null>(() => {
-      try {
-        const stored = localStorage.getItem(`${storagePrefix}-rolledEncounter`);
-        return stored ? JSON.parse(stored) : null;
-      } catch {
-        return null;
-      }
-    });
+    useLocalStorageState<EncounterResult | null>(
+      `${storagePrefix}-rolledEncounter`,
+      null,
+    );
   const [encounterError, setEncounterError] = useState<string | null>(null);
   const [isFetchingEncounter, setIsFetchingEncounter] = useState(false);
 
-  const [rolledItem, setRolledItem] = useState<Item | null>(() => {
-    try {
-      const stored = localStorage.getItem(`${storagePrefix}-rolledItem`);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [rolledItem, setRolledItem] = useLocalStorageState<Item | null>(
+    `${storagePrefix}-rolledItem`,
+    null,
+  );
   const [itemError, setItemError] = useState<string | null>(null);
   const [isFetchingItem, setIsFetchingItem] = useState(false);
 
-  const [rolledQuest, setRolledQuest] = useState<Quest | null>(() => {
-    try {
-      const stored = localStorage.getItem(`${storagePrefix}-rolledQuest`);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [rolledQuest, setRolledQuest] = useLocalStorageState<Quest | null>(
+    `${storagePrefix}-rolledQuest`,
+    null,
+  );
   const [questError, setQuestError] = useState<string | null>(null);
   const [isFetchingQuest, setIsFetchingQuest] = useState(false);
   const [confirmQuestRemove, setConfirmQuestRemove] = useState(false);
@@ -315,58 +488,21 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
   const [lastD10Roll, setLastD10Roll] = useState<number | null>(null);
   const [lastD6Roll, setLastD6Roll] = useState<number | null>(null);
-  const [isCombatActive, setIsCombatActive] = useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem(`${storagePrefix}-isCombatActive`);
-      return stored ? JSON.parse(stored) : false;
-    } catch {
-      return false;
-    }
-  });
+  const [isCombatActive, setIsCombatActive] = useLocalStorageState<boolean>(
+    `${storagePrefix}-isCombatActive`,
+    false,
+  );
   const [activeCombatEncounter, setActiveCombatEncounter] =
-    useState<EncounterResult | null>(() => {
-      try {
-        const stored = localStorage.getItem(
-          `${storagePrefix}-activeCombatEncounter`,
-        );
-        return stored ? JSON.parse(stored) : null;
-      } catch {
-        return null;
-      }
-    });
+    useLocalStorageState<EncounterResult | null>(
+      `${storagePrefix}-activeCombatEncounter`,
+      null,
+    );
 
   const [combatEndData, setCombatEndData] = useState<{
     outcome: "victory" | "defeat" | "escaped" | "monster_escaped";
     monsterName: string;
     killOptions: KillOption[];
   } | null>(null);
-  // Persist combat state
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        `${storagePrefix}-isCombatActive`,
-        JSON.stringify(isCombatActive),
-      );
-    } catch {
-      // ignore storage errors
-    }
-  }, [isCombatActive, storagePrefix]);
-
-  useEffect(() => {
-    try {
-      if (activeCombatEncounter) {
-        localStorage.setItem(
-          `${storagePrefix}-activeCombatEncounter`,
-          JSON.stringify(activeCombatEncounter),
-        );
-      } else {
-        localStorage.removeItem(`${storagePrefix}-activeCombatEncounter`);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [activeCombatEncounter, storagePrefix]);
-
   // Persist action log
   useEffect(() => {
     try {
@@ -375,102 +511,6 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       // ignore storage errors
     }
   }, [actionLog, storageKey]);
-
-  // Persist rolled armor
-  useEffect(() => {
-    try {
-      if (rolledArmor) {
-        localStorage.setItem(
-          `${storagePrefix}-rolledArmor`,
-          JSON.stringify(rolledArmor),
-        );
-      } else {
-        localStorage.removeItem(`${storagePrefix}-rolledArmor`);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [rolledArmor, storagePrefix]);
-
-  // Persist rolled weapon
-  useEffect(() => {
-    try {
-      if (rolledWeapon) {
-        localStorage.setItem(
-          `${storagePrefix}-rolledWeapon`,
-          JSON.stringify(rolledWeapon),
-        );
-      } else {
-        localStorage.removeItem(`${storagePrefix}-rolledWeapon`);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [rolledWeapon, storagePrefix]);
-
-  // Persist rolled encounter
-  useEffect(() => {
-    try {
-      if (rolledEncounter) {
-        localStorage.setItem(
-          `${storagePrefix}-rolledEncounter`,
-          JSON.stringify(rolledEncounter),
-        );
-      } else {
-        localStorage.removeItem(`${storagePrefix}-rolledEncounter`);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [rolledEncounter, storagePrefix]);
-
-  // Persist rolled item
-  useEffect(() => {
-    try {
-      if (rolledItem) {
-        localStorage.setItem(
-          `${storagePrefix}-rolledItem`,
-          JSON.stringify(rolledItem),
-        );
-      } else {
-        localStorage.removeItem(`${storagePrefix}-rolledItem`);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [rolledItem, storagePrefix]);
-
-  // Persist rolled quest
-  useEffect(() => {
-    try {
-      if (rolledQuest) {
-        localStorage.setItem(
-          `${storagePrefix}-rolledQuest`,
-          JSON.stringify(rolledQuest),
-        );
-      } else {
-        localStorage.removeItem(`${storagePrefix}-rolledQuest`);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [rolledQuest, storagePrefix]);
-
-  // Persist lastD100Roll
-  useEffect(() => {
-    try {
-      if (lastD100Roll !== null) {
-        localStorage.setItem(
-          `${storagePrefix}-lastD100Roll`,
-          JSON.stringify(lastD100Roll),
-        );
-      } else {
-        localStorage.removeItem(`${storagePrefix}-lastD100Roll`);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, [lastD100Roll, storagePrefix]);
 
   const addActionLogEntry = useCallback(
     (message: string, type: ActionLogEntry["type"] = "info") => {
@@ -494,6 +534,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     }
   }, [storageKey]);
 
+  /** Receives every dice roll from DiceRollerPanel and routes it to the right state. */
   const handleRollComplete = useCallback(
     (result: number, dieType: DieType, isFateReRoll?: boolean) => {
       const suffix = isFateReRoll ? " (Fate re-roll)" : "";
@@ -522,6 +563,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     [addActionLogEntry, isCombatActive],
   );
 
+  /** Fetches an encounter record matching the current d100 roll, applying any active quest modifier first. */
   const handleGetEncounter = useCallback(async () => {
     const rollToUse = effectiveD100Roll ?? lastD100Roll;
     if (rollToUse === null) return;
@@ -559,6 +601,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     }
   }, [effectiveD100Roll, lastD100Roll, encounterModifier, addActionLogEntry]);
 
+  /** Fetches an armor item for the current roll. Starting damage tracks are rolled (d6 ÷ 2, rounded up). */
   const handleGetArmor = useCallback(async () => {
     const rollToUse = effectiveD100Roll ?? lastD100Roll;
     if (rollToUse === null) return;
@@ -592,6 +635,9 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     }
   }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
 
+  /** Fetches a weapon for the current roll and normalises it to the shared Armor shape so the
+   *  same drag-to-equip flow works for weapons and armor. Starting damage tracks use the same
+   *  d6 ÷ 2 formula as armor. */
   const handleGetWeapon = useCallback(async () => {
     const rollToUse = effectiveD100Roll ?? lastD100Roll;
     if (rollToUse === null) return;
@@ -700,6 +746,11 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     setDraggedItem(null);
   }, []);
 
+  /**
+   * Called by CombatPanel when the fight resolves.
+   * Tears down the combat panel, clears all combat-state-* localStorage keys written by
+   * CombatPanel, then hands off to CombatEndModal which handles loot, XP, etc.
+   */
   const handleCombatEnd = useCallback(
     (outcome: string, monsterName: string) => {
       const killOptions = activeCombatEncounter?.kill_options ?? [];
@@ -902,9 +953,6 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           <CombatPanel
             adventurer={adventurer}
             encounter={activeCombatEncounter}
-            lastD100Roll={lastD100Roll}
-            lastD10Roll={lastD10Roll}
-            lastD6Roll={lastD6Roll}
             onCombatEnd={handleCombatEnd}
             onAdventurerUpdate={onAdventurerUpdate}
             addToActionLog={addActionLogEntry}
@@ -921,7 +969,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           onEffectiveResultChange={handleEffectiveResultChange}
         />
 
-        {/* Action buttons row */}
+        {/* Action buttons — each looks up a different table using the current d100 roll */}
         <div
           style={{
             marginTop: "1.5rem",
@@ -931,70 +979,11 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
             justifyContent: "flex-start",
           }}
         >
-          <button
-            className="game-button primary"
-            onClick={handleGetArmor}
-            disabled={!hasRecentRoll || isFetchingArmor}
-            title={
-              hasRecentRoll
-                ? `Get armor for d100 roll ${lastD100Roll}`
-                : "Roll d100 first to enable"
-            }
-          >
-            {isFetchingArmor ? "Fetching..." : "🛡️"}
-          </button>
-
-          <button
-            className="game-button primary"
-            onClick={handleGetEncounter}
-            disabled={!hasRecentRoll || isFetchingEncounter}
-            title={
-              hasRecentRoll
-                ? `Look up encounter for d100 roll ${lastD100Roll}`
-                : "Roll d100 first to enable"
-            }
-          >
-            {isFetchingEncounter ? "Fetching..." : "👹"}
-          </button>
-
-          <button
-            className="game-button primary"
-            onClick={handleGetWeapon}
-            disabled={!hasRecentRoll || isFetchingWeapon}
-            title={
-              hasRecentRoll
-                ? `Get weapon for d100 roll ${lastD100Roll}`
-                : "Roll d100 first to enable"
-            }
-          >
-            {isFetchingWeapon ? "Fetching..." : "⚔️"}
-          </button>
-
-          <button
-            className="game-button primary"
-            onClick={handleGetItem}
-            disabled={!hasRecentRoll || isFetchingItem}
-            title={
-              hasRecentRoll
-                ? `Get item for d100 roll ${lastD100Roll}`
-                : "Roll d100 first to enable"
-            }
-          >
-            {isFetchingItem ? "Fetching..." : "🎒"}
-          </button>
-
-          <button
-            className="game-button primary"
-            onClick={handleGetQuest}
-            disabled={!hasRecentRoll || isFetchingQuest}
-            title={
-              hasRecentRoll
-                ? `Get quest for d100 roll ${lastD100Roll}`
-                : "Roll d100 first to enable"
-            }
-          >
-            {isFetchingQuest ? "Fetching..." : "📜"}
-          </button>
+          <RollActionButton icon="🛡️" onClick={handleGetArmor} hasRoll={hasRecentRoll} isFetching={isFetchingArmor} rollValue={lastD100Roll} />
+          <RollActionButton icon="👹" onClick={handleGetEncounter} hasRoll={hasRecentRoll} isFetching={isFetchingEncounter} rollValue={lastD100Roll} />
+          <RollActionButton icon="⚔️" onClick={handleGetWeapon} hasRoll={hasRecentRoll} isFetching={isFetchingWeapon} rollValue={lastD100Roll} />
+          <RollActionButton icon="🎒" onClick={handleGetItem} hasRoll={hasRecentRoll} isFetching={isFetchingItem} rollValue={lastD100Roll} />
+          <RollActionButton icon="📜" onClick={handleGetQuest} hasRoll={hasRecentRoll} isFetching={isFetchingQuest} rollValue={lastD100Roll} />
         </div>
 
         {/* Armor result card */}
@@ -1005,115 +994,24 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         )}
 
         {rolledArmor && (
-          <div
-            className="armor-result-card"
-            draggable
+          <DraggableItemCard
             onDragStart={(e) => handleDragStart(e, rolledArmor)}
             onDragEnd={handleDragEnd}
-            style={{
-              marginTop: "1rem",
-              padding: "1rem",
-              border: "1px solid var(--border)",
-              borderRadius: "8px",
-              backgroundColor: "rgba(0,0,0,0.02)",
-              textAlign: "left",
-              cursor: "grab",
-              transition: "box-shadow 0.2s ease, transform 0.2s ease",
-            }}
-            onMouseDown={(e) => {
-              e.currentTarget.style.transform = "scale(0.98)";
-              e.currentTarget.style.boxShadow = "var(--shadow-lg)";
-            }}
-            onMouseUp={(e) => {
-              e.currentTarget.style.transform = "";
-              e.currentTarget.style.boxShadow = "";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "";
-              e.currentTarget.style.boxShadow = "";
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                marginBottom: "0.5rem",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "0.7rem",
-                  padding: "2px 8px",
-                  borderRadius: "4px",
-                  background: "var(--accent-bg)",
-                  color: "var(--accent)",
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.5px",
-                }}
-              >
-                Drag to equip
-              </span>
-            </div>
-            <h3 style={{ margin: "0 0 0.5rem 0", color: "var(--accent)" }}>
-              {rolledArmor.name}
-            </h3>
-            <p
-              style={{
-                margin: "0 0 0.75rem 0",
-                fontSize: "0.9rem",
-                color: "var(--text-secondary)",
-              }}
-            >
-              {rolledArmor.description}
-            </p>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "0.5rem",
-                fontSize: "0.85rem",
-              }}
-            >
-              <div>
-                <strong>Slot:</strong> {rolledArmor.slot}
-              </div>
-              <div>
-                <strong>Type:</strong> {rolledArmor.as_type}
-              </div>
-              <div>
-                <strong>Value:</strong> {rolledArmor.as_value}
-              </div>
-              <div>
-                <strong>Gold Cost:</strong> {rolledArmor.gold_cost}
-              </div>
-              <div>
-                <strong>Fix Cost:</strong> {rolledArmor.fix_cost}
-              </div>
-            </div>
-
-            {/* Damage Tracks Display */}
-            {rolledArmor.damage_tracks !== undefined && (
-              <div style={{ marginTop: "0.75rem" }}>
-                <div
-                  style={{
-                    fontSize: "0.7rem",
-                    color: "var(--text-secondary)",
-                    marginBottom: "0.25rem",
-                  }}
-                >
-                  DAMAGE TRACKS ({rolledArmor.damage_tracks}/3)
-                </div>
-                <StarRating
-                  totalStars={6}
-                  initialShaded={rolledArmor.damage_tracks}
-                  compact
-                  color="var(--health)"
-                />
-              </div>
-            )}
-          </div>
+            accentColor="var(--accent)"
+            accentBg="var(--accent-bg)"
+            bgColor="rgba(0,0,0,0.02)"
+            badgeText="Drag to equip"
+            title={rolledArmor.name}
+            description={rolledArmor.description}
+            stats={[
+              { label: "Slot", value: rolledArmor.slot },
+              { label: "Type", value: rolledArmor.as_type },
+              { label: "Value", value: rolledArmor.as_value },
+              { label: "Gold Cost", value: rolledArmor.gold_cost },
+              { label: "Fix Cost", value: rolledArmor.fix_cost },
+            ]}
+            damageTracks={rolledArmor.damage_tracks}
+          />
         )}
 
         {/* Weapon result card */}
@@ -1124,121 +1022,33 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         )}
 
         {rolledWeapon && (
-          <div
-            className="armor-result-card"
-            draggable
+          <DraggableItemCard
             onDragStart={(e) => handleDragStart(e, rolledWeapon)}
             onDragEnd={handleDragEnd}
-            style={{
-              marginTop: "1rem",
-              padding: "1rem",
-              border: "1px solid var(--border)",
-              borderRadius: "8px",
-              backgroundColor: "rgba(196, 30, 58, 0.03)",
-              textAlign: "left",
-              cursor: "grab",
-              transition: "box-shadow 0.2s ease, transform 0.2s ease",
-            }}
-            onMouseDown={(e) => {
-              e.currentTarget.style.transform = "scale(0.98)";
-              e.currentTarget.style.boxShadow = "var(--shadow-lg)";
-            }}
-            onMouseUp={(e) => {
-              e.currentTarget.style.transform = "";
-              e.currentTarget.style.boxShadow = "";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "";
-              e.currentTarget.style.boxShadow = "";
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                marginBottom: "0.5rem",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "0.7rem",
-                  padding: "2px 8px",
-                  borderRadius: "4px",
-                  background: "var(--health-bg)",
-                  color: "var(--health)",
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.5px",
-                }}
-              >
-                Drag to equip
-              </span>
-            </div>
-            <h3 style={{ margin: "0 0 0.5rem 0", color: "var(--health)" }}>
-              ⚔️ {rolledWeapon.name}
-            </h3>
-            <p
-              style={{
-                margin: "0 0 0.75rem 0",
-                fontSize: "0.9rem",
-                color: "var(--text-secondary)",
-              }}
-            >
-              {rolledWeapon.description}
-            </p>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "0.5rem",
-                fontSize: "0.85rem",
-              }}
-            >
-              <div>
-                <strong>Slot:</strong> {rolledWeapon.slot}
-              </div>
-              <div>
-                <strong>Type:</strong>{" "}
-                {(rolledWeapon as Armor & Partial<Weapon>).combat_type ||
-                  rolledWeapon.as_type}
-              </div>
-              <div>
-                <strong>Hands:</strong>{" "}
-                {rolledWeapon.hands === "two" ? "Two Handed" : "One Handed"}
-              </div>
-              <div>
-                <strong>Damage:</strong> +{rolledWeapon.damage_modifier}
-              </div>
-              <div>
-                <strong>Gold Cost:</strong> {rolledWeapon.gold_cost}
-              </div>
-              <div>
-                <strong>Fix Cost:</strong> {rolledWeapon.fix_cost}
-              </div>
-            </div>
-
-            {/* Damage Tracks Display */}
-            {rolledWeapon.damage_tracks !== undefined && (
-              <div style={{ marginTop: "0.75rem" }}>
-                <div
-                  style={{
-                    fontSize: "0.7rem",
-                    color: "var(--text-secondary)",
-                    marginBottom: "0.25rem",
-                  }}
-                >
-                  DAMAGE TRACKS ({rolledWeapon.damage_tracks}/3)
-                </div>
-                <StarRating
-                  totalStars={6}
-                  initialShaded={rolledWeapon.damage_tracks}
-                  compact
-                  color="var(--health)"
-                />
-              </div>
-            )}
-          </div>
+            accentColor="var(--health)"
+            accentBg="var(--health-bg)"
+            bgColor="rgba(196, 30, 58, 0.03)"
+            badgeText="Drag to equip"
+            title={<>⚔️ {rolledWeapon.name}</>}
+            description={rolledWeapon.description}
+            stats={[
+              { label: "Slot", value: rolledWeapon.slot },
+              {
+                label: "Type",
+                value:
+                  (rolledWeapon as Armor & Partial<Weapon>).combat_type ||
+                  rolledWeapon.as_type,
+              },
+              {
+                label: "Hands",
+                value: rolledWeapon.hands === "two" ? "Two Handed" : "One Handed",
+              },
+              { label: "Damage", value: `+${rolledWeapon.damage_modifier}` },
+              { label: "Gold Cost", value: rolledWeapon.gold_cost },
+              { label: "Fix Cost", value: rolledWeapon.fix_cost },
+            ]}
+            damageTracks={rolledWeapon.damage_tracks}
+          />
         )}
 
         {/* Encounter result card */}
