@@ -116,6 +116,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Broadsword",
         "starting_armor": ["Mail Hauberk", "Heather Shield", "Studded Leather Gloves"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A noble warrior with balanced combat skills and high defense."
     },
     
@@ -132,6 +133,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Long Sword",
         "starting_armor": ["Plate Mail Breastplate", "Pavise Shield", "Plate Mail Greaves"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A holy warrior combining combat prowess with divine magic."
     },
     
@@ -148,6 +150,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Morning Star",
         "starting_armor": ["Studded Leather Gloves", "Studded Leather Bracers", "Studded Leather Cape"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A deadly shadow operative specializing in precision strikes and stealth."
     },
     
@@ -164,6 +167,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Knife",
         "starting_armor": ["Leather Boots", "Leather Gauntlets", "Leather Cloak"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A cunning trickster who relies on luck and agility to survive."
     },
     
@@ -180,6 +184,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Throwing Knife",
         "starting_armor": ["Mail Hauberk", "Mail Coif", "Mail Handwraps"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A dark magic practitioner who trades morality for power."
     },
     
@@ -196,6 +201,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Quarterstaff",
         "starting_armor": ["Leather Tasset", "Leather Girdle", "Leather Cuirass"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A nature magic user who harmonizes with the wild."
     },
     
@@ -212,6 +218,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 1,
         "starting_weapon": "Half Maul",
         "starting_armor": ["Mail Sabatons", "Mail Cuisse", "Mail Sleeves"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A fierce warrior from the wilds with unmatched strength."
     },
     
@@ -244,6 +251,7 @@ HERO_PATH_CONFIG: Dict[HeroPath, PathModifiers] = {
         "starting_life": 3,
         "starting_weapon": "Quarterstaff",
         "starting_armor": ["Studded Leather Bracers", "Studded Leather Gloves", "Studded Leather Brigandine"],
+        "starting_belt_items": ["Potion of Lesser Healing", "Potion of Lesser Healing", "Potion of Lesser Healing"],
         "description": "A master of arcane arts with unparalleled magical potential."
     }
 }

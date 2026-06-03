@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { EquipmentSection } from "./EquipmentSection";
-import { InventoryDisplay } from "./InventoryDisplay";
+import { SuppliesDisplay } from "./SuppliesDisplay";
 import { SkillsDisplay } from "./SkillsDisplay";
 import { CharacterSheetHeader } from "./CharacterSheetHeader";
 import { BeltSection } from "./BeltSection";
 import { EquipmentBackpack } from "./EquipmentBackpack";
 import { ItemBackpack } from "./ItemBackpack";
+import { DiseasePoisonPanel } from "./DiseasePoisonPanel";
 import { del } from "../api/client";
 
 import type { Armor, ArmorSlot } from "./EquipmentSection";
@@ -154,6 +155,10 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
   // Track skill ranks (for auto-increment on max XP)
   const [skillRanks, setSkillRanks] = useState<Record<string, number>>({});
 
+  // Track poison and disease star ratings
+  const [poisonCount, setPoisonCount] = useState(adventurer.poison_count);
+  const [diseaseCount, setDiseaseCount] = useState(adventurer.disease_count);
+
   const handleDamageTracksChange = (slotName: string, value: number) => {
     setDamageTracksState((prev) => ({
       ...prev,
@@ -281,6 +286,9 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
     setStrengthValue(adventurer.characteristics.strength);
     setDexterityValue(adventurer.characteristics.dexterity);
     setIntelligenceValue(adventurer.characteristics.intelligence);
+
+    setPoisonCount(adventurer.poison_count);
+    setDiseaseCount(adventurer.disease_count);
   }, [adventurer]);
 
   // Listen for adventurer refresh events from equipment drag & drop
@@ -326,8 +334,8 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
           picks_count: adventurer.picks_count,
           keys_count: adventurer.keys_count,
           levers_count: adventurer.levers_count,
-          poison_count: adventurer.poison_count,
-          disease_count: adventurer.disease_count,
+          poison_count: poisonCount,
+          disease_count: diseaseCount,
           ...damageTracksState,
           skills: [
             "Agility",
@@ -525,13 +533,13 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
         </button>
       </div>
 
-      {/* Skills & Inventory Row */}
+      {/* Skills, Inventory, & Disease/Poison Row */}
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "2fr 1fr",
-          gap: "20px",
-          marginBottom: "20px",
+          gap: "12px",
+          marginBottom: "12px",
         }}
       >
         <SkillsDisplay
@@ -539,7 +547,15 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
           skillExperienceTracks={skillExperienceTracks}
           onSkillExperienceChange={handleSkillExperienceChange}
         />
-        <InventoryDisplay inventory={adventurer} />
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <SuppliesDisplay inventory={adventurer} />
+          <DiseasePoisonPanel
+            poisonCount={poisonCount}
+            diseaseCount={diseaseCount}
+            onPoisonChange={setPoisonCount}
+            onDiseaseChange={setDiseaseCount}
+          />
+        </div>
       </div>
 
       {/* Equipment */}
