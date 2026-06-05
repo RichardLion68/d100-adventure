@@ -3,10 +3,6 @@
 1. When getting loot after combat, the d100 roll isn't taking into account any map tile modifiers.
 2. Look at Belt checks and also Hand checks during combat. If those rolls are made on the Hit Location table then the effects need to be applied.
 
-## Adventurer Updates
-
-1. Disease and Poison tracks need to be removed from the Inventory section and added as effects that need shaded pips.
-
 ## Combat Track
 
 1. Update the Reward for +5 Skill to be a random skill instead of the user selecting.

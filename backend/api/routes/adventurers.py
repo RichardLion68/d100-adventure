@@ -2,6 +2,7 @@ from __future__ import annotations
 from enum import Enum
 from api.routes.enums import PrimaryCharacteristic, HeroPath, Skill, ArmorSlot
 from api.routes.hero_path_config import HeroPathModifiers
+from engine.belt_check import execute_belt_check, BeltCheckResult
 
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
@@ -1355,6 +1356,41 @@ def remove_belt_item(adventurer_id: str, item_id: str, db: Session = Depends(get
     db.commit()
 
     return {"message": "Belt item removed successfully"}
+
+
+class BeltCheckRequest(BaseModel):
+    roll_override: Optional[int] = Field(
+        None, ge=1, le=10,
+        description="Optional d10 value override (for testing/deterministic behavior)"
+    )
+
+
+@router.post("/{adventurer_id}/belt-check", response_model=BeltCheckResult)
+def perform_belt_check(
+    adventurer_id: str,
+    check_data: BeltCheckRequest = BeltCheckRequest(),
+    db: Session = Depends(get_db),
+):
+    """
+    Perform a Belt Check for the specified adventurer.
+
+    Rules:
+      1. Roll 1d10
+      2. Any item in the belt slot matching the result is destroyed and removed.
+
+    Belt slot → d10 mappings:
+      Slot 1 → 1-2, Slot 2 → 3-4, Slot 3 → 5-6, Slot 4 → 7-8, Slot 5 → 9-10
+
+    Returns a BeltCheckResult with details about what happened.
+    """
+    from models.adventurer import Adventurer
+
+    adventurer = db.query(Adventurer).filter(Adventurer.id == adventurer_id).first()
+    if not adventurer:
+        raise HTTPException(status_code=404, detail="Adventurer not found")
+
+    result = execute_belt_check(adventurer_id, db, roll_override=check_data.roll_override)
+    return result
 
 
 @router.patch("/{adventurer_id}/hp", response_model=AdventurerResponse)

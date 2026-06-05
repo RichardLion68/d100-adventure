@@ -18,6 +18,7 @@ import React, { useState, useCallback, useEffect } from "react";
 import { PartyPanel } from "./gameplay/PartyPanel";
 import { QuickEquipment } from "./gameplay/QuickEquipment";
 import { QuickBeltSlots } from "./gameplay/QuickBeltSlots";
+import { BeltCheckButton } from "./BeltCheckButton";
 import { QuickSkills } from "./gameplay/QuickSkills";
 import { QuickInventory } from "./gameplay/QuickInventory";
 import { QuickEquipmentBackpack } from "./gameplay/QuickEquipmentBackpack";
@@ -486,8 +487,6 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     return [];
   });
 
-  const [lastD10Roll, setLastD10Roll] = useState<number | null>(null);
-  const [lastD6Roll, setLastD6Roll] = useState<number | null>(null);
   const [isCombatActive, setIsCombatActive] = useLocalStorageState<boolean>(
     `${storagePrefix}-isCombatActive`,
     false,
@@ -560,7 +559,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         addActionLogEntry(`Rolled d6: ${result}${suffix}`, "roll");
       }
     },
-    [addActionLogEntry, isCombatActive],
+    [addActionLogEntry, isCombatActive, setLastD100Roll, setRolledArmor, setRolledEncounter, setRolledItem, setRolledWeapon],
   );
 
   /** Fetches an encounter record matching the current d100 roll, applying any active quest modifier first. */
@@ -599,7 +598,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingEncounter(false);
     }
-  }, [effectiveD100Roll, lastD100Roll, encounterModifier, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, encounterModifier, addActionLogEntry, setRolledEncounter]);
 
   /** Fetches an armor item for the current roll. Starting damage tracks are rolled (d6 ÷ 2, rounded up). */
   const handleGetArmor = useCallback(async () => {
@@ -633,7 +632,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingArmor(false);
     }
-  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry, setRolledArmor]);
 
   /** Fetches a weapon for the current roll and normalises it to the shared Armor shape so the
    *  same drag-to-equip flow works for weapons and armor. Starting damage tracks use the same
@@ -673,7 +672,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingWeapon(false);
     }
-  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry, setRolledWeapon]);
 
   const handleGetItem = useCallback(async () => {
     const rollToUse = effectiveD100Roll ?? lastD100Roll;
@@ -693,7 +692,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingItem(false);
     }
-  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry, setRolledItem]);
 
   const handleGetQuest = useCallback(async () => {
     const rollToUse = effectiveD100Roll ?? lastD100Roll;
@@ -716,7 +715,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingQuest(false);
     }
-  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry]);
+  }, [effectiveD100Roll, lastD100Roll, addActionLogEntry, setRolledQuest]);
 
   const handleEquip = useCallback(
     (itemName: string, slotLabel: string, itemType?: string) => {
@@ -729,7 +728,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       setRolledWeapon(null);
       onAdventurerUpdate();
     },
-    [addActionLogEntry, onAdventurerUpdate],
+    [addActionLogEntry, onAdventurerUpdate, setRolledArmor, setRolledWeapon],
   );
 
   const handleDragStart = useCallback((e: React.DragEvent, armor: Armor) => {
@@ -780,7 +779,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         killOptions: outcome === "victory" ? killOptions : [],
       });
     },
-    [activeCombatEncounter, adventurer.id],
+    [activeCombatEncounter, adventurer.id, setActiveCombatEncounter, setIsCombatActive],
   );
 
   const handleModalDismiss = useCallback(
@@ -836,6 +835,13 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
             beltItems={adventurer.belt_items}
             onRefresh={onAdventurerUpdate}
           />
+          <div style={{ marginTop: "12px" }}>
+            <BeltCheckButton
+              adventurerId={adventurer.id}
+              onComplete={onAdventurerUpdate}
+              label="Belt Check"
+            />
+          </div>
         </CollapsiblePanel>
 
         <CollapsiblePanel title="Skills">
@@ -979,11 +985,41 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
             justifyContent: "flex-start",
           }}
         >
-          <RollActionButton icon="🛡️" onClick={handleGetArmor} hasRoll={hasRecentRoll} isFetching={isFetchingArmor} rollValue={lastD100Roll} />
-          <RollActionButton icon="👹" onClick={handleGetEncounter} hasRoll={hasRecentRoll} isFetching={isFetchingEncounter} rollValue={lastD100Roll} />
-          <RollActionButton icon="⚔️" onClick={handleGetWeapon} hasRoll={hasRecentRoll} isFetching={isFetchingWeapon} rollValue={lastD100Roll} />
-          <RollActionButton icon="🎒" onClick={handleGetItem} hasRoll={hasRecentRoll} isFetching={isFetchingItem} rollValue={lastD100Roll} />
-          <RollActionButton icon="📜" onClick={handleGetQuest} hasRoll={hasRecentRoll} isFetching={isFetchingQuest} rollValue={lastD100Roll} />
+          <RollActionButton
+            icon="🛡️"
+            onClick={handleGetArmor}
+            hasRoll={hasRecentRoll}
+            isFetching={isFetchingArmor}
+            rollValue={lastD100Roll}
+          />
+          <RollActionButton
+            icon="👹"
+            onClick={handleGetEncounter}
+            hasRoll={hasRecentRoll}
+            isFetching={isFetchingEncounter}
+            rollValue={lastD100Roll}
+          />
+          <RollActionButton
+            icon="⚔️"
+            onClick={handleGetWeapon}
+            hasRoll={hasRecentRoll}
+            isFetching={isFetchingWeapon}
+            rollValue={lastD100Roll}
+          />
+          <RollActionButton
+            icon="🎒"
+            onClick={handleGetItem}
+            hasRoll={hasRecentRoll}
+            isFetching={isFetchingItem}
+            rollValue={lastD100Roll}
+          />
+          <RollActionButton
+            icon="📜"
+            onClick={handleGetQuest}
+            hasRoll={hasRecentRoll}
+            isFetching={isFetchingQuest}
+            rollValue={lastD100Roll}
+          />
         </div>
 
         {/* Armor result card */}
@@ -1041,7 +1077,8 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
               },
               {
                 label: "Hands",
-                value: rolledWeapon.hands === "two" ? "Two Handed" : "One Handed",
+                value:
+                  rolledWeapon.hands === "two" ? "Two Handed" : "One Handed",
               },
               { label: "Damage", value: `+${rolledWeapon.damage_modifier}` },
               { label: "Gold Cost", value: rolledWeapon.gold_cost },
@@ -1266,7 +1303,10 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                   // encounter rather than the raw unmodified roll.
                   const combatRoll =
                     encounterModifier !== 0
-                      ? Math.max(1, Math.min(100, rollToUse + encounterModifier))
+                      ? Math.max(
+                          1,
+                          Math.min(100, rollToUse + encounterModifier),
+                        )
                       : rollToUse;
                   try {
                     await post(`/adventurers/${adventurer.id}/combat-track`, {

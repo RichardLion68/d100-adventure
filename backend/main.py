@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from database import init_db
-from api.routes import rolls, adventurers, armor, boosts, hero_path_config, weapons, items, encounter, equipment_backpack, item_backpack, combat_track, curses, doors, find, needed, maps, quests, quest_log, treasure_a, treasure_b, treasure_c, parts_1, parts_2, parts_3, parts_4, legends, time_track, geographic
+from api.routes import rolls, adventurers, armor, boosts, hero_path_config, weapons, items, encounter, equipment_backpack, item_backpack, combat_track, curses, doors, find, needed, maps, quests, quest_log, treasure_a, treasure_b, treasure_c, parts_1, parts_2, parts_3, parts_4, legends, time_track, geographic, hit_location_damage
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -60,6 +60,7 @@ app.include_router(geographic.router, prefix="/api/geographic", tags=["geographi
 # Routes needed for character creation
 app.include_router(hero_path_config.router, prefix="/api/hero-paths", tags=["hero-paths"])
 app.include_router(encounter.router, prefix="/api/encounters", tags=["encounters"])
+app.include_router(hit_location_damage.router, prefix="/api/adventurers", tags=["hit-location-damage"])
 
 # Incomplete / non-working routes - will be implemented later
 # app.include_router(enums.router, prefix="/api/enums", tags=["enums"])

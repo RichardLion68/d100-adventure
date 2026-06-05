@@ -26,6 +26,9 @@ import React, {
 } from "react";
 import { patch, post, put } from "../../api/client";
 
+/** d10 hit location rolls that target equipped items (damage tracks applied to the item) */
+const ITEM_DAMAGE_LOCATIONS = new Set([6, 7]);
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -226,8 +229,22 @@ const RollCard: React.FC<{
   accentColor?: string;
   onRoll: () => void;
   dieLabel: string;
-}> = ({ icon, title, detail, note, accentColor = "var(--accent)", onRoll, dieLabel }) => (
-  <div style={{ border: `1px solid ${accentColor}`, borderRadius: "8px", overflow: "hidden" }}>
+}> = ({
+  icon,
+  title,
+  detail,
+  note,
+  accentColor = "var(--accent)",
+  onRoll,
+  dieLabel,
+}) => (
+  <div
+    style={{
+      border: `1px solid ${accentColor}`,
+      borderRadius: "8px",
+      overflow: "hidden",
+    }}
+  >
     <div style={{ background: accentColor, padding: "0.4rem 0.75rem" }}>
       <span style={{ color: "white", fontWeight: 700, fontSize: "0.9rem" }}>
         {icon} {title}
@@ -242,12 +259,20 @@ const RollCard: React.FC<{
       }}
     >
       {detail && (
-        <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-h)" }}>
+        <div
+          style={{
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            color: "var(--text-h)",
+          }}
+        >
           {detail}
         </div>
       )}
       {note && (
-        <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{note}</div>
+        <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
+          {note}
+        </div>
       )}
       <button
         className="game-button primary"
@@ -270,7 +295,13 @@ const DecisionCard: React.FC<{
   accentColor?: string;
   children: React.ReactNode;
 }> = ({ icon, title, accentColor = "var(--accent)", children }) => (
-  <div style={{ border: `1px solid ${accentColor}`, borderRadius: "8px", overflow: "hidden" }}>
+  <div
+    style={{
+      border: `1px solid ${accentColor}`,
+      borderRadius: "8px",
+      overflow: "hidden",
+    }}
+  >
     <div style={{ background: accentColor, padding: "0.4rem 0.75rem" }}>
       <span style={{ color: "white", fontWeight: 700, fontSize: "0.9rem" }}>
         {icon} {title}
@@ -683,21 +714,21 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // Initial phase helpers
   // ---------------------------------------------------------------------------
 
-  function firstPhaseOfRound(
-    round: number,
-    surpriseDone: boolean,
-  ): CombatPhase {
-    if (round === 1 && hasSurprise && !surpriseDone)
-      return "surprise_test_roll";
-    if (hasDarkMagic) return "dark_magic_roll";
-    if (hasFear) return "fear_test_roll";
-    return "reaction_pending";
-  }
+  const firstPhaseOfRound = useCallback(
+    (round: number, surpriseDone: boolean): CombatPhase => {
+      if (round === 1 && hasSurprise && !surpriseDone)
+        return "surprise_test_roll";
+      if (hasDarkMagic) return "dark_magic_roll";
+      if (hasFear) return "fear_test_roll";
+      return "reaction_pending";
+    },
+    [hasSurprise, hasDarkMagic, hasFear],
+  );
 
-  function phaseAfterDarkMagic(): CombatPhase {
+  const phaseAfterDarkMagic = useCallback((): CombatPhase => {
     if (hasFear) return "fear_test_roll";
     return "reaction_pending";
-  }
+  }, [hasFear]);
 
   function phaseAfterFear(): CombatPhase {
     return "reaction_pending";
@@ -878,10 +909,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   }, [
     encounter.monster_name,
     hasSurprise,
-    hasDarkMagic,
-    hasFear,
     adventurer.characteristics.intelligence,
     attacksCount,
+    firstPhaseOfRound,
   ]);
 
   // ---------------------------------------------------------------------------
@@ -892,10 +922,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
    * Computes the monster's full attack target including reaction bonus, Dark Strike, and PACK bonus
    * (PACK gives +5 AV per additional living monster in the group).
    */
-  function startMonsterAttack(
+  const startMonsterAttack = useCallback((
     prev: CombatState,
     extraLogs: CombatLogEntry[],
-  ): CombatState {
+  ): CombatState => {
     const target =
       monsterAtkBase +
       prev.monsterAttackBonus +
@@ -917,7 +947,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ),
       ],
     };
-  }
+  }, [monsterAtkBase, hasPack, encounter.monster_name, attacksCount]);
 
   // ---------------------------------------------------------------------------
   // 0. SURPRISE test (round 1 only)
@@ -1017,7 +1047,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       });
     },
     [
-      adventurer.characteristics.intelligence,
+      adventurer,
       hasDarkMagic,
       hasFear,
       encounter.monster_name,
@@ -1340,7 +1370,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       encounter,
       onAdventurerUpdate,
       onCombatEnd,
-      hasFear,
+      phaseAfterDarkMagic,
     ],
   );
 
@@ -1795,6 +1825,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       cs.fearFailed,
       adventurer.characteristics.dexterity,
       encounter.monster_name,
+      startMonsterAttack,
     ],
   );
 
@@ -1868,6 +1899,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       encounter.monster_name,
       onCombatEnd,
       onAdventurerUpdate,
+      startMonsterAttack,
     ],
   );
 
@@ -1919,7 +1951,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         setTimeout(nextRound, 0);
       }
     },
-    [cs.monsterBlockedThisRound, encounter.monster_name, nextRound],
+    [cs.monsterBlockedThisRound, encounter.monster_name, nextRound, startMonsterAttack],
   );
 
   // ---------------------------------------------------------------------------
@@ -2015,9 +2047,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       cs.monsterBlockedThisRound,
       advAtk,
       adventurer,
-      encounter.monster_name,
       hasEthereal,
       nextRound,
+      startMonsterAttack,
     ],
   );
 
@@ -2121,7 +2153,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       // When the player picks a result and we call this function a second time, the phase
       // is `perfect_aim_choice` so the check is false and damage applies normally.
       if (hasPerfectAim && cs.phase === "adventurer_hit_location_roll") {
-        const firstLoc = HIT_LOCATIONS[roll] ?? { name: "Unknown", modifier: 0 };
+        const firstLoc = HIT_LOCATIONS[roll] ?? {
+          name: "Unknown",
+          modifier: 0,
+        };
         setCs((prev) => ({
           ...prev,
           phase: "perfect_aim_choice",
@@ -2279,6 +2314,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       nextRound,
       onCombatEnd,
       addToActionLog,
+      startMonsterAttack,
     ],
   );
 
@@ -2333,6 +2369,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       encounter,
       onCombatEnd,
       addToActionLog,
+      startMonsterAttack,
     ],
   );
 
@@ -2473,6 +2510,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       hasWeb,
       adventurer.characteristics.dexterity,
       nextRound,
+      onCombatEnd,
     ],
   );
 
@@ -2631,6 +2669,22 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const rawDmg = d6 + dmgMod + loc.modifier;
       const afterDef = Math.max(0, rawDmg - advDef);
       const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${advDef}) = ${afterDef}`;
+
+      // Apply damage tracks to equipped items when hit location is Main Hand (6) or Off Hand (7)
+      if (ITEM_DAMAGE_LOCATIONS.has(roll) && afterDef > 0) {
+        post(`/adventurers/${adventurer.id}/hit-location-damage`, {
+          d10_roll: roll,
+          damage_amount: afterDef,
+        })
+          .then((result: unknown) => {
+            const r = result as { message: string };
+            addToActionLog(r.message, "info");
+            onAdventurerUpdate();
+          })
+          .catch(() => {
+            // Non-critical — item damage is a bonus effect
+          });
+      }
 
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -2847,6 +2901,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       nextRound,
       onAdventurerUpdate,
       onCombatEnd,
+      addToActionLog,
     ],
   );
 
@@ -2908,8 +2963,6 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     },
     [
       cs.pendingMonFinalDmg,
-      cs.pendingNat1,
-      cs.monsterAttacksRemaining,
       adventurer.id,
       nextRound,
       onAdventurerUpdate,
@@ -3077,7 +3130,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     },
     [
       cs.round,
-      adventurer.characteristics.strength,
+      adventurer,
       getPostDamagePhase,
       nextRound,
     ],
@@ -3522,17 +3575,25 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // Perfect Aim: pre-resolve both location rolls for the choice card
   const perfectAimFirstLoc =
     cs.perfectAimFirstLocRoll !== null
-      ? (HIT_LOCATIONS[cs.perfectAimFirstLocRoll] ?? { name: "Unknown", modifier: 0 })
+      ? (HIT_LOCATIONS[cs.perfectAimFirstLocRoll] ?? {
+          name: "Unknown",
+          modifier: 0,
+        })
       : null;
   const perfectAimSecondLoc =
     cs.perfectAimSecondLocRoll !== null
-      ? (HIT_LOCATIONS[cs.perfectAimSecondLocRoll] ?? { name: "Unknown", modifier: 0 })
+      ? (HIT_LOCATIONS[cs.perfectAimSecondLocRoll] ?? {
+          name: "Unknown",
+          modifier: 0,
+        })
       : null;
 
   // Notes describing all active modifiers on the monster's attack
   const monsterAtkNotes: string[] = [
     `Base ATK: ${monsterAtkBase}`,
-    ...(cs.monsterAttackBonus > 0 ? [`+${cs.monsterAttackBonus} reaction bonus`] : []),
+    ...(cs.monsterAttackBonus > 0
+      ? [`+${cs.monsterAttackBonus} reaction bonus`]
+      : []),
     ...(cs.darkMagicEffect === "dark_strike" ? ["+20 Dark Strike"] : []),
     ...(hasPack && liveMonsters > 1
       ? [`+${(liveMonsters - 1) * 5} PACK (${liveMonsters} alive)`]
@@ -3802,8 +3863,11 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               title={`${encounter.monster_name} is Attempting to Escape!`}
               accentColor="var(--health)"
             >
-              <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                Choose your response — let it go, kill it before it flees, or physically block it.
+              <div
+                style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}
+              >
+                Choose your response — let it go, kill it before it flees, or
+                physically block it.
               </div>
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 <button
@@ -3816,14 +3880,18 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                 <button
                   className="game-button primary"
                   style={{ fontSize: "0.82rem" }}
-                  onClick={() => { handleEscapeKillChoice(); }}
+                  onClick={() => {
+                    handleEscapeKillChoice();
+                  }}
                 >
                   ⚔️ Attempt Kill — d100 vs ATK {advAtk}
                 </button>
                 <button
                   className="game-button primary"
                   style={{ fontSize: "0.82rem" }}
-                  onClick={() => { handleEscapeBlockChoice(); }}
+                  onClick={() => {
+                    handleEscapeBlockChoice();
+                  }}
                 >
                   🛡️ Block Escape — d100 vs STR-10 = {strMinus10}
                 </button>
@@ -3859,15 +3927,21 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
           {/* ── ADVENTURER ESCAPE DECISION ── */}
           {cs.phase === "adventurer_escape_decision" && (
-            <DecisionCard icon="🧭" title="Your Turn — Fight or Flee?" accentColor="var(--accent)">
+            <DecisionCard
+              icon="🧭"
+              title="Your Turn — Fight or Flee?"
+              accentColor="var(--accent)"
+            >
               {cs.fearFailed && (
                 <div style={{ fontSize: "0.8rem", color: "#9b59b6" }}>
-                  😨 Fear grips you — if you stay and fight, your attack is forfeited this round.
+                  😨 Fear grips you — if you stay and fight, your attack is
+                  forfeited this round.
                 </div>
               )}
               {cs.webBlockedThisRound && (
                 <div style={{ fontSize: "0.8rem", color: "#9b59b6" }}>
-                  🕸️ Web-bound — you cannot attack or attempt to escape this round.
+                  🕸️ Web-bound — you cannot attack or attempt to escape this
+                  round.
                 </div>
               )}
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -3885,7 +3959,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                   style={{ fontSize: "0.82rem" }}
                   onClick={() => handleAdvEscapeDecision(false)}
                 >
-                  {cs.fearFailed ? "😨 Cower (skip attack)" : "⚔️ Continue Fighting"}
+                  {cs.fearFailed
+                    ? "😨 Cower (skip attack)"
+                    : "⚔️ Continue Fighting"}
                 </button>
               </div>
             </DecisionCard>
@@ -3906,7 +3982,11 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
           {/* ── ADVENTURER ACTION CHOICE ── */}
           {cs.phase === "adventurer_action_choice" && (
-            <DecisionCard icon="⚔️" title="Your Action" accentColor="var(--accent)">
+            <DecisionCard
+              icon="⚔️"
+              title="Your Action"
+              accentColor="var(--accent)"
+            >
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 {!cs.fearFailed && !cs.webBlockedThisRound && (
                   <button
@@ -3928,7 +4008,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                   </button>
                 ))}
                 {(cs.fearFailed || cs.webBlockedThisRound) && (
-                  <span style={{ fontSize: "0.82rem", color: "#9b59b6", alignSelf: "center" }}>
+                  <span
+                    style={{
+                      fontSize: "0.82rem",
+                      color: "#9b59b6",
+                      alignSelf: "center",
+                    }}
+                  >
                     {cs.webBlockedThisRound
                       ? "🕸️ Web-bound — attack forfeited this round"
                       : "😨 Feared — attack forfeited this round"}
@@ -4024,10 +4110,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                     {perfectAimFirstLoc.modifier})
                   </div>
                   <div
-                    style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}
+                    style={{
+                      fontSize: "0.78rem",
+                      color: "var(--text-secondary)",
+                    }}
                   >
-                    Accept this location, or use your Perfect Aim ability to roll
-                    a second location and choose between the two.
+                    Accept this location, or use your Perfect Aim ability to
+                    roll a second location and choose between the two.
                   </div>
                   <div
                     style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}
@@ -4039,8 +4128,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                         handleAdvLocRoll(cs.perfectAimFirstLocRoll!)
                       }
                     >
-                      ✓ Use This:{" "}
-                      {perfectAimFirstLoc.name} (
+                      ✓ Use This: {perfectAimFirstLoc.name} (
                       {perfectAimFirstLoc.modifier >= 0 ? "+" : ""}
                       {perfectAimFirstLoc.modifier})
                     </button>
@@ -4057,9 +4145,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                 // Both rolls available — player picks which location to apply
                 <>
                   <div
-                    style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}
+                    style={{
+                      fontSize: "0.78rem",
+                      color: "var(--text-secondary)",
+                    }}
                   >
-                    Choose which hit location to use for your damage calculation:
+                    Choose which hit location to use for your damage
+                    calculation:
                   </div>
                   <div
                     style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}
@@ -4204,46 +4296,59 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           )}
 
           {/* ── DAMAGE DEFLECTION ── */}
-          {cs.phase === "damage_deflection" && cs.pendingMonFinalDmg !== null && (
-            <DecisionCard
-              icon="🛡️"
-              title={`Incoming: ${cs.pendingMonFinalDmg} HP Damage${cs.pendingMonHitLoc ? ` (${cs.pendingMonHitLoc})` : ""}`}
-              accentColor="var(--health)"
-            >
-              <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-                Deflect to armor? Each deflected point costs ½ damage track (rounded up) on that piece.
-                {hasDeathTouch && (
-                  <span style={{ color: "#9b59b6" }}>
-                    {" "}⚠️ Death Touch: armor A0 — deflection uses tracks but doesn't reduce HP damage.
-                  </span>
-                )}
-              </div>
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                <button
-                  className="game-button"
-                  style={{ fontSize: "0.82rem" }}
-                  onClick={handleTakeDamage}
+          {cs.phase === "damage_deflection" &&
+            cs.pendingMonFinalDmg !== null && (
+              <DecisionCard
+                icon="🛡️"
+                title={`Incoming: ${cs.pendingMonFinalDmg} HP Damage${cs.pendingMonHitLoc ? ` (${cs.pendingMonHitLoc})` : ""}`}
+                accentColor="var(--health)"
+              >
+                <div
+                  style={{
+                    fontSize: "0.78rem",
+                    color: "var(--text-secondary)",
+                  }}
                 >
-                  💔 Take {cs.pendingMonFinalDmg} HP Damage
-                </button>
-                {getDeflectOptions(adventurer).map((opt) => {
-                  const tracks = Math.ceil(cs.pendingMonFinalDmg! / 2);
-                  const wouldDestroy = opt.currentTracks + tracks >= opt.maxTracks;
-                  return (
-                    <button
-                      key={opt.fieldKey}
-                      className="game-button primary"
-                      style={{ fontSize: "0.82rem" }}
-                      onClick={() => handleDeflect(opt)}
-                    >
-                      🛡️ {opt.name} (+{tracks} tracks — {opt.currentTracks}/{opt.maxTracks}
-                      {wouldDestroy ? " ⚠️ DESTROYED" : ""})
-                    </button>
-                  );
-                })}
-              </div>
-            </DecisionCard>
-          )}
+                  Deflect to armor? Each deflected point costs ½ damage track
+                  (rounded up) on that piece.
+                  {hasDeathTouch && (
+                    <span style={{ color: "#9b59b6" }}>
+                      {" "}
+                      ⚠️ Death Touch: armor A0 — deflection uses tracks but
+                      doesn't reduce HP damage.
+                    </span>
+                  )}
+                </div>
+                <div
+                  style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}
+                >
+                  <button
+                    className="game-button"
+                    style={{ fontSize: "0.82rem" }}
+                    onClick={handleTakeDamage}
+                  >
+                    💔 Take {cs.pendingMonFinalDmg} HP Damage
+                  </button>
+                  {getDeflectOptions(adventurer).map((opt) => {
+                    const tracks = Math.ceil(cs.pendingMonFinalDmg! / 2);
+                    const wouldDestroy =
+                      opt.currentTracks + tracks >= opt.maxTracks;
+                    return (
+                      <button
+                        key={opt.fieldKey}
+                        className="game-button primary"
+                        style={{ fontSize: "0.82rem" }}
+                        onClick={() => handleDeflect(opt)}
+                      >
+                        🛡️ {opt.name} (+{tracks} tracks — {opt.currentTracks}/
+                        {opt.maxTracks}
+                        {wouldDestroy ? " ⚠️ DESTROYED" : ""})
+                      </button>
+                    );
+                  })}
+                </div>
+              </DecisionCard>
+            )}
         </div>
       )}
 
