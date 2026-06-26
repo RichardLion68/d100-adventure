@@ -36,15 +36,15 @@ import math
 
 HIT_LOCATION_TABLE: Dict[int, tuple] = {
     1:  ("Head",       +3),
-    2:  ("Neck",       +2),
-    3:  ("Right Arm",  +1),
-    4:  ("Left Arm",   +1),
-    5:  ("Right Hand",  0),
-    6:  ("Left Hand",   0),
-    7:  ("Torso",       0),
+    2:  ("Back",       +2),
+    3:  ("Torso",     +1),
+    4:  ("Arms",       +1),
+    5:  ("Hands",  0),
+    6:  ("Main Weapon",   0),
+    7:  ("Off Weapon",       0),
     8:  ("Waist",       0),
-    9:  ("Right Leg",  -1),
-    10: ("Left Leg",   -1),
+    9:  ("Legs",  -1),
+    10: ("Feet",   -1),
 }
 
 

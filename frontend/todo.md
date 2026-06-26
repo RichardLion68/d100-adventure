@@ -42,3 +42,7 @@ Need to create functions to handle all of these:
 ## Dungeon AreaMapTile
 
 - Hook up the Search Area button to immediately get a d100 result, utilizing any modifiers for the tile and return the result as a card.
+
+## Town tab
+
+- Create the tab

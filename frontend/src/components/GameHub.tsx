@@ -4,6 +4,7 @@ import { CharacterDisplay } from "./CharacterDisplay";
 import { GamePlayPage } from "./GamePlayPage";
 import { CombatTrackPage } from "./CombatTrackPage";
 import { DungeonMapPage } from "./dungeon/DungeonMapPage";
+import { TownPage } from "./TownPage";
 import { QuestTrackPage } from "./QuestTrackPage";
 import { get } from "../api/client";
 import type { Adventurer } from "./CharacterDisplay";
@@ -179,7 +180,8 @@ type TabType =
   | "combat"
   | "dungeon"
   | "calendar"
-  | "quests";
+  | "quests"
+  | "town";
 
 export const GameHub: React.FC<GameHubProps> = ({
   adventurer: initialAdventurer,
@@ -260,6 +262,7 @@ export const GameHub: React.FC<GameHubProps> = ({
     { id: "dungeon", label: "Dungeon" },
     { id: "calendar", label: "Calendar" },
     { id: "quests", label: "Quests" },
+    { id: "town", label: "Town" },
   ];
 
   return (
@@ -355,6 +358,13 @@ export const GameHub: React.FC<GameHubProps> = ({
 
         {activeTab === "quests" && (
           <QuestTrackPage adventurerId={currentAdventurer.id} />
+        )}
+
+        {activeTab === "town" && (
+          <TownPage
+            adventurer={displayedAdventurer}
+            onAdventurerUpdate={refreshAdventurer}
+          />
         )}
       </div>
     </div>
