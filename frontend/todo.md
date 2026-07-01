@@ -45,4 +45,4 @@ Need to create functions to handle all of these:
 
 ## Town tab
 
-- Create the tab
+- Make sure tab isn't accessible while on a quest

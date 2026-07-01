@@ -208,8 +208,10 @@ def apply_reward(adventurer_id: str, entry_id: int, db: Session = Depends(get_db
         raise HTTPException(status_code=400, detail=f"Unknown reward format: {reward}")
 
     entry.reward_applied = True
+    db.add(adventurer)
     db.commit()
     db.refresh(entry)
+    db.refresh(adventurer)
     return entry
 
 

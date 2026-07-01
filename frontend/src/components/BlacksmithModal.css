@@ -1,0 +1,391 @@
+.blacksmith-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.blacksmith-modal {
+  background: var(--color-surface, #2a2218);
+  border: 1px solid var(--color-border, #4a3f2f);
+  border-radius: 10px;
+  padding: 1.5rem;
+  max-width: 520px;
+  width: 90%;
+  max-height: 85vh;
+  overflow-y: auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.blacksmith-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.75rem;
+  background: none;
+  border: none;
+  color: var(--color-text-secondary, #a89070);
+  font-size: 1.5rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.blacksmith-close:hover {
+  color: var(--color-text-primary, #e8d5b7);
+}
+
+.blacksmith-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #e8d5b7);
+  margin: 0;
+  padding-right: 1.5rem;
+}
+
+.blacksmith-tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-border, #4a3f2f);
+  padding-bottom: 0.75rem;
+}
+
+.blacksmith-tab {
+  background: transparent;
+  border: 1px solid var(--color-border, #4a3f2f);
+  border-radius: 6px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-secondary, #a89070);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.blacksmith-tab:hover {
+  background: rgba(192, 144, 64, 0.1);
+  color: var(--color-text-primary, #e8d5b7);
+}
+
+.blacksmith-tab.active {
+  background: rgba(192, 144, 64, 0.15);
+  border-color: rgba(192, 144, 64, 0.5);
+  color: var(--color-accent, #c09040);
+}
+
+.blacksmith-gold-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(192, 144, 64, 0.1);
+  border: 1px solid rgba(192, 144, 64, 0.3);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+
+.blacksmith-gold-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-secondary, #a89070);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.blacksmith-gold-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-accent, #c09040);
+}
+
+.blacksmith-subtitle {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary, #a89070);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.blacksmith-empty {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary, #a89070);
+  font-style: italic;
+  margin: 0.5rem 0;
+  text-align: center;
+}
+
+/* ── Repair items ── */
+
+.blacksmith-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.blacksmith-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border, #4a3f2f);
+  border-radius: 6px;
+  padding: 0.65rem 0.75rem;
+}
+
+.blacksmith-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.blacksmith-item-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text-primary, #e8d5b7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.blacksmith-item-slot {
+  font-size: 0.72rem;
+  color: var(--color-text-secondary, #a89070);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.blacksmith-damage-pips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 0.1rem;
+}
+
+.blacksmith-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--color-border, #4a3f2f);
+  background: transparent;
+  display: inline-block;
+}
+
+.blacksmith-pip.shaded {
+  background: #b84040;
+  border-color: #8a2020;
+}
+
+.blacksmith-pip.repairing {
+  background: #4a8a3a;
+  border-color: #2a6a1a;
+}
+
+.blacksmith-pip-label {
+  font-size: 0.72rem;
+  color: var(--color-text-secondary, #a89070);
+  margin-left: 4px;
+}
+
+.blacksmith-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.blacksmith-qty-btn {
+  width: 26px;
+  height: 26px;
+  background: rgba(192, 144, 64, 0.15);
+  border: 1px solid rgba(192, 144, 64, 0.4);
+  border-radius: 4px;
+  color: var(--color-accent, #c09040);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: background 0.15s;
+}
+
+.blacksmith-qty-btn:hover:not(:disabled) {
+  background: rgba(192, 144, 64, 0.3);
+}
+
+.blacksmith-qty-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.blacksmith-qty {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text-primary, #e8d5b7);
+  min-width: 36px;
+  text-align: center;
+}
+
+.blacksmith-item-cost {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-secondary, #a89070);
+  min-width: 44px;
+  text-align: right;
+}
+
+.blacksmith-item-cost.active {
+  color: var(--color-accent, #c09040);
+}
+
+.blacksmith-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--color-border, #4a3f2f);
+  padding-top: 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-primary, #e8d5b7);
+}
+
+.blacksmith-total.over .blacksmith-total-value {
+  color: #e05555;
+}
+
+.blacksmith-total-value {
+  color: var(--color-accent, #c09040);
+}
+
+.blacksmith-error {
+  font-size: 0.8rem;
+  color: #e05555;
+  margin: 0;
+  text-align: center;
+  font-style: italic;
+}
+
+/* ── Sell tab ── */
+
+.blacksmith-sell-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--color-border, #4a3f2f);
+  border-radius: 6px;
+  padding: 0.65rem 0.75rem;
+  transition: border-color 0.15s;
+}
+
+.blacksmith-sell-item.confirming {
+  border-color: rgba(192, 144, 64, 0.5);
+  background: rgba(192, 144, 64, 0.05);
+}
+
+.blacksmith-sell-item .blacksmith-item-info {
+  flex: 1;
+}
+
+.blacksmith-sell-damage {
+  font-size: 0.72rem;
+  color: #b84040;
+  margin-top: 0.1rem;
+}
+
+.blacksmith-sell-right {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-shrink: 0;
+}
+
+.blacksmith-sell-value {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-accent, #c09040);
+  min-width: 44px;
+  text-align: right;
+}
+
+.blacksmith-sell-btn {
+  background: rgba(192, 144, 64, 0.15);
+  border: 1px solid rgba(192, 144, 64, 0.4);
+  border-radius: 5px;
+  color: var(--color-accent, #c09040);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.blacksmith-sell-btn:hover {
+  background: rgba(192, 144, 64, 0.3);
+}
+
+.blacksmith-sell-confirm {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.blacksmith-sell-confirm-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-text-secondary, #a89070);
+}
+
+.blacksmith-sell-yes {
+  background: #b84040;
+  border: none;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.blacksmith-sell-yes:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.blacksmith-sell-yes:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.blacksmith-sell-no {
+  background: transparent;
+  border: 1px solid var(--color-border, #4a3f2f);
+  border-radius: 4px;
+  color: var(--color-text-secondary, #a89070);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+}
+
+.blacksmith-sell-no:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ── Footer actions ── */
+
+.blacksmith-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}

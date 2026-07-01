@@ -253,7 +253,16 @@ export const GameHub: React.FC<GameHubProps> = ({
       `/adventurers/${currentAdventurer.id}`,
     );
     setCurrentAdventurer(refreshed);
-  }, [currentAdventurer.id]);
+    // Sync the React Query cache so switching tabs doesn't briefly restore stale data
+    queryClient.setQueryData(
+      ["adventurer", currentAdventurer.id, "adventurer"],
+      refreshed,
+    );
+    queryClient.setQueryData(
+      ["adventurer", currentAdventurer.id, "gameplay"],
+      refreshed,
+    );
+  }, [currentAdventurer.id, queryClient]);
 
   const tabs: { id: TabType; label: string }[] = [
     { id: "gameplay", label: "Game Play" },
