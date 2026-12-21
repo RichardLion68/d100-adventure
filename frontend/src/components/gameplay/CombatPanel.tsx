@@ -440,6 +440,16 @@ function parseMonsterHp(hp: string): number[] {
     .filter((n) => !isNaN(n) && n > 0);
 }
 
+/**
+ * Adventurer tests and attack rolls: a natural 01 always succeeds and a natural 100 always
+ * fails, whatever the target is (Book 1, Automatic Failure and Success).
+ */
+function passesTest(roll: number, target: number): boolean {
+  if (roll === 1) return true;
+  if (roll === 100) return false;
+  return roll <= target;
+}
+
 /** Rank of a named skill (0 if the adventurer doesn't have it). Added to the matching test targets. */
 function skillRank(adv: Adventurer, name: string): number {
   return adv.skills?.find((s) => s.skill === name)?.rank ?? 0;
@@ -1058,7 +1068,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleSurpriseRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Aware");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(roll, "intelligence", ["Aware"], adventurer);
       setCs((prev) => {
         const logs: CombatLogEntry[] = [
@@ -1501,7 +1511,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleFearRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(roll, "intelligence", ["Bravery"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -1737,7 +1747,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const handleKillRoll = useCallback(
     (roll: number) => {
-      const hit = roll <= advAtk;
+      const hit = passesTest(roll, advAtk);
       const primaryChar = getAttackChar(adventurer);
       const xp = buildPendingXP(roll, primaryChar, [], adventurer);
       const logs: CombatLogEntry[] = [
@@ -1867,7 +1877,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleBlockRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.strength - 10 + skillRank(adventurer, "Escape");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(roll, "strength", [], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -1979,7 +1989,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAdvEscapeRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity - 10 + skillRank(adventurer, "Escape");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(
         roll,
         "dexterity",
@@ -2158,7 +2168,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
   const handleAdvAtkRoll = useCallback(
     (roll: number) => {
-      const hit = roll <= advAtk;
+      const hit = passesTest(roll, advAtk);
       const primaryChar = getAttackChar(adventurer);
       const xp = buildPendingXP(roll, primaryChar, [], adventurer);
       const logs = [
@@ -3289,7 +3299,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleDazedTestRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.strength - 15 + skillRank(adventurer, "Dodge");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(roll, "strength", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -3357,7 +3367,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAvoidFireRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity - 5 + skillRank(adventurer, "Dodge");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -3453,7 +3463,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAvoidFreezeRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity + skillRank(adventurer, "Dodge");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -3553,7 +3563,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAvoidWebRoll = useCallback(
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity + 20 + skillRank(adventurer, "Dodge");
-      const ok = roll <= thr;
+      const ok = passesTest(roll, thr);
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
