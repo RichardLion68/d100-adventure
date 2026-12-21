@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dungeonMapsApi, mapAreasApi, mapDoorsApi } from "@/api/maps";
-import { get } from "@/api/client";
+import { get, post, put } from "@/api/client";
 import { DungeonGrid } from "./DungeonGrid";
 import { TileRoller } from "./TileRoller";
 import { AreaDetailPanel } from "./AreaDetailPanel";
@@ -291,6 +291,15 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   const [isFetchingFind, setIsFetchingFind] = useState(false);
   const [findError, setFindError] = useState<string | null>(null);
   const [isFetchingItems, setIsFetchingItems] = useState(false);
+  // Follow-up table rolls from a Search (Weapons, Armor, Needed, Treasure A/B/C)
+  const [isFetchingTable, setIsFetchingTable] = useState(false);
+  const [tableModInput, setTableModInput] = useState("");
+  const [tableResult, setTableResult] = useState<{
+    title: string;
+    detail: string;
+    note?: string;
+  } | null>(null);
+  const [tableError, setTableError] = useState<string | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [isFetchingEncounter, setIsFetchingEncounter] = useState(false);
   const [encounterError, setEncounterError] = useState<string | null>(null);
@@ -612,6 +621,31 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       persist: persistItemsResult,
       logMessage: (r) => `Items: ${r.name} — ${r.description} (roll ${roll})`,
       fallbackError: "Failed to fetch items result",
+      onResult: (r) => {
+        // Record the item under the tile's Search Results, below the Find entry...
+        appendRef("find_ref", `I${roll} ${r.name}`);
+        // ...and add it to the adventurer's Item Backpack automatically.
+        post(`/adventurers/${adventurerId}/item-backpack`, {
+          item_template_id: r.id,
+          quantity: 1,
+        })
+          .then(() => {
+            addDungeonRollToActionLog(
+              adventurerId,
+              `🎒 ${r.name} added to your Item Backpack.`,
+              "info",
+            );
+            onAdventurerUpdate?.();
+          })
+          .catch((err: unknown) => {
+            const e = err as { detail?: string; message?: string };
+            addDungeonRollToActionLog(
+              adventurerId,
+              `Could not add ${r.name} to your Item Backpack: ${e.detail ?? e.message ?? "unknown error"}`,
+              "error",
+            );
+          });
+      },
     });
   };
 
@@ -655,6 +689,154 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       onResult: (r) =>
         appendRef("feature_ref", `G${roll} ${r.name}`, { feature_used: false }),
     });
+  };
+
+
+  // ── Follow-up table rolls (Weapons, Armor, Needed, Treasure A/B/C) ───────
+
+  /** Modifier the latest Find result asks for (e.g. "roll on Table A - Armor + 15"). */
+  const tableModHint = (() => {
+    const m = findResult?.details.match(/([+-])\s*(\d+)\s*\.?\s*$/);
+    return m ? (m[1] === "-" ? -1 : 1) * parseInt(m[2], 10) : 0;
+  })();
+  const tableMod =
+    tableModInput.trim() === "" || isNaN(parseInt(tableModInput, 10))
+      ? tableModHint
+      : parseInt(tableModInput, 10);
+
+  type TableKind = "weapon" | "armor" | "needed" | "treasure_a" | "treasure_b" | "treasure_c";
+
+  const handleTableRoll = async (kind: TableKind) => {
+    const roll = effectiveD100Roll ?? lastD100Roll;
+    if (roll === null) return;
+    const modified = Math.min(100, Math.max(1, roll + tableMod));
+    const modStr = tableMod !== 0 ? ` ${tableMod > 0 ? "+" : ""}${tableMod} = ${modified}` : "";
+    const log = (msg: string, type: "info" | "error" = "info") =>
+      addDungeonRollToActionLog(adventurerId, msg, type);
+    // d6 ÷ 2 (rounded up) starting damage tracks for found gear, as on the Game Play page
+    const startingTracks = () => Math.ceil((Math.floor(Math.random() * 6) + 1) / 2);
+
+    setIsFetchingTable(true);
+    setTableError(null);
+    try {
+      if (kind === "weapon" || kind === "armor") {
+        const isWeapon = kind === "weapon";
+        const found = await get<{ id: number; name: string; slot?: string }>(
+          `/${isWeapon ? "weapons" : "armor"}/roll/${modified}`,
+        );
+        const tracks = startingTracks();
+        appendRef("find_ref", `${isWeapon ? "W" : "A"}${modified} ${found.name}`);
+        const label = isWeapon ? "Weapon" : `Armor (${found.slot})`;
+        log(`${label}: ${found.name} (roll ${roll}${modStr}) with ${tracks} damage tracks`);
+        setTableResult({
+          title: found.name,
+          detail: `${label} — ${tracks} damage track${tracks === 1 ? "" : "s"}`,
+        });
+        // Add to the Equipment Backpack in the first free slot (1–10)
+        const bp = await get<{ slot: number }[]>(`/adventurers/${adventurerId}/equipment-backpack`);
+        const used = new Set(bp.map((b) => b.slot));
+        const slot = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => !used.has(n));
+        if (!slot) {
+          log(`Your Equipment Backpack is full — ${found.name} was not added.`, "error");
+        } else {
+          await post(`/adventurers/${adventurerId}/equipment-backpack`, {
+            slot,
+            [isWeapon ? "weapon_template_id" : "armor_template_id"]: found.id,
+            damage_tracks: tracks,
+          });
+          log(`🎒 ${found.name} added to your Equipment Backpack (slot ${slot}).`);
+        }
+      } else if (kind === "needed") {
+        const found = await get<{
+          item_name: string;
+          details: string;
+          gold_value: number;
+          details_effects: { picks?: number; food?: number; oil?: number }[];
+        }>(`/needed/roll/${modified}`);
+        appendRef("find_ref", `N${modified} ${found.item_name}`);
+        log(`Needed: ${found.item_name} — ${found.details} (roll ${roll}${modStr})`);
+        const eff = found.details_effects?.[0] ?? {};
+        const counter = eff.picks
+          ? (["picks_count", eff.picks] as const)
+          : eff.food
+            ? (["food_count", eff.food] as const)
+            : eff.oil
+              ? (["oil_count", eff.oil] as const)
+              : null;
+        if (counter) {
+          // Picks / Food / Oil go straight onto the Adventure Sheet counters
+          const adv = await get<Record<string, number>>(`/adventurers/${adventurerId}`);
+          await put(`/adventurers/${adventurerId}`, {
+            [counter[0]]: (adv[counter[0]] ?? 0) + counter[1],
+          });
+          log(`✔️ +${counter[1]} ${counter[0].replace("_count", "")} added to your Adventure Sheet.`);
+          setTableResult({ title: found.item_name, detail: found.details, note: "Added to your counters." });
+        } else {
+          await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
+            name: found.item_name,
+            gold_value: found.gold_value ?? 0,
+            quantity: 1,
+            source_table: "Needed",
+          });
+          log(`🎒 ${found.item_name} added to your Item Backpack.`);
+          setTableResult({ title: found.item_name, detail: found.details, note: "Added to your Item Backpack." });
+        }
+      } else {
+        const letter = kind.slice(-1).toUpperCase();
+        const found = await get<{
+          treasure_name: string;
+          treasure_description: string;
+          gp_value: number | null;
+          table: string | null;
+          item_type: string | null;
+        }>(`/${kind}/roll/${modified}`);
+        appendRef("find_ref", `T${letter}${modified} ${found.treasure_name}`);
+        log(`Treasure ${letter}: ${found.treasure_name} (roll ${roll}${modStr})`);
+        const gp = found.gp_value ?? 0;
+        if (found.table) {
+          // Chains to another table — the player rolls it next.
+          const next: Record<string, string> = {
+            armor: "Armor",
+            weapon: "Weapons",
+            spells: "Spells",
+            legends: "Legends",
+            treasure_b: "Treasure B",
+            treasure_c: "Treasure C",
+          };
+          setTableResult({
+            title: found.treasure_name,
+            detail: found.treasure_description,
+            note: `Now roll on the ${next[found.table] ?? found.table} table.`,
+          });
+        } else if (/pieces/i.test(found.treasure_name)) {
+          const adv = await get<{ gold: number }>(`/adventurers/${adventurerId}`);
+          await put(`/adventurers/${adventurerId}`, { gold: (adv.gold ?? 0) + gp });
+          log(`💰 +${gp} gold added to your Adventure Sheet.`);
+          setTableResult({ title: found.treasure_name, detail: found.treasure_description, note: `+${gp} gold.` });
+        } else {
+          await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
+            name: found.treasure_name,
+            gold_value: gp,
+            quantity: 1,
+            source_table: `Treasure ${letter}`,
+          });
+          log(`🎒 ${found.treasure_name} added to your Item Backpack.`);
+          setTableResult({
+            title: found.treasure_name,
+            detail: found.treasure_description,
+            note: "Added to your Item Backpack.",
+          });
+        }
+      }
+      onAdventurerUpdate?.();
+    } catch (err: unknown) {
+      const e = err as { detail?: string; message?: string };
+      const msg = e.detail ?? e.message ?? "Failed to roll on that table";
+      setTableError(msg);
+      log(msg, "error");
+    } finally {
+      setIsFetchingTable(false);
+    }
   };
 
   // ── Combat button handler ────────────────────────────────────────────────
@@ -964,6 +1146,99 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
 
                 <button
                   className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("weapon")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table W – Weapons for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🗡️ Weapon"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("armor")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table A – Armor for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🛡️ Armor"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("needed")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table N – Needed for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🧪 Needed"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("treasure_a")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table TA – Treasure A for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "💰 TA"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("treasure_b")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table TB – Treasure B for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "💰 TB"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("treasure_c")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table TC – Treasure C for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "💰 TC"}
+                </button>
+
+                <label
+                  className="door-lookup-btn"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "0.75rem" }}
+                  title="Modifier for Weapon / Armor / Needed / Treasure rolls (filled in from the Find result, e.g. Armor +15)"
+                >
+                  Tbl mod
+                  <input
+                    type="number"
+                    value={tableModInput}
+                    placeholder={String(tableModHint)}
+                    onChange={(e) => setTableModInput(e.target.value)}
+                    style={{ width: "3.5rem" }}
+                  />
+                </label>
+
+                <button
+                  className="game-button door-lookup-btn"
                   onClick={handleGetEncounter}
                   disabled={!hasRecentRoll || isFetchingEncounter}
                   title={
@@ -1065,6 +1340,17 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 <div className="door-result-desc">
                   {itemsResult.description}
                 </div>
+              </div>
+            )}
+
+            {tableError && <div className="door-error-msg">{tableError}</div>}
+            {tableResult && (
+              <div className="door-result-card">
+                <div className="door-result-code">{tableResult.title}</div>
+                <div className="door-result-desc">{tableResult.detail}</div>
+                {tableResult.note && (
+                  <div className="door-result-desc">{tableResult.note}</div>
+                )}
               </div>
             )}
 
