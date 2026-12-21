@@ -97,11 +97,11 @@ export default function AdventurersTable() {
         }}
       >
         <thead>
-          <tr style={{ backgroundColor: "#f8f9fa" }}>
+          <tr style={{ backgroundColor: "#16213e" }}>
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "left",
               }}
             >
@@ -110,7 +110,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "left",
               }}
             >
@@ -119,7 +119,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "left",
               }}
             >
@@ -128,7 +128,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -137,7 +137,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -146,7 +146,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -155,7 +155,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -164,7 +164,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -173,7 +173,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -182,7 +182,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -191,7 +191,7 @@ export default function AdventurersTable() {
             <th
               style={{
                 padding: "0.75rem",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
                 textAlign: "center",
               }}
             >
@@ -202,19 +202,19 @@ export default function AdventurersTable() {
         <tbody>
           {adventurers.map((adventurer) => (
             <tr key={adventurer.id}>
-              <td style={{ padding: "0.75rem", border: "1px solid #ddd" }}>
+              <td style={{ padding: "0.75rem", border: "1px solid #3b4f6b" }}>
                 {adventurer.first_name} {adventurer.last_name || ""}
               </td>
-              <td style={{ padding: "0.75rem", border: "1px solid #ddd" }}>
+              <td style={{ padding: "0.75rem", border: "1px solid #3b4f6b" }}>
                 {adventurer.race}
               </td>
-              <td style={{ padding: "0.75rem", border: "1px solid #ddd" }}>
+              <td style={{ padding: "0.75rem", border: "1px solid #3b4f6b" }}>
                 {adventurer.hero_path}
               </td>
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >
@@ -223,7 +223,7 @@ export default function AdventurersTable() {
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >
@@ -232,7 +232,7 @@ export default function AdventurersTable() {
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >
@@ -241,7 +241,7 @@ export default function AdventurersTable() {
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >
@@ -250,7 +250,7 @@ export default function AdventurersTable() {
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >
@@ -259,7 +259,7 @@ export default function AdventurersTable() {
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >
@@ -268,7 +268,7 @@ export default function AdventurersTable() {
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >
@@ -277,7 +277,7 @@ export default function AdventurersTable() {
               <td
                 style={{
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   textAlign: "center",
                 }}
               >

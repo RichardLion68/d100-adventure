@@ -307,6 +307,7 @@ export const GameHub: React.FC<GameHubProps> = ({
             onAdventurerUpdate={refreshAdventurer}
             encounterModifier={encounterModifier}
             pendingCombatFromDungeon={pendingCombatFromDungeon}
+            onCombatFinished={() => setActiveTab("dungeon")}
             onClearPendingCombatFromDungeon={() => {
               setPendingCombatFromDungeon(null);
             }}

@@ -346,7 +346,7 @@ export default function CharacterCreator({
       <h1
         style={{
           textAlign: "center",
-          borderBottom: "2px solid #333",
+          borderBottom: "2px solid #64748b",
           paddingBottom: "1rem",
         }}
       >
@@ -369,8 +369,8 @@ export default function CharacterCreator({
             style={{
               padding: "0.5rem 1rem",
               borderRadius: "20px",
-              backgroundColor: step >= s ? "#007bff" : "#e9ecef",
-              color: step >= s ? "white" : "#333",
+              backgroundColor: step >= s ? "#007bff" : "#334155",
+              color: step >= s ? "white" : "#e2e8f0",
               fontWeight: "bold",
               minWidth: "80px",
               textAlign: "center",
@@ -386,7 +386,7 @@ export default function CharacterCreator({
         {step === 1 && (
           <div
             style={{
-              background: "#f8f9fa",
+              background: "#16213e",
               padding: "2rem",
               borderRadius: "8px",
               marginBottom: "2rem",
@@ -424,7 +424,7 @@ export default function CharacterCreator({
                   style={{
                     width: "100%",
                     padding: "0.75rem",
-                    border: "1px solid #ddd",
+                    border: "1px solid #3b4f6b",
                     borderRadius: "4px",
                   }}
                 />
@@ -452,7 +452,7 @@ export default function CharacterCreator({
                   style={{
                     width: "100%",
                     padding: "0.75rem",
-                    border: "1px solid #ddd",
+                    border: "1px solid #3b4f6b",
                     borderRadius: "4px",
                   }}
                 />
@@ -481,7 +481,7 @@ export default function CharacterCreator({
                 style={{
                   width: "100%",
                   padding: "0.75rem",
-                  border: "1px solid #ddd",
+                  border: "1px solid #3b4f6b",
                   borderRadius: "4px",
                 }}
                 placeholder="Describe your character..."
@@ -514,7 +514,7 @@ export default function CharacterCreator({
                   style={{
                     width: "100%",
                     padding: "0.75rem",
-                    border: "1px solid #ddd",
+                    border: "1px solid #3b4f6b",
                     borderRadius: "4px",
                   }}
                 >
@@ -545,7 +545,7 @@ export default function CharacterCreator({
                   style={{
                     width: "100%",
                     padding: "0.75rem",
-                    border: "1px solid #ddd",
+                    border: "1px solid #3b4f6b",
                     borderRadius: "4px",
                   }}
                 >
@@ -565,7 +565,7 @@ export default function CharacterCreator({
                   padding: "1rem",
                   border: "1px solid #007bff",
                   borderRadius: "4px",
-                  background: "white",
+                  background: "#0f3460",
                 }}
               >
                 <h3>{selectedPath} Information</h3>
@@ -582,7 +582,7 @@ export default function CharacterCreator({
                 padding: "0.75rem 2rem",
                 backgroundColor: formData.first_name.trim()
                   ? "#007bff"
-                  : "#ccc",
+                  : "#475569",
                 color: "white",
                 border: "none",
                 borderRadius: "4px",
@@ -599,7 +599,7 @@ export default function CharacterCreator({
         {step === 2 && (
           <div
             style={{
-              background: "#f8f9fa",
+              background: "#16213e",
               padding: "2rem",
               borderRadius: "8px",
               marginBottom: "2rem",
@@ -649,12 +649,12 @@ export default function CharacterCreator({
                             ? "#ffc107"
                             : isTertiary
                               ? "#fd7e14"
-                              : "#ddd",
+                              : "#3b4f6b",
                         borderRadius: "8px",
                         background:
                           isPrimary || isSecondary || isTertiary
-                            ? "white"
-                            : "#f0f0f0",
+                            ? "#0f3460"
+                            : "#1e293b",
                         cursor: isDisabled ? "not-allowed" : "pointer",
                         opacity: isDisabled ? 0.5 : 1,
                         textAlign: "center",
@@ -674,7 +674,7 @@ export default function CharacterCreator({
                       <div
                         style={{
                           fontSize: "0.875rem",
-                          color: "#666",
+                          color: "#a8b3c7",
                           marginTop: "0.5rem",
                         }}
                       >
@@ -745,7 +745,7 @@ export default function CharacterCreator({
                       secondaryCharacteristic &&
                       tertiaryCharacteristic
                         ? "#007bff"
-                        : "#ccc",
+                        : "#475569",
                     color: "white",
                     border: "none",
                     borderRadius: "4px",
@@ -768,7 +768,7 @@ export default function CharacterCreator({
         {step === 3 && (
           <div
             style={{
-              background: "#f8f9fa",
+              background: "#16213e",
               padding: "2rem",
               borderRadius: "8px",
               marginBottom: "2rem",
@@ -782,10 +782,10 @@ export default function CharacterCreator({
                 gridTemplateColumns: "1fr 1fr",
                 gap: "1rem",
                 marginTop: "1rem",
-                background: "white",
+                background: "#0f3460",
                 padding: "1.5rem",
                 borderRadius: "8px",
-                border: "1px solid #ddd",
+                border: "1px solid #3b4f6b",
               }}
             >
               <div>
@@ -830,7 +830,7 @@ export default function CharacterCreator({
                 style={{
                   marginTop: "2rem",
                   padding: "1.5rem",
-                  background: "white",
+                  background: "#0f3460",
                   borderRadius: "8px",
                   border: "2px solid #17a2b8",
                 }}
@@ -841,7 +841,7 @@ export default function CharacterCreator({
                 <p
                   style={{
                     fontSize: "0.95rem",
-                    color: "#555",
+                    color: "#cbd5e1",
                     marginBottom: "1rem",
                   }}
                 >
@@ -852,7 +852,7 @@ export default function CharacterCreator({
                 <p
                   style={{
                     fontSize: "0.85rem",
-                    color: "#888",
+                    color: "#94a3b8",
                     marginBottom: "1rem",
                   }}
                 >
@@ -894,7 +894,7 @@ export default function CharacterCreator({
                           style={{
                             width: "100%",
                             padding: "0.75rem",
-                            border: "1px solid #ddd",
+                            border: "1px solid #3b4f6b",
                             borderRadius: "4px",
                           }}
                         >
@@ -933,7 +933,7 @@ export default function CharacterCreator({
                           style={{
                             width: "100%",
                             padding: "0.75rem",
-                            border: "1px solid #ddd",
+                            border: "1px solid #3b4f6b",
                             borderRadius: "4px",
                           }}
                         >
@@ -978,7 +978,7 @@ export default function CharacterCreator({
                           selectedFreeSkill2 &&
                           selectedFreeSkill1 !== selectedFreeSkill2
                             ? "#17a2b8"
-                            : "#ccc",
+                            : "#475569",
                         color: "white",
                         border: "none",
                         borderRadius: "4px",
@@ -997,9 +997,9 @@ export default function CharacterCreator({
                   <div
                     style={{
                       padding: "1rem",
-                      background: "#d1ecf1",
+                      background: "rgba(23, 162, 184, 0.2)",
                       borderRadius: "6px",
-                      color: "#0c5460",
+                      color: "#9be7f3",
                       fontWeight: "bold",
                     }}
                   >
@@ -1056,13 +1056,26 @@ export default function CharacterCreator({
               <button
                 type="button"
                 onClick={() => setStep(4)}
+                // The free skill bonus is only applied once the selection is confirmed.
+                disabled={Boolean(currentPathModifiers) && !freeSkillsConfirmed}
+                title={
+                  currentPathModifiers && !freeSkillsConfirmed
+                    ? "Select two skills and click Confirm Skill Selection first"
+                    : undefined
+                }
                 style={{
                   padding: "0.75rem 1.5rem",
-                  backgroundColor: "#007bff",
+                  backgroundColor:
+                    currentPathModifiers && !freeSkillsConfirmed
+                      ? "#475569"
+                      : "#007bff",
                   color: "white",
                   border: "none",
                   borderRadius: "4px",
-                  cursor: "pointer",
+                  cursor:
+                    currentPathModifiers && !freeSkillsConfirmed
+                      ? "not-allowed"
+                      : "pointer",
                 }}
               >
                 Continue to Final Step →
@@ -1075,7 +1088,7 @@ export default function CharacterCreator({
         {step === 4 && (
           <div
             style={{
-              background: "#f8f9fa",
+              background: "#16213e",
               padding: "2rem",
               borderRadius: "8px",
               marginBottom: "2rem",
@@ -1139,7 +1152,7 @@ export default function CharacterCreator({
                 style={{
                   textAlign: "center",
                   padding: "2rem",
-                  color: "#666",
+                  color: "#a8b3c7",
                 }}
               >
                 Loading introductory quest...
@@ -1180,7 +1193,7 @@ export default function CharacterCreator({
                 style={{
                   marginTop: "1.5rem",
                   padding: "1.5rem",
-                  background: "white",
+                  background: "#0f3460",
                   borderRadius: "8px",
                   border: "2px solid #28a745",
                 }}
@@ -1188,12 +1201,12 @@ export default function CharacterCreator({
                 <h3 style={{ margin: "0 0 0.5rem 0", color: "#28a745" }}>
                   🎯 {introQuest.quest_name}
                 </h3>
-                <p style={{ color: "#555", lineHeight: "1.5" }}>
+                <p style={{ color: "#cbd5e1", lineHeight: "1.5" }}>
                   {introQuest.quest_description}
                 </p>
 
                 {introQuest.encounter_modifier !== 0 && (
-                  <p style={{ fontSize: "0.9rem", color: "#666" }}>
+                  <p style={{ fontSize: "0.9rem", color: "#a8b3c7" }}>
                     <strong>Encounter Modifier:</strong>{" "}
                     {introQuest.encounter_modifier > 0 ? "+" : ""}
                     {introQuest.encounter_modifier}
@@ -1205,7 +1218,7 @@ export default function CharacterCreator({
                     style={{
                       marginTop: "1rem",
                       padding: "1rem",
-                      background: "#f8f9fa",
+                      background: "#16213e",
                       borderRadius: "6px",
                     }}
                   >
@@ -1215,7 +1228,7 @@ export default function CharacterCreator({
                     {introQuest.quest_details.map((detail, idx) => (
                       <div
                         key={idx}
-                        style={{ fontSize: "0.9rem", color: "#555" }}
+                        style={{ fontSize: "0.9rem", color: "#cbd5e1" }}
                       >
                         <strong>Type:</strong> {detail.quest_type}
                         {detail.quantity && (
@@ -1306,9 +1319,9 @@ export default function CharacterCreator({
                     <div
                       style={{
                         padding: "1rem",
-                        background: "#d4edda",
+                        background: "rgba(40, 167, 69, 0.2)",
                         borderRadius: "6px",
-                        color: "#155724",
+                        color: "#9ae6b4",
                         fontWeight: "bold",
                       }}
                     >
@@ -1325,13 +1338,13 @@ export default function CharacterCreator({
                 style={{
                   marginTop: "1.5rem",
                   padding: "1.5rem",
-                  background: "white",
+                  background: "#0f3460",
                   borderRadius: "8px",
                   border: "1px solid #ffc107",
                   textAlign: "center",
                 }}
               >
-                <p style={{ fontSize: "1.1rem", color: "#856404" }}>
+                <p style={{ fontSize: "1.1rem", color: "#ffd866" }}>
                   You will need to roll your quest from the{" "}
                   <strong>Game Play</strong> screen when you are ready to begin
                   adventuring.
@@ -1374,7 +1387,7 @@ export default function CharacterCreator({
                   disabled={creating}
                   style={{
                     padding: "0.75rem 2rem",
-                    backgroundColor: creating ? "#ccc" : "#28a745",
+                    backgroundColor: creating ? "#475569" : "#28a745",
                     color: "white",
                     border: "none",
                     borderRadius: "4px",

@@ -1,5 +1,7 @@
 import React from "react";
 import StarRating from "./StarRating";
+import InfoTooltip from "./InfoTooltip";
+import { SKILL_DESCRIPTIONS, SKILL_RANK_NOTE } from "./skillDescriptions";
 
 export interface AdventurerSkill {
   skill: string;
@@ -122,6 +124,16 @@ export const SkillsDisplay: React.FC<SkillsDisplayProps> = ({
                   >
                     {skillName}
                   </span>
+                  <InfoTooltip
+                    title={skillName}
+                    size="small"
+                    info={
+                      <>
+                        <p>{SKILL_DESCRIPTIONS[skillName]}</p>
+                        <p>{SKILL_RANK_NOTE}</p>
+                      </>
+                    }
+                  />
                 </div>
                 <div
                   style={{

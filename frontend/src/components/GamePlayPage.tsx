@@ -409,6 +409,8 @@ interface GamePlayPageProps {
   } | null;
   /** Called after the pending dungeon combat has been fully processed */
   onClearPendingCombatFromDungeon?: () => void;
+  /** Called once the end-of-combat modal is dismissed, whatever the outcome. */
+  onCombatFinished?: () => void;
 }
 
 export const GamePlayPage: React.FC<GamePlayPageProps> = ({
@@ -417,6 +419,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   encounterModifier = 0,
   pendingCombatFromDungeon,
   onClearPendingCombatFromDungeon,
+  onCombatFinished,
 }) => {
   // Per-adventurer storage prefix so state is isolated when switching characters
   const storagePrefix = `gameplay-${adventurer.id}`;
@@ -800,8 +803,9 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       logMessages.forEach((msg) => addActionLogEntry(msg, "info"));
       setCombatEndData(null);
       onAdventurerUpdate();
+      onCombatFinished?.();
     },
-    [addActionLogEntry, onAdventurerUpdate],
+    [addActionLogEntry, onAdventurerUpdate, onCombatFinished],
   );
   const hasRecentRoll = effectiveD100Roll !== null;
 
