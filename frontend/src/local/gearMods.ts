@@ -84,3 +84,28 @@ export function modCosts(t: Costed, mods: GearMods | null | undefined) {
   if (mods?.legend) return { gold_cost: mods.legend.gp_value, fix_cost: mods.legend.fix_cost };
   return { gold_cost: t.gold_cost as number, fix_cost: t.fix_cost as number };
 }
+
+export interface CharBonuses {
+  strength: number;
+  dexterity: number;
+  intelligence: number;
+  health_points: number;
+}
+
+const CHAR_KEY: Record<string, keyof CharBonuses> = {
+  strength: "strength",
+  dexterity: "dexterity",
+  intelligence: "intelligence",
+  health_points: "health_points",
+};
+
+/** Str / Dex / Int / HP bonuses from the Legends on equipped gear. */
+export function legendCharBonuses(equippedRows: { mods?: unknown }[]): CharBonuses {
+  const total: CharBonuses = { strength: 0, dexterity: 0, intelligence: 0, health_points: 0 };
+  for (const row of equippedRows) {
+    const l = readMods(row.mods)?.legend;
+    const key = l ? CHAR_KEY[l.adjustment_value] : undefined;
+    if (l && key) total[key] += l.adjustment_number;
+  }
+  return total;
+}

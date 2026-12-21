@@ -5,7 +5,7 @@
 import { HttpError, type Ctx } from "../http";
 import { router } from "../router";
 import { heroPaths, now, ref, table, uuid, type Row } from "../store";
-import { modCosts, modDef, modDmg, modName, modText, readMods } from "../gearMods";
+import { legendCharBonuses, modCosts, modDef, modDmg, modName, modText, readMods } from "../gearMods";
 
 // --- Enums ------------------------------------------------------------------
 
@@ -390,6 +390,19 @@ function buildAdventurerResponse(a: Row, characteristics?: Chars): Row {
     equippedBySlot.set(ei.slot, ei);
   }
   const dt = (slot: string): number => equippedBySlot.get(slot)?.damage_tracks || 0;
+  // Legends on equipped gear raise Str / Dex / Int / HP while worn. The stored values stay the
+  // base ones; the bonus is added here and taken off again when the sheet is saved.
+  const gear = legendCharBonuses([...equippedBySlot.values()]);
+  const baseChars = characteristics ?? charsFromRow(a);
+  const effectiveChars: Chars = {
+    ...baseChars,
+    strength: baseChars.strength === null ? null : baseChars.strength + gear.strength,
+    dexterity: baseChars.dexterity === null ? null : baseChars.dexterity + gear.dexterity,
+    intelligence: baseChars.intelligence === null ? null : baseChars.intelligence + gear.intelligence,
+    health_points: baseChars.health_points === null ? null : baseChars.health_points + gear.health_points,
+    health_points_adjusted:
+      baseChars.health_points_adjusted === null ? null : baseChars.health_points_adjusted + gear.health_points,
+  };
 
   return {
     id: a.id,
@@ -398,7 +411,8 @@ function buildAdventurerResponse(a: Row, characteristics?: Chars): Row {
     descriptor: a.descriptor ?? null,
     race: a.race,
     hero_path: a.hero_path,
-    characteristics: characteristics ?? charsFromRow(a),
+    characteristics: effectiveChars,
+    gear_bonuses: gear,
     skills: getSkillList(a.id),
     reputation: a.reputation,
     fate: a.fate,
@@ -740,12 +754,24 @@ r.put("{adventurer_id}", ({ params, body }) => {
   const adventurer = findAdventurer(params.adventurer_id);
 
   if (chars) {
-    if (chars.strength !== null) adventurer.strength = chars.strength;
-    if (chars.dexterity !== null) adventurer.dexterity = chars.dexterity;
-    if (chars.intelligence !== null) adventurer.intelligence = chars.intelligence;
-    if (chars.primary_characteristic !== null) adventurer.primary_characteristic = chars.primary_characteristic;
-    if (chars.health_points !== null) adventurer.health_points = chars.health_points;
-    if (chars.health_points_adjusted !== null) adventurer.health_points_adjusted = chars.health_points_adjusted;
+    // The sheet shows base + gear (Legend) bonuses; store only the base part.
+    const gear = legendCharBonuses(table("equipped_items").filter((e) => e.adventurer_id === adventurer.id));
+    const base = (v: number | null, bonus: number) => (v === null ? null : Math.max(1, v - bonus));
+    if (chars.strength !== null) adventurer.strength = base(chars.strength, gear.strength);
+    if (chars.dexterity !== null) adventurer.dexterity = base(chars.dexterity, gear.dexterity);
+    if (chars.intelligence !== null) adventurer.intelligence = base(chars.intelligence, gear.intelligence);
+    if (chars.health_points !== null) adventurer.health_points = base(chars.health_points, gear.health_points);
+    if (chars.health_points_adjusted !== null)
+      adventurer.health_points_adjusted = base(chars.health_points_adjusted, gear.health_points);
+    if (chars.primary_characteristic !== null) {
+      // Recompute from the stored (base) scores so gear never changes the primary characteristic.
+      adventurer.primary_characteristic = setPrimaryCharacteristic({
+        ...chars,
+        strength: adventurer.strength,
+        dexterity: adventurer.dexterity,
+        intelligence: adventurer.intelligence,
+      }).primary_characteristic;
+    }
     adventurer.strength_experience_tracks = chars.strength_experience_tracks;
     adventurer.dexterity_experience_tracks = chars.dexterity_experience_tracks;
     adventurer.intelligence_experience_tracks = chars.intelligence_experience_tracks;
