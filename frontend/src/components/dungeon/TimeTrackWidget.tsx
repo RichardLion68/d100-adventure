@@ -171,7 +171,7 @@ export const TimeTrackWidget: React.FC<Props> = ({
       const rawRoll = encounterRoll ?? 0;
       // Log the encounter to the combat track
       await post(`/adventurers/${adventurerId}/combat-track`, {
-        d100_roll: rawRoll,
+        encounter_id: encounterResult.id,
       });
       // Notify GameHub to switch to gameplay tab with this encounter
       onStartCombat(encounterResult, rawRoll);

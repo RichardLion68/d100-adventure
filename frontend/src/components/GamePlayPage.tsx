@@ -27,6 +27,8 @@ import { CollapsiblePanel } from "./CollapsiblePanel";
 import { DiceRollerPanel } from "./gameplay/DiceRollerPanel";
 import StarRating from "./StarRating";
 import { get, post } from "../api/client";
+import { useQueryClient } from "@tanstack/react-query";
+import { recordEncounter } from "./dungeon/recordEncounter";
 import type { Armor } from "./EquipmentSection";
 import type { DieType } from "./gameplay/DiceRollerPanel";
 import type { DragItem } from "../types/drag-item";
@@ -750,9 +752,20 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
    * Tears down the combat panel, clears all combat-state-* localStorage keys written by
    * CombatPanel, then hands off to CombatEndModal which handles loot, XP, etc.
    */
+  const queryClient = useQueryClient();
   const handleCombatEnd = useCallback(
     (outcome: string, monsterName: string) => {
       const killOptions = activeCombatEncounter?.kill_options ?? [];
+      // Every fight is listed under Encounter on the dungeon tile, even if the
+      // creature fled (that gets a note).
+      {
+        recordEncounter(adventurer.id, monsterName, outcome === "monster_escaped")
+          .then((updated) => {
+            if (updated)
+              queryClient.invalidateQueries({ queryKey: ["dungeon-map"] });
+          })
+          .catch(() => {});
+      }
       // Hide the combat panel immediately; modal takes over
       setIsCombatActive(false);
       setActiveCombatEncounter(null);
@@ -779,7 +792,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         killOptions: outcome === "victory" ? killOptions : [],
       });
     },
-    [activeCombatEncounter, adventurer.id, setActiveCombatEncounter, setIsCombatActive],
+    [activeCombatEncounter, adventurer.id, queryClient, setActiveCombatEncounter, setIsCombatActive],
   );
 
   const handleModalDismiss = useCallback(
@@ -1298,19 +1311,9 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                     );
                     return;
                   }
-                  // Apply the same quest encounter modifier that was used when the
-                  // encounter was looked up, so the Combat Track records the correct
-                  // encounter rather than the raw unmodified roll.
-                  const combatRoll =
-                    encounterModifier !== 0
-                      ? Math.max(
-                          1,
-                          Math.min(100, rollToUse + encounterModifier),
-                        )
-                      : rollToUse;
                   try {
                     await post(`/adventurers/${adventurer.id}/combat-track`, {
-                      d100_roll: combatRoll,
+                      encounter_id: rolledEncounter.id,
                     });
                     setActiveCombatEncounter(rolledEncounter);
                     setIsCombatActive(true);

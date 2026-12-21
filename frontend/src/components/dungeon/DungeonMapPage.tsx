@@ -660,8 +660,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
 
     try {
       // Log the encounter to the combat track
+      // Use the encounter's id: the roll was modified by quests, so looking it
+      // up again by raw roll would log a different monster.
       await post(`/adventurers/${adventurerId}/combat-track`, {
-        d100_roll: roll,
+        encounter_id: encounterResult.id,
       });
       // Notify GameHub to switch to gameplay tab with this encounter
       onStartCombat?.(encounterResult, roll);
