@@ -300,6 +300,9 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     note?: string;
   } | null>(null);
   const [tableError, setTableError] = useState<string | null>(null);
+  const [spellAsInput, setSpellAsInput] = useState<"" | "scroll" | "spell">("");
+  // Parts rolls that said "roll again" build up a name/value until a final part is rolled
+  const [partsChain, setPartsChain] = useState<{ names: string[]; gp: number } | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [isFetchingEncounter, setIsFetchingEncounter] = useState(false);
   const [encounterError, setEncounterError] = useState<string | null>(null);
@@ -704,7 +707,27 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       ? tableModHint
       : parseInt(tableModInput, 10);
 
-  type TableKind = "weapon" | "armor" | "needed" | "treasure_a" | "treasure_b" | "treasure_c";
+  type TableKind =
+    | "weapon"
+    | "armor"
+    | "needed"
+    | "treasure_a"
+    | "treasure_b"
+    | "treasure_c"
+    | "legends"
+    | "spells"
+    | "parts_1"
+    | "parts_2"
+    | "parts_3"
+    | "parts_4";
+
+  /** A Scroll (Find / Treasure) is a one-shot; a torn page or Spell Book teaches the spell. */
+  const spellAsHint: "scroll" | "spell" = /scroll/i.test(findResult?.details ?? "")
+    ? "scroll"
+    : "spell";
+  const spellAs = spellAsInput || spellAsHint;
+  const titleCase = (t: string) =>
+    t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
   const handleTableRoll = async (kind: TableKind) => {
     const roll = effectiveD100Roll ?? lastD100Roll;
@@ -780,6 +803,98 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           });
           log(`🎒 ${found.item_name} added to your Item Backpack.`);
           setTableResult({ title: found.item_name, detail: found.details, note: "Added to your Item Backpack." });
+        }
+      } else if (kind === "spells") {
+        const found = await get<{
+          spell_name: string;
+          spell_description: string;
+          cost_text: string;
+        }>(`/spells/roll/${modified}`);
+        const nice = titleCase(found.spell_name);
+        const asScroll = spellAs === "scroll";
+        const itemName = asScroll ? `Scroll of ${nice}` : `Spell: ${nice}`;
+        appendRef("find_ref", `S${modified} ${itemName}`);
+        log(`Spell: ${nice} — cost ${found.cost_text} (roll ${roll}${modStr})`);
+        await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
+          name: itemName,
+          gold_value: asScroll ? 200 : 0,
+          quantity: 1,
+          source_table: "Spells",
+        });
+        log(`🎒 ${itemName} added to your Item Backpack.`);
+        setTableResult({
+          title: itemName,
+          detail: `${found.spell_description} (Cost: ${found.cost_text})`,
+          note: "Added to your Item Backpack.",
+        });
+      } else if (kind === "legends") {
+        const found = await get<{
+          legends_name: string;
+          gp_value: number;
+          adjustment_number: number;
+          adjustment_value: string;
+          special_effect: string | null;
+        }>(`/legends/roll/${modified}`);
+        if (found.special_effect === "spell_imbue") {
+          appendRef("find_ref", `L${modified} Spell-imbued item`);
+          log(`Legends: imbued with a spell (roll ${roll}${modStr}) — roll on the Spells table`);
+          setTableResult({
+            title: "Spell-imbued Item",
+            detail: found.legends_name,
+            note: "Now roll on the Spells table and add the spell's name after the item as a suffix.",
+          });
+        } else {
+          appendRef("find_ref", `L${modified} ${found.legends_name}`);
+          log(`Legends: ${found.legends_name} (roll ${roll}${modStr})`);
+          await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
+            name: found.legends_name,
+            gold_value: found.gp_value ?? 0,
+            quantity: 1,
+            source_table: "Legends",
+          });
+          log(`🎒 ${found.legends_name} added to your Item Backpack.`);
+          setTableResult({
+            title: found.legends_name,
+            detail: `+${found.adjustment_number} ${found.adjustment_value.replace("_", " ")} — worth ${found.gp_value} gp`,
+            note: "Added to your Item Backpack.",
+          });
+        }
+      } else if (kind.startsWith("parts_")) {
+        const n = kind.slice(-1);
+        const found = await get<{
+          part_name: string;
+          part_description: string | null;
+          gp_value: number | null;
+          special_effect: string | null;
+        }>(`/${kind}/roll/${modified}`);
+        const gp = found.gp_value ?? 0;
+        if (found.special_effect === "roll_again") {
+          const chain = partsChain ?? { names: [], gp: 0 };
+          setPartsChain({ names: [...chain.names, found.part_name], gp: chain.gp + gp });
+          log(`Parts ${n}: ${found.part_name} — roll again (roll ${roll}${modStr})`);
+          setTableResult({
+            title: [...chain.names, found.part_name].join(" "),
+            detail: "Roll again on the same Parts table.",
+            note: "Roll a d100 and press the same Parts button again to finish the part.",
+          });
+        } else {
+          const name = [...(partsChain?.names ?? []), found.part_name].join(" ");
+          const total = (partsChain?.gp ?? 0) + gp;
+          setPartsChain(null);
+          appendRef("find_ref", `P${n}-${modified} ${name}`);
+          log(`Parts ${n}: ${name} — ${total} gp (roll ${roll}${modStr})`);
+          await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
+            name,
+            gold_value: total,
+            quantity: 1,
+            source_table: `Parts ${n}`,
+          });
+          log(`🎒 ${name} added to your Item Backpack.`);
+          setTableResult({
+            title: name,
+            detail: `${found.part_description ?? "Monster part"} — worth ${total} gp`,
+            note: "Added to your Item Backpack.",
+          });
         }
       } else {
         const letter = kind.slice(-1).toUpperCase();
@@ -1221,6 +1336,99 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 >
                   {isFetchingTable ? "..." : "💰 TC"}
                 </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("legends")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table L – Legends for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🏺 Legends"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("spells")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table S – Spells for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "📜 Spells"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("parts_1")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table P1 – Parts I for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🦴 P1"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("parts_2")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table P2 – Parts II for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🦴 P2"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("parts_3")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table P3 – Parts III for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🦴 P3"}
+                </button>
+
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={() => handleTableRoll("parts_4")}
+                  disabled={!hasRecentRoll || isFetchingTable}
+                  title={
+                    hasRecentRoll
+                      ? `Table P4 – Parts IV for roll ${lastD100Roll}${tableMod !== 0 ? ` (${tableMod > 0 ? "+" : ""}${tableMod})` : ""}`
+                      : "Roll d100 first"
+                  }
+                >
+                  {isFetchingTable ? "..." : "🦴 P4"}
+                </button>
+
+                <label
+                  className="door-lookup-btn"
+                  style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "0.75rem" }}
+                  title="Whether a rolled spell is a one-shot Scroll or a learned Spell (auto-detected from the Find result)"
+                >
+                  Spell as
+                  <select
+                    value={spellAs}
+                    onChange={(e) => setSpellAsInput(e.target.value as "scroll" | "spell")}
+                  >
+                    <option value="scroll">Scroll</option>
+                    <option value="spell">Spell</option>
+                  </select>
+                </label>
 
                 <label
                   className="door-lookup-btn"

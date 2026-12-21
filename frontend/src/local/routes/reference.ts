@@ -55,6 +55,7 @@ const named: [string, ReferenceTableName, string][] = [
   ["parts_3", "parts_3", "parts_3"],
   ["parts_4", "parts_4", "parts_4"],
   ["legends", "legends", "legends"],
+  ["spells", "spells", "spells"],
   ["geographic", "geographic", "geographic"],
 ];
 for (const [prefix, table, segment] of named) {
