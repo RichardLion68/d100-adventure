@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { post, put, del } from "../api/client";
 
 interface BeltItem {
   id: string;
@@ -31,24 +32,12 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
 
     setIsAdding(true);
     try {
-      const response = await fetch(
-        `/api/adventurers/${adventurerId}/belt-items`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            slot: selectedSlot,
-            item_name: itemInput,
-          }),
-        },
-      );
-
-      if (response.ok) {
-        setItemInput("");
-        onBeltChange?.();
-      }
+      await post(`/adventurers/${adventurerId}/belt-items`, {
+        slot: selectedSlot,
+        item_name: itemInput,
+      });
+      setItemInput("");
+      onBeltChange?.();
     } catch (error) {
       console.error("Error adding belt item:", error);
     } finally {
@@ -58,16 +47,8 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
 
   const handleRemoveItem = async (itemId: string) => {
     try {
-      const response = await fetch(
-        `/api/adventurers/${adventurerId}/belt-items/${itemId}`,
-        {
-          method: "DELETE",
-        },
-      );
-
-      if (response.ok) {
-        onBeltChange?.();
-      }
+      await del(`/adventurers/${adventurerId}/belt-items/${itemId}`);
+      onBeltChange?.();
     } catch (error) {
       console.error("Error removing belt item:", error);
     }
@@ -76,20 +57,10 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
   const handleMoveItem = async (itemId: string, newSlot: number) => {
     setIsMoving(true);
     try {
-      const response = await fetch(
-        `/api/adventurers/${adventurerId}/belt-items/${itemId}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ slot: newSlot }),
-        },
-      );
-
-      if (response.ok) {
-        onBeltChange?.();
-      }
+      await put(`/adventurers/${adventurerId}/belt-items/${itemId}`, {
+        slot: newSlot,
+      });
+      onBeltChange?.();
     } catch (error) {
       console.error("Error moving belt item:", error);
     } finally {
@@ -132,48 +103,19 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
         if (data.itemType === "item") {
           // Add new item to belt from backpack
           setIsAdding(true);
-          const response = await fetch(
-            `/api/adventurers/${adventurerId}/belt-items`,
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                slot: slot,
-                item_name: data.name,
-              }),
-            },
-          );
-
-          if (response.ok) {
-            // Decrement quantity in item backpack
-            const newQty = data.currentQuantity - 1;
-            if (newQty < 1) {
-              // Remove item completely if quantity reaches 0
-              await fetch(
-                `/api/adventurers/${adventurerId}/item-backpack/${data.slot}`,
-                {
-                  method: "DELETE",
-                },
-              );
-            } else {
-              // Update quantity
-              await fetch(
-                `/api/adventurers/${adventurerId}/item-backpack/${data.slot}`,
-                {
-                  method: "PUT",
-                  headers: {
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({
-                    quantity: newQty,
-                  }),
-                },
-              );
-            }
-            onBeltChange?.();
+          await post(`/adventurers/${adventurerId}/belt-items`, {
+            slot: slot,
+            item_name: data.name,
+          });
+          const newQty = data.currentQuantity - 1;
+          if (newQty < 1) {
+            await del(`/adventurers/${adventurerId}/item-backpack/${data.slot}`);
+          } else {
+            await put(`/adventurers/${adventurerId}/item-backpack/${data.slot}`, {
+              quantity: newQty,
+            });
           }
+          onBeltChange?.();
           setIsAdding(false);
           return;
         }

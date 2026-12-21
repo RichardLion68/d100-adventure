@@ -7,7 +7,7 @@ import { BeltSection } from "./BeltSection";
 import { EquipmentBackpack } from "./EquipmentBackpack";
 import { ItemBackpack } from "./ItemBackpack";
 import { DiseasePoisonPanel } from "./DiseasePoisonPanel";
-import { del } from "../api/client";
+import { del, put } from "../api/client";
 
 import type { Armor, ArmorSlot } from "./EquipmentSection";
 import type { EquipmentBackpackItem } from "./EquipmentBackpack";
@@ -98,7 +98,7 @@ export interface Adventurer {
 
 interface CharacterDisplayProps {
   adventurer: Adventurer;
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<void>;
 }
 
 export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
@@ -307,12 +307,7 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
     setNotification(null);
 
     try {
-      const response = await fetch(`/api/adventurers/${adventurer.id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      await put(`/adventurers/${adventurer.id}`, {
           characteristics: {
             ...adventurer.characteristics,
             strength: strengthValue,
@@ -353,24 +348,19 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
             rank: skillRanks[skillName] ?? 0,
             experience_tracks: skillExperienceTracks[skillName] ?? 0,
           })),
-        }),
       });
-
-      if (response.ok) {
-        setNotification({
-          type: "success",
-          message: "Adventurer updated successfully!",
-        });
-      } else {
-        setNotification({
-          type: "error",
-          message: "Failed to update adventurer.",
-        });
-      }
-    } catch {
+      setNotification({
+        type: "success",
+        message: "Adventurer updated successfully!",
+      });
+      await onRefresh?.();
+    } catch (err) {
+      const detail = (err as { message?: string })?.message;
       setNotification({
         type: "error",
-        message: "Network error occurred. Please try again.",
+        message: detail
+          ? `Failed to update adventurer: ${detail}`
+          : "Failed to update adventurer.",
       });
     } finally {
       setIsUpdating(false);
