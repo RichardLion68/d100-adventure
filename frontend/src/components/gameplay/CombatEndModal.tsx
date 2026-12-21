@@ -97,6 +97,10 @@ interface KillTableState {
   error: string | null;
   addedToInventory: boolean;
   isAdding: boolean;
+  /** Earlier "roll again" parts results (e.g. Scarce), oldest first. `result` is the latest roll. */
+  rollAgainChain: PartsResult[];
+  /** Raw d100 values of the follow-up rolls. */
+  extraRolls: number[];
 }
 
 export interface CombatEndModalProps {
@@ -201,6 +205,16 @@ function parseResponse(table: string, data: any): KillTableResultData {
   return { kind: "treasure", data: data as TreasureResult };
 }
 
+const isRollAgain = (p: PartsResult) => p.special_effect === "roll_again";
+
+/** Final name/value of a parts find after any roll-again prefixes ("Scarce Gemstone", +200gp). */
+function composeParts(chain: PartsResult[], final: PartsResult) {
+  return {
+    name: [...chain.map((c) => c.part_name), final.part_name].join(" "),
+    gp: [...chain, final].reduce((sum, p) => sum + (p.gp_value ?? 0), 0),
+  };
+}
+
 function nextEquipmentSlot(existing: Array<{ slot: number }>): number | null {
   const used = new Set(existing.map((i) => i.slot));
   for (let i = 1; i <= 10; i++) {
@@ -223,6 +237,7 @@ interface ResultCardProps {
   onSetAddedToInventory: (v: boolean) => void;
   onError: (msg: string) => void;
   onQuestProgress: (lootCategory: string) => void;
+  onRollAgain: () => void;
 }
 
 const ResultCard: React.FC<ResultCardProps> = ({
@@ -235,6 +250,7 @@ const ResultCard: React.FC<ResultCardProps> = ({
   onSetAddedToInventory,
   onError,
   onQuestProgress,
+  onRollAgain,
 }) => {
   // Add a regular item (items table) to Item Backpack
   const handleAddItem = useCallback(async () => {
@@ -402,29 +418,59 @@ const ResultCard: React.FC<ResultCardProps> = ({
 
   if (result.kind === "parts") {
     const d = result.data;
+    const chain = tableState.rollAgainChain;
+    const needsReroll = isRollAgain(d);
+    const composed = composeParts(chain, d);
     return (
       <div style={cardStyle}>
-        <div style={nameStyle}>{d.part_name}</div>
-        <div style={descStyle}>{d.part_description}</div>
-        {d.special_effect && (
+        {chain.length > 0 && (
           <div style={{ ...metaStyle, color: "var(--dex-color)" }}>
-            Special: {d.special_effect}
+            Rolled again after:{" "}
+            {chain
+              .map((c, i) => `${c.part_name} (+${c.gp_value} gp, roll ${tableState.extraRolls[i - 1] ?? tableState.roll})`)
+              .join(" → ")}
           </div>
         )}
-        <div style={metaStyle}>Value: {d.gp_value} gp</div>
-        {tableState.addedToInventory ? (
-          addedBadge
+        <div style={nameStyle}>{needsReroll ? d.part_name : composed.name}</div>
+        <div style={descStyle}>{d.part_description}</div>
+        {needsReroll ? (
+          <>
+            <div style={{ ...metaStyle, color: "var(--dex-color)" }}>
+              Roll again to find out what you actually found. Value so far: +
+              {composed.gp} gp
+            </div>
+            <button
+              className="game-button primary"
+              style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
+              onClick={onRollAgain}
+              disabled={tableState.isLoading}
+            >
+              {tableState.isLoading ? "Rolling..." : "Roll Again (d100)"}
+            </button>
+          </>
         ) : (
-          <button
-            className="game-button primary"
-            style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
-            onClick={() =>
-              handleAddCustomItem(d.part_name, d.gp_value ?? 0, "parts")
-            }
-            disabled={tableState.isAdding}
-          >
-            {tableState.isAdding ? "Adding..." : "Add to Item Backpack"}
-          </button>
+          <>
+            {d.special_effect && (
+              <div style={{ ...metaStyle, color: "var(--dex-color)" }}>
+                Special: {d.special_effect}
+              </div>
+            )}
+            <div style={metaStyle}>Value: {composed.gp} gp</div>
+            {tableState.addedToInventory ? (
+              addedBadge
+            ) : (
+              <button
+                className="game-button primary"
+                style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}
+                onClick={() =>
+                  handleAddCustomItem(composed.name, composed.gp, "parts")
+                }
+                disabled={tableState.isAdding}
+              >
+                {tableState.isAdding ? "Adding..." : "Add to Item Backpack"}
+              </button>
+            )}
+          </>
         )}
       </div>
     );
@@ -604,6 +650,7 @@ interface KillTableRowProps {
   currentEquipmentBackpack: Array<{ slot: number }>;
   onRoll: (index: number, roll: number, adjusted: number) => void;
   onResult: (index: number, result: KillTableResultData) => void;
+  onRollAgainResult: (index: number, raw: number, next: KillTableResultData) => void;
   onError: (index: number, msg: string) => void;
   onSetLoading: (index: number, v: boolean) => void;
   onAdded: (index: number, msg: string) => void;
@@ -620,6 +667,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
   currentEquipmentBackpack,
   onRoll,
   onResult,
+  onRollAgainResult,
   onError,
   onSetLoading,
   onAdded,
@@ -657,6 +705,26 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
       onSetLoading(index, false);
     }
   }, [killOption, index, onRoll, onResult, onError, onSetLoading]);
+
+  // "Roll again" results (Uncommon/Scarce/Rare parts): roll the same table again
+  // before anything is added, so the final item is the one actually found.
+  const handleRollAgainClick = useCallback(async () => {
+    const apiPath = TABLE_API[killOption.table];
+    if (!apiPath) return;
+    const rawRoll = Math.floor(Math.random() * 100) + 1;
+    const adjusted = clampRoll(rawRoll + killOption.modifier);
+    onSetLoading(index, true);
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = await get<any>(`${apiPath}/${adjusted}`);
+      onRollAgainResult(index, rawRoll, parseResponse(killOption.table, data));
+    } catch (e: unknown) {
+      const err = e as { detail?: string; message?: string };
+      onError(index, err.detail ?? err.message ?? "Failed to fetch result");
+    } finally {
+      onSetLoading(index, false);
+    }
+  }, [killOption, index, onRollAgainResult, onError, onSetLoading]);
 
   return (
     <div
@@ -745,6 +813,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
           onSetAddedToInventory={(v) => onSetAddedToInventory(index, v)}
           onError={(msg) => onError(index, msg)}
           onQuestProgress={onQuestProgress}
+          onRollAgain={handleRollAgainClick}
         />
       )}
     </div>
@@ -775,6 +844,8 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
       error: null,
       addedToInventory: false,
       isAdding: false,
+      rollAgainChain: [],
+      extraRolls: [],
     })),
   );
 
@@ -811,6 +882,8 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
         adjustedRoll: adjusted,
         error: null,
         result: null,
+        rollAgainChain: [],
+        extraRolls: [],
       });
     },
     [updateTableState],
@@ -821,6 +894,25 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
       updateTableState(index, { result });
     },
     [updateTableState],
+  );
+
+  const handleRollAgainResult = useCallback(
+    (index: number, raw: number, next: KillTableResultData) => {
+      setTableStates((prev) => {
+        const cur = prev[index];
+        if (cur.result?.kind !== "parts") return prev;
+        const copy = [...prev];
+        copy[index] = {
+          ...cur,
+          rollAgainChain: [...cur.rollAgainChain, cur.result.data],
+          extraRolls: [...cur.extraRolls, raw],
+          result: next,
+          error: null,
+        };
+        return copy;
+      });
+    },
+    [],
   );
 
   const handleError = useCallback(
@@ -920,13 +1012,14 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
       if (ts.roll !== null && ts.result) {
         let resultName = "Unknown";
         const r = ts.result;
-        if (r.kind === "parts") resultName = r.data.part_name;
+        if (r.kind === "parts")
+          resultName = composeParts(ts.rollAgainChain, r.data).name;
         else if (r.kind === "item") resultName = r.data.name;
         else if (r.kind === "weapon") resultName = r.data.name;
         else if (r.kind === "armor") resultName = r.data.name;
         else if (r.kind === "treasure") resultName = r.data.treasure_name;
         msgs.push(
-          `Kill loot (${label}, roll ${ts.adjustedRoll}): ${resultName}`,
+          `Kill loot (${label}, roll ${[ts.adjustedRoll, ...ts.extraRolls].join(" → ")}): ${resultName}`,
         );
       }
     });
@@ -1082,6 +1175,7 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
                   currentEquipmentBackpack={currentEquipmentBackpack}
                   onRoll={handleRoll}
                   onResult={handleResult}
+                  onRollAgainResult={handleRollAgainResult}
                   onError={handleError}
                   onSetLoading={handleSetLoading}
                   onAdded={handleAdded}
