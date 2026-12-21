@@ -2,7 +2,7 @@ import React, { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { timeTrackApi } from "@/api/time_track";
 import type { TimeTrackEvent } from "@/api/time_track";
-import { get, post } from "@/api/client";
+import { get } from "@/api/client";
 
 const CLOCK_FACES = [
   "🕐",
@@ -169,10 +169,7 @@ export const TimeTrackWidget: React.FC<Props> = ({
 
     try {
       const rawRoll = encounterRoll ?? 0;
-      // Log the encounter to the combat track
-      await post(`/adventurers/${adventurerId}/combat-track`, {
-        encounter_id: encounterResult.id,
-      });
+      // The Combat Track entry is added when the monster is defeated (see CombatPanel).
       // Notify GameHub to switch to gameplay tab with this encounter
       onStartCombat(encounterResult, rawRoll);
     } catch {

@@ -26,7 +26,7 @@ import { QuickItemBackpack } from "./gameplay/QuickItemBackpack";
 import { CollapsiblePanel } from "./CollapsiblePanel";
 import { DiceRollerPanel } from "./gameplay/DiceRollerPanel";
 import StarRating from "./StarRating";
-import { get, post } from "../api/client";
+import { get } from "../api/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { recordEncounter } from "./dungeon/recordEncounter";
 import type { Armor } from "./EquipmentSection";
@@ -1316,9 +1316,6 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                     return;
                   }
                   try {
-                    await post(`/adventurers/${adventurer.id}/combat-track`, {
-                      encounter_id: rolledEncounter.id,
-                    });
                     setActiveCombatEncounter(rolledEncounter);
                     setIsCombatActive(true);
                     setRolledEncounter(null);

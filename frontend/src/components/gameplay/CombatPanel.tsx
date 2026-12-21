@@ -60,6 +60,7 @@ type CombatPhase =
   | "avoid_freeze_roll"
   | "avoid_web_roll"
   | "damage_deflection"
+  | "life_save"
   | "combat_over";
 
 interface CombatLogEntry {
@@ -150,6 +151,7 @@ interface BeltItem {
 
 interface Adventurer {
   id: string;
+  life?: number;
   characteristics: {
     primary_characteristic: "strength" | "dexterity" | "intelligence";
     health_points: number;
@@ -670,7 +672,7 @@ function buildPendingXP(
 export const CombatPanel: React.FC<CombatPanelProps> = ({
   adventurer,
   encounter,
-  onCombatEnd,
+  onCombatEnd: onCombatEndProp,
   onAdventurerUpdate,
   addToActionLog,
 }) => {
@@ -826,6 +828,35 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     }
   }, [cs, storageKey]);
 
+  // A defeat is intercepted while the adventurer still has Life points: they may spend one to
+  // cheat death and the fight resumes (see handleSpendLife). Otherwise the defeat stands.
+  const onCombatEnd = useCallback(
+    (outcome: string, monsterName: string) => {
+      if (outcome === "defeat" && (adventurer.life ?? 0) > 0) {
+        setCs((prev) =>
+          prev.phase === "combat_over" && prev.outcome === "defeat"
+            ? {
+                ...prev,
+                phase: "life_save",
+                outcome: null,
+                log: [
+                  ...prev.log,
+                  logEntry(
+                    prev.round,
+                    `💀 You have fallen! Spend a Life point to cheat death?`,
+                    "outcome",
+                  ),
+                ],
+              }
+            : prev,
+        );
+        return;
+      }
+      onCombatEndProp(outcome, monsterName);
+    },
+    [adventurer.life, onCombatEndProp],
+  );
+
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [cs.log.length]);
@@ -836,6 +867,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   // FLY/PHASE: each makes the monster harder to hit (-10 AV each, cumulative)
   // FLY only hampers melee (Str) attacks; ranged (Dex) attacks ignore it.
+  // No unarmed combat in D100 Dungeon: with no weapon equipped the adventurer must flee.
+  const isUnarmed =
+    adventurer.armor_main_hand?.as_type !== "weapon" &&
+    adventurer.armor_off_hand?.as_type !== "weapon";
   const flyApplies = hasFly && getAttackChar(adventurer) === "strength";
   const advAtk = advAtkBase - (flyApplies ? 10 : 0) - (hasPhase ? 10 : 0);
 
@@ -925,6 +960,60 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     attacksCount,
     firstPhaseOfRound,
   ]);
+
+  // ---------------------------------------------------------------------------
+  // Life points: cheat death at 0 HP, restore all HP, clear Disease/Poison, keep fighting
+  // ---------------------------------------------------------------------------
+  const handleSpendLife = useCallback(async () => {
+    const life = adventurer.life ?? 0;
+    if (life <= 0) return;
+    const maxHp = adventurer.characteristics.health_points;
+    setCs((prev) => ({
+      ...prev,
+      phase: "reaction_pending",
+      outcome: null,
+      adventurerHp: maxHp,
+      diseasePips: 0,
+      poisonPips: 0,
+      pendingMonFinalDmg: null,
+      pendingMonHitLoc: null,
+      pendingMonDmgRoll: null,
+      monsterAttacksRemaining: 0,
+      log: [
+        ...prev.log,
+        logEntry(
+          prev.round,
+          `❤️ You spend a Life point and cheat death! HP restored to ${maxHp}; Disease and Poison cleared. (${life - 1} Life left)`,
+          "outcome",
+        ),
+      ],
+    }));
+    setTimeout(nextRound, 0);
+    try {
+      await put(`/adventurers/${adventurer.id}`, {
+        life: life - 1,
+        poison_count: 0,
+        disease_count: 0,
+      });
+      await patch(`/adventurers/${adventurer.id}/hp`, { adjustment: maxHp });
+      onAdventurerUpdate();
+    } catch {
+      /* non-critical */
+    }
+  }, [adventurer, nextRound, onAdventurerUpdate]);
+
+  const handleAcceptDeath = useCallback(() => {
+    setCs((prev) => ({
+      ...prev,
+      phase: "combat_over",
+      outcome: "defeat",
+      log: [
+        ...prev.log,
+        logEntry(prev.round, `☠️ You have been defeated!`, "outcome"),
+      ],
+    }));
+    setTimeout(() => onCombatEndProp("defeat", encounter.monster_name), 0);
+  }, [encounter.monster_name, onCombatEndProp]);
 
   // ---------------------------------------------------------------------------
   // Shared: start monster attack phase (sets remaining attacks count)
@@ -1463,7 +1552,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const totalHp = cs.monsterHpList.reduce((a, b) => a + b, 0);
       const maxHp = cs.monsterMaxHpList.reduce((a, b) => a + b, 0);
-      const atHalf = totalHp <= maxHp / 2;
+      const atHalf = totalHp < maxHp / 2;
 
       let escapes = false;
       let bonusAtk = 0;
@@ -1640,6 +1729,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     }));
   }, [adventurer]);
 
+  // Mighty Blow (Str) / Perfect Aim (Dex) class abilities
+  const hasMightyBlow = Boolean(adventurer.characteristics.mighty_blow_enabled);
+  const hasPerfectAim = Boolean(adventurer.characteristics.perfect_aim_enabled);
+
   const handleKillRoll = useCallback(
     (roll: number) => {
       const hit = roll <= advAtk;
@@ -1680,15 +1773,31 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         onCombatEnd("monster_escaped", encounter.monster_name);
         return;
       }
-      const d6 = Math.floor(Math.random() * 6) + 1;
+      // Same damage rules as a normal attack: Mighty Blow explodes on 6s, plus a hit location
+      // (Perfect Aim rolls two locations and keeps the better one).
+      let d6 = Math.floor(Math.random() * 6) + 1;
+      if (hasMightyBlow) {
+        let last = d6;
+        while (last === 6) {
+          last = Math.floor(Math.random() * 6) + 1;
+          d6 += last;
+        }
+      }
+      let locRoll = Math.floor(Math.random() * 10) + 1;
+      if (hasPerfectAim) {
+        const second = Math.floor(Math.random() * 10) + 1;
+        if (HIT_LOCATIONS[second].modifier > HIT_LOCATIONS[locRoll].modifier)
+          locRoll = second;
+      }
+      const loc = HIT_LOCATIONS[locRoll];
       const monDef =
         encounter.defense_value +
         (cs.darkMagicEffect === "shadowy_cloak" ? 4 : 0);
-      const dmg = Math.max(0, d6 + advWpnDmg - monDef);
+      const dmg = Math.max(0, d6 + advWpnDmg + loc.modifier - monDef);
       logs.push(
         logEntry(
           cs.round,
-          `💥 d6(${d6}) + weapon(${advWpnDmg}) - DEF(${monDef}) = ${dmg} damage`,
+          `💥 d6(${d6}) + weapon(${advWpnDmg}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - DEF(${monDef}) = ${dmg} damage`,
           "damage",
         ),
       );
@@ -1714,6 +1823,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           xpSkillAlloc: {},
           log: [...prev.log, ...logs],
         }));
+        post(`/adventurers/${adventurer.id}/combat-track`, {
+          encounter_id: encounter.id,
+        }).catch(() => {});
         onCombatEnd("victory", encounter.monster_name);
       } else {
         logs.push(
@@ -1743,6 +1855,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       advWpnDmg,
       encounter,
       hasPack,
+      hasMightyBlow,
+      hasPerfectAim,
       onCombatEnd,
       adventurer,
     ],
@@ -2091,7 +2205,6 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   /** STR primary ability: a natural 6 on the damage d6 grants a second bonus d6.
    *  Using Boolean() rather than === true so the check works whether the API returns
    *  a JS boolean, an integer 1, or any other truthy value. */
-  const hasMightyBlow = Boolean(adventurer.characteristics.mighty_blow_enabled);
 
   const handleAdvDmgRoll = useCallback(
     (roll: number) => {
@@ -2159,7 +2272,6 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   /** DEX primary ability: after the initial hit-location roll the adventurer may roll a
    *  second location and choose which result to use.
    *  Boolean() cast for the same reason as hasMightyBlow above. */
-  const hasPerfectAim = Boolean(adventurer.characteristics.perfect_aim_enabled);
 
   /**
    * Stores the second hit-location roll so the player can compare both results.
@@ -3905,7 +4017,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               icon="👹"
               title={`${encounter.monster_name} — Reaction`}
               detail="Roll d10 to determine the monster's reaction this round"
-              note="1 +10 ATK (if ≤½ HP) · 2 +5 ATK (if ≤½ HP) · 3–7 Normal attack · 8 Escape (if ≤½ HP) · 9 Escape (if damaged last round) · 10 Always escape"
+              note="1 +10 ATK (if <½ HP) · 2 +5 ATK (if <½ HP) · 3–7 Normal attack · 8 Escape (if <½ HP) · 9 Escape (if damaged last round) · 10 Always escape"
               accentColor="var(--health)"
               onRoll={() => handleReactionRoll(genD10())}
               dieLabel="Roll d10 — Monster Reaction"
@@ -3994,6 +4106,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                   forfeited this round.
                 </div>
               )}
+              {isUnarmed && (
+                <div style={{ fontSize: "0.8rem", color: "var(--health)" }}>
+                  🗡️ You have no weapon equipped. There is no unarmed combat — you
+                  must flee.
+                </div>
+              )}
               {cs.webBlockedThisRound && (
                 <div style={{ fontSize: "0.8rem", color: "#9b59b6" }}>
                   🕸️ Web-bound — you cannot attack or attempt to escape this
@@ -4010,6 +4128,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                     🏃 Attempt Escape — d100 vs DEX-10 = {dexMinus10}
                   </button>
                 )}
+                {!isUnarmed && (
                 <button
                   className="game-button"
                   style={{ fontSize: "0.82rem" }}
@@ -4019,6 +4138,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                     ? "😨 Cower (skip attack)"
                     : "⚔️ Continue Fighting"}
                 </button>
+                )}
               </div>
             </DecisionCard>
           )}
@@ -4349,6 +4469,39 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               onRoll={() => handleAvoidWebRoll(genD100())}
               dieLabel="Roll d100 — Avoid Web"
             />
+          )}
+
+          {/* ── LIFE POINT: CHEAT DEATH ── */}
+          {cs.phase === "life_save" && (
+            <DecisionCard
+              icon="❤️"
+              title="You Have Fallen!"
+              accentColor="var(--health)"
+            >
+              <div
+                style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}
+              >
+                Spend a Life point to cheat death: all lost HP is restored and
+                Disease/Poison pips are removed, and the fight continues.
+                You have {adventurer.life ?? 0} Life.
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button
+                  className="game-button primary"
+                  style={{ fontSize: "0.82rem" }}
+                  onClick={handleSpendLife}
+                >
+                  ❤️ Spend a Life Point
+                </button>
+                <button
+                  className="game-button"
+                  style={{ fontSize: "0.82rem" }}
+                  onClick={handleAcceptDeath}
+                >
+                  ☠️ Accept Defeat
+                </button>
+              </div>
+            </DecisionCard>
           )}
 
           {/* ── DAMAGE DEFLECTION ── */}

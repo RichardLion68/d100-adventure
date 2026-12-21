@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dungeonMapsApi, mapAreasApi, mapDoorsApi } from "@/api/maps";
-import { get, post } from "@/api/client";
+import { get } from "@/api/client";
 import { DungeonGrid } from "./DungeonGrid";
 import { TileRoller } from "./TileRoller";
 import { AreaDetailPanel } from "./AreaDetailPanel";
@@ -670,12 +670,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     setCombatStartError(null);
 
     try {
-      // Log the encounter to the combat track
-      // Use the encounter's id: the roll was modified by quests, so looking it
-      // up again by raw roll would log a different monster.
-      await post(`/adventurers/${adventurerId}/combat-track`, {
-        encounter_id: encounterResult.id,
-      });
+      // The Combat Track entry is added when the monster is defeated (see CombatPanel),
+      // so fled/escaped monsters and restarted fights don't leave duplicates.
       // Notify GameHub to switch to gameplay tab with this encounter
       onStartCombat?.(encounterResult, roll);
     } catch {
