@@ -2395,8 +2395,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const finalDmgSnapshot = Math.max(0, rawDmgSnapshot - monDef);
       const blockedSnapshot = cs.monsterBlockedThisRound;
 
-      let didWin = false;
-      let checkResurrection = false;
+      // Decided up front (not inside the state updater, which React may run later):
+      // a blocked monster that dies gets no last attack, so this is an immediate victory.
+      const checkResurrection =
+        hasResurrection &&
+        applyDmgToMonsters(finalDmgSnapshot, cs.monsterHpList, hasPack).allDead;
+      const didWin =
+        !checkResurrection &&
+        blockedSnapshot &&
+        applyDmgToMonsters(finalDmgSnapshot, cs.monsterHpList, hasPack).allDead;
 
       setCs((prev) => {
         const { updatedHp, allDead, summary } = applyDmgToMonsters(
@@ -2421,7 +2428,6 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
         if (allDead) {
           if (hasResurrection) {
-            checkResurrection = true;
             const d10thr = `Roll d10 — if 1 the monster resurrects!`;
             return {
               ...prev,
@@ -2461,7 +2467,6 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               logs,
             );
           }
-          didWin = true;
           return {
             ...prev,
             phase: "combat_over",
@@ -2514,6 +2519,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     [
       adventurer.id,
       cs.pendingAdvDmgRoll,
+      cs.monsterHpList,
       cs.monsterBlockedThisRound,
       cs.darkMagicEffect,
       cs.phase,
@@ -2665,6 +2671,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           }
           if (prev.pendingDeathBlow) {
             // Death blow miss — monster is defeated, go to victory
+            post(`/adventurers/${adventurer.id}/combat-track`, {
+              encounter_id: encounter.id,
+            }).catch(() => {});
             setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
             return {
               ...prev,
@@ -2710,6 +2719,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }));
     },
     [
+      encounter.id,
       cs.round,
       cs.monsterAttackBonus,
       cs.darkMagicEffect,
@@ -2984,6 +2994,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           log: [...prev.log, ...logs, ...extraLogs],
         }));
         if (nextPhase === "combat_over" && cs.pendingDeathBlow) {
+          post(`/adventurers/${adventurer.id}/combat-track`, {
+            encounter_id: encounter.id,
+          }).catch(() => {});
           setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
         }
         if (nextPhase === "reaction_pending") setTimeout(nextRound, 0);
@@ -3145,6 +3158,17 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         return;
       }
 
+      // All damage deflected: if this was the monster's last attack, that is the victory.
+      const wins =
+        cs.pendingDeathBlow &&
+        getPostDamagePhase(
+          { ...cs },
+          0,
+          cs.pendingNat1 ?? false,
+          false,
+          false,
+          false,
+        ).phase === "combat_over";
       setCs((prev) => {
         const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
           { ...prev, monsterAttacksRemaining: prev.monsterAttacksRemaining },
@@ -3156,6 +3180,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         );
         return {
           ...prev,
+          outcome:
+            nextPhase === "combat_over" && prev.pendingDeathBlow
+              ? "victory"
+              : prev.outcome,
           phase:
             nextPhase === "reaction_pending" ? "reaction_pending" : nextPhase,
           pendingMonFinalDmg: null,
@@ -3169,6 +3197,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           log: [...prev.log, logEntry(prev.round, msg, "escape"), ...extraLogs],
         };
       });
+      if (wins) {
+        post(`/adventurers/${adventurer.id}/combat-track`, {
+          encounter_id: encounter.id,
+        }).catch(() => {});
+        setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
+      }
 
       try {
         await put(`/adventurers/${adventurer.id}`, {
@@ -3190,8 +3224,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }, 0);
     },
     [
-      cs.pendingMonFinalDmg,
+      cs,
       adventurer.id,
+      encounter,
+      onCombatEnd,
       nextRound,
       onAdventurerUpdate,
       getPostDamagePhase,
@@ -3242,6 +3278,17 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     }
 
     const newHp = cs.adventurerHp - damage;
+    // The monster's last attack has now resolved: that is the victory.
+    const wins =
+      cs.pendingDeathBlow &&
+      getPostDamagePhase(
+        { ...cs, monsterHpList: drainHpList },
+        damage,
+        cs.pendingNat1 ?? false,
+        false,
+        false,
+        false,
+      ).phase === "combat_over";
     setCs((prev) => {
       const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
         {
@@ -3261,6 +3308,10 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         pendingMonFinalDmg: null,
         pendingMonHitLoc: null,
         phase: nextPhase,
+        outcome:
+          nextPhase === "combat_over" && prev.pendingDeathBlow
+            ? "victory"
+            : prev.outcome,
         monsterHpList: drainHpList,
         monsterAttacksRemaining:
           nextPhase === "monster_attack_roll"
@@ -3277,6 +3328,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     patch(`/adventurers/${adventurer.id}/hp`, { adjustment: -damage })
       .then(onAdventurerUpdate)
       .catch(() => {});
+    if (wins) {
+      post(`/adventurers/${adventurer.id}/combat-track`, {
+        encounter_id: encounter.id,
+      }).catch(() => {});
+      setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
+    }
     setTimeout(() => {
       setCs((current) => {
         if (current.phase === "reaction_pending") setTimeout(nextRound, 0);
@@ -3284,6 +3341,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       });
     }, 0);
   }, [
+    encounter.id,
     cs,
     adventurer.id,
     encounter.monster_name,
