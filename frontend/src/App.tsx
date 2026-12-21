@@ -10,9 +10,12 @@ import AdventurersTable from "./components/AdventurersTable";
 import { GameHub } from "./components/GameHub";
 import type { Adventurer } from "./components/CharacterDisplay";
 import { get, del } from "./api/client";
+import { SettingsModal } from "./components/SettingsModal";
+import { requestPersistentStorage } from "./local/saveFile";
 import "./App.css";
 
 const queryClient = new QueryClient();
+requestPersistentStorage();
 
 type Screen = "landing" | "characterCreator" | "characterDisplay";
 
@@ -176,6 +179,7 @@ function App() {
   const [selectedAdventurer, setSelectedAdventurer] =
     useState<Adventurer | null>(null);
   const [showLoadModal, setShowLoadModal] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   const handleCharacterCreated = (adventurer: Adventurer) => {
     setSelectedAdventurer(adventurer);
@@ -230,11 +234,13 @@ function App() {
           >
             Load Game
           </button>
-          <button className="game-button" disabled>
+          <button className="game-button" onClick={() => setShowSettings(true)}>
             Settings
           </button>
         </div>
       </div>
+
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
 
       {showLoadModal && (
         <LoadGameModal

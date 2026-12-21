@@ -2,24 +2,11 @@
 
 A D100-based RPG web app.
 
-**Stack:** React + Vite + TypeScript (frontend) / FastAPI + SQLite (backend)
+**Stack:** React + Vite + TypeScript. Fully client-side: there is no server. Game reference tables are bundled JSON and all adventurer data is stored in the browser (localStorage).
 
 ---
 
 ## Development
-
-### Backend
-
-```bash
-cd backend
-source venv/bin/activate
-uvicorn main:app --reload --port 8000
-```
-
-- API: http://localhost:8000
-- Swagger docs: http://localhost:8000/docs
-
-### Frontend
 
 ```bash
 cd frontend
@@ -28,7 +15,12 @@ npm run dev
 
 - App: http://localhost:5173
 
-Vite proxies all `/api` requests to the FastAPI backend automatically.
+The frontend's `api/` modules still call `/api/...` paths, but `src/api/client.ts` now dispatches them to an in-browser router (`src/local/`) instead of a network request.
+
+### Local data
+
+- Reference data (armor, weapons, encounters, treasure, ...): `frontend/src/local/data/reference.json` (read-only; generated from the old SQLite seed data).
+- Player data (adventurers, quest log, maps, ...): `localStorage` key `d100.db.v1`. Clearing site data erases it.
 
 ---
 
@@ -36,14 +28,12 @@ Vite proxies all `/api` requests to the FastAPI backend automatically.
 
 ```
 D100/
-├── frontend/          # React + Vite + TypeScript
+├── frontend/              # React + Vite + TypeScript
 │   └── src/
-│       ├── api/       # Axios client
-│       ├── components/# UI components
-│       ├── hooks/     # React Query hooks
-│       └── types/     # Shared TypeScript interfaces
-└── backend/           # FastAPI
-    ├── api/routes/    # Route handlers
-    ├── models/        # SQLAlchemy models
-    └── schemas/       # Pydantic schemas
+│       ├── api/           # API client (now dispatches locally)
+│       ├── local/         # In-browser "backend": store, router, routes, reference data
+│       ├── components/    # UI components
+│       ├── hooks/         # Hooks
+│       └── types/         # Shared TypeScript interfaces
+└── backend/               # Legacy FastAPI backend (no longer used by the app)
 ```

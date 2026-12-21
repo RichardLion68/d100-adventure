@@ -1,7 +1,6 @@
 import type { ApiError } from "@/types";
-
-const BASE_URL = "/api";
-const DEFAULT_TIMEOUT = 15000;
+import { dispatch } from "@/local/dispatch";
+import { HttpError } from "@/local/http";
 
 interface RequestConfig {
   headers?: Record<string, string>;
@@ -14,59 +13,27 @@ async function request<T>(
   data?: unknown,
   config?: RequestConfig,
 ): Promise<T> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT);
-
+  // Everything now runs locally in the browser: no network, no FastAPI backend.
+  // Keep the async/ApiError contract so callers don't need to change.
+  await Promise.resolve();
+  if (config?.signal?.aborted) {
+    return Promise.reject({ status: 0, message: "Request aborted" } satisfies ApiError);
+  }
   try {
-    const response = await fetch(`${BASE_URL}${url}`, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        ...config?.headers,
-      },
-      body: data ? JSON.stringify(data) : undefined,
-      signal: config?.signal
-        ? AbortSignal.any([controller.signal, config.signal])
-        : controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (!response.ok) {
-      let errorData: Partial<ApiError> = {};
-      try {
-        errorData = await response.json();
-      } catch {
-        // Ignore JSON parse errors for error responses
-      }
-
-      const apiError: ApiError = {
-        status: response.status,
-        message: errorData.message ?? response.statusText ?? "Unknown error",
-        detail: errorData.detail,
-      };
-
-      return Promise.reject(apiError);
-    }
-
-    if (response.status === 204 || response.headers.get("content-length") === "0") {
-      return undefined as T;
-    }
-    return await response.json();
+    return dispatch(method, url, data) as T;
   } catch (error) {
-    clearTimeout(timeoutId);
-
-    if (error instanceof Error && error.name === "AbortError") {
+    if (error instanceof HttpError) {
       const apiError: ApiError = {
-        status: 0,
-        message: "Request timed out",
+        status: error.status,
+        message: typeof error.detail === "string" ? error.detail : `HTTP ${error.status}`,
+        detail: error.detail as ApiError["detail"],
       };
       return Promise.reject(apiError);
     }
-
+    console.error(error);
     const apiError: ApiError = {
-      status: 0,
-      message: error instanceof Error ? error.message : "Network error",
+      status: 500,
+      message: error instanceof Error ? error.message : "Internal error",
     };
     return Promise.reject(apiError);
   }

@@ -15,12 +15,5 @@ export default defineConfig({
       clientPort: 5173,
       host: "localhost",
     },
-    proxy: {
-      "/api": {
-        target: "http://localhost:8000",
-        changeOrigin: true,
-        ws: false,
-      },
-    },
   },
 });
