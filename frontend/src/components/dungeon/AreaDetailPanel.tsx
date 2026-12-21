@@ -275,17 +275,21 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   if (area.id !== prevAreaId) {
     setPrevAreaId(area.id);
     setNotes(area.notes ?? "");
+    setDoorRef(""); // a typed or rolled door code belongs to the tile it was entered on
     setActiveDoorCheck(null);
     setCheckResult(null);
     setCheckError(null);
     setCheckRollInput("");
   }
 
-  // Auto-populate door code when doorResult changes
+  // Pre-fill the door code when a new door is rolled while this tile is open.
+  // Not on mount: a previously rolled code must not follow you onto other tiles.
+  const lastDoorCodeRef = useRef(doorResult?.code);
   React.useEffect(() => {
-    if (doorResult && doorResult.code) {
+    if (doorResult?.code && doorResult.code !== lastDoorCodeRef.current) {
       setDoorRef(doorResult.code);
     }
+    lastDoorCodeRef.current = doorResult?.code;
   }, [doorResult]);
 
   const updateMutation = useMutation({
@@ -313,9 +317,11 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
       }),
     onSuccess: () => {
       invalidate();
-      if (doorResult) {
+      // Only consume the rolled door when its code was actually used here.
+      if (doorResult && doorRef === doorResult.code) {
         onDoorCodeApplied?.();
       }
+      setDoorRef(""); // the code has been used on this tile
     },
   });
 
@@ -814,6 +820,7 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                       })
                       .then(() => {
                         invalidate();
+                        setDoorRef("");
                         onDoorCodeApplied?.();
                       })
                       .catch(() => {});

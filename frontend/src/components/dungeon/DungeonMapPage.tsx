@@ -551,9 +551,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     if (open.length !== 1) return;
     mapDoorsApi
       .update(activeMapId, targetArea.id, open[0].id, { door_ref: code })
-      .then(() =>
-        queryClient.invalidateQueries({ queryKey: ["dungeon-map", activeMapId] }),
-      )
+      .then(() => {
+        queryClient.invalidateQueries({ queryKey: ["dungeon-map", activeMapId] });
+        persistDoorResult(null); // used up: don't offer it on other tiles
+      })
       .catch(() => {});
   };
 
@@ -785,7 +786,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             mapId={activeMap.id}
             onClose={() => setSelectedArea(null)}
             doorResult={doorResult}
-            onDoorCodeApplied={() => setDoorResult(null)}
+            onDoorCodeApplied={() => persistDoorResult(null)}
             adventurerId={adventurerId}
             onAdventurerUpdate={onAdventurerUpdate}
             onAreaUpdate={(updatedArea) => setSelectedArea(updatedArea)}
