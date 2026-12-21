@@ -341,6 +341,7 @@ function getEquippedItemResponse(equippedItemId: string | null | undefined): Row
         slot: "Main Hand",
         as_type: "weapon",
         as_value: weapon.damage_modifier,
+        combat_type: weapon.combat_type ?? null,
         gold_cost: weapon.gold_cost,
         fix_cost: weapon.fix_cost,
         damage_tracks: equipped.damage_tracks ?? null,

@@ -30,6 +30,10 @@ const DIR_ARROWS: Record<Direction, string> = {
 
 interface DoorResult {
   id: number;
+  /** Set once this roll's code has been applied to a door on the map. */
+  applied_door_id?: number;
+  /** The tile this door was rolled for; the rolled-door card only shows there. */
+  rolled_area_id?: number;
   door_type: string;
   description: string;
   code: string;
@@ -165,7 +169,8 @@ interface AreaDetailPanelProps {
   mapId: number;
   onClose: () => void;
   doorResult?: DoorResult | null;
-  onDoorCodeApplied?: () => void;
+  /** Called when a rolled door code was used; doorId is the door it went on. */
+  onDoorCodeApplied?: (doorId?: number) => void;
   adventurerId?: string;
   onAdventurerUpdate?: () => void;
   /** Called with the freshly-saved area after any successful update mutation. */
@@ -315,11 +320,11 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
         direction,
         door_ref: doorRef || undefined,
       }),
-    onSuccess: () => {
+    onSuccess: (newDoor) => {
       invalidate();
       // Only consume the rolled door when its code was actually used here.
       if (doorResult && doorRef === doorResult.code) {
-        onDoorCodeApplied?.();
+        onDoorCodeApplied?.(newDoor.id);
       }
       setDoorRef(""); // the code has been used on this tile
     },
@@ -808,11 +813,21 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
               <span className="door-banner-desc">{doorResult.description}</span>
               <button
                 className="door-apply-btn"
+                disabled={doorResult.applied_door_id !== undefined}
+                title={
+                  doorResult.applied_door_id !== undefined
+                    ? "This door code has already been applied"
+                    : undefined
+                }
                 onClick={() => {
-                  const doorDir = area.doors.find((d) => {
+                  const isDoorExit = (d: MapAreaDoor) => {
                     const exitField = `exit_${d.direction}` as keyof MapArea;
                     return area[exitField] === "door";
-                  });
+                  };
+                  // Prefer a door that has no code yet so an existing code isn't overwritten.
+                  const doorDir =
+                    area.doors.find((d) => isDoorExit(d) && !d.door_ref) ??
+                    area.doors.find(isDoorExit);
                   if (doorDir) {
                     mapDoorsApi
                       .update(mapId, areaIdRef.current, doorDir.id, {
@@ -821,7 +836,7 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                       .then(() => {
                         invalidate();
                         setDoorRef("");
-                        onDoorCodeApplied?.();
+                        onDoorCodeApplied?.(doorDir.id);
                       })
                       .catch(() => {});
                   } else {

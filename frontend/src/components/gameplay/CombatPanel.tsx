@@ -27,7 +27,6 @@ import React, {
 import { patch, post, put } from "../../api/client";
 
 /** d10 hit location rolls that target equipped items (damage tracks applied to the item) */
-const ITEM_DAMAGE_LOCATIONS = new Set([6, 7]);
 
 // ---------------------------------------------------------------------------
 // Types
@@ -80,6 +79,10 @@ interface CombatLogEntry {
 
 interface DeflectOption {
   slot: string;
+  slotKey: string; // equipment slot key (head, torso, off_hand, ...)
+  kind: "shield" | "item";
+  points: number; // HP of damage this option can absorb right now
+  pips: number; // damage tracks (pips) it would cost
   fieldKey: string;
   name: string;
   currentTracks: number;
@@ -95,6 +98,7 @@ interface CombatState {
   monsterAttackBonus: number;
   monsterBlockedThisRound: boolean;
   damagedLastRound: boolean;
+  damagedPrevRound?: boolean; // monster was damaged during the previous round (read by the reaction roll)
   pendingAdvDmgRoll: number | null;
   pendingMonDmgRoll: number | null;
   pendingMonFinalDmg: number | null;
@@ -123,12 +127,18 @@ interface CombatState {
   // Perfect Aim: stores the d10 rolls so the player can compare and choose
   perfectAimFirstLocRoll: number | null;
   perfectAimSecondLocRoll: number | null;
+  // Hit-location / deflection bookkeeping (optional so older saved fights still load)
+  pendingHitSlot?: SlotKey | null; // equipment slot struck by the pending hit
+  deflectedSlots?: string[]; // items already used to deflect this hit
+  dazedNextRound?: boolean; // failed the Stun test: next round's Attack/Attack Action/Escape are forfeited
+  dazedThisRound?: boolean; // stun is active this round
 }
 
 interface ArmorItem {
   name: string;
   as_type?: string;
   as_value?: number;
+  combat_type?: "melee" | "ranged" | null; // weapons only
 }
 
 interface BeltItem {
@@ -335,18 +345,37 @@ export interface CombatPanelProps {
 // Constants
 // ---------------------------------------------------------------------------
 
-const HIT_LOCATIONS: Record<number, { name: string; modifier: number }> = {
-  1: { name: "Head", modifier: 3 },
-  2: { name: "Neck", modifier: 2 },
-  3: { name: "Right Arm", modifier: 1 },
-  4: { name: "Left Arm", modifier: 1 },
-  5: { name: "Right Hand", modifier: 0 },
-  6: { name: "Left Hand", modifier: 0 },
-  7: { name: "Torso", modifier: 0 },
-  8: { name: "Waist", modifier: 0 },
-  9: { name: "Right Leg", modifier: -1 },
-  10: { name: "Left Leg", modifier: -1 },
+type SlotKey =
+  | "head"
+  | "back"
+  | "torso"
+  | "arms"
+  | "hands"
+  | "main_hand"
+  | "off_hand"
+  | "waist"
+  | "legs"
+  | "feet";
+
+// Hit Location table (Book 1): d10 → location, damage modifier, and the equipment slot struck.
+const HIT_LOCATIONS: Record<
+  number,
+  { name: string; modifier: number; slot: SlotKey }
+> = {
+  1: { name: "Head", modifier: 3, slot: "head" },
+  2: { name: "Back", modifier: 2, slot: "back" },
+  3: { name: "Torso", modifier: 1, slot: "torso" },
+  4: { name: "Arms", modifier: 0, slot: "arms" },
+  5: { name: "Hands", modifier: 0, slot: "hands" },
+  6: { name: "Main Weapon", modifier: 0, slot: "main_hand" },
+  7: { name: "Off Weapon", modifier: 0, slot: "off_hand" },
+  8: { name: "Waist (Belt Check)", modifier: 0, slot: "waist" },
+  9: { name: "Legs", modifier: -1, slot: "legs" },
+  10: { name: "Feet", modifier: -1, slot: "feet" },
 };
+
+const HIT_LOCATION_NOTE =
+  "1 Head +3 · 2 Back +2 · 3 Torso +1 · 4 Arms · 5 Hands · 6 Main Weapon · 7 Off Weapon · 8 Waist (Belt Check) · 9 Legs −1 · 10 Feet −1";
 
 const DARK_MAGIC_TABLE: Record<
   number,
@@ -407,10 +436,25 @@ function parseMonsterHp(hp: string): number[] {
     .filter((n) => !isNaN(n) && n > 0);
 }
 
-function getAdventurerAttackStat(adv: Adventurer): number {
+/** Rank of a named skill (0 if the adventurer doesn't have it). Added to the matching test targets. */
+function skillRank(adv: Adventurer, name: string): number {
+  return adv.skills?.find((s) => s.skill === name)?.rank ?? 0;
+}
+
+/** Which characteristic drives attacks: the equipped weapon decides (melee → Str, ranged → Dex). */
+function getAttackChar(adv: Adventurer): "strength" | "dexterity" {
+  const mh = adv.armor_main_hand;
+  if (mh?.as_type === "weapon") {
+    if (mh.combat_type === "ranged") return "dexterity";
+    if (mh.combat_type === "melee") return "strength";
+  }
   return adv.characteristics.primary_characteristic === "dexterity"
-    ? adv.characteristics.dexterity
-    : adv.characteristics.strength;
+    ? "dexterity"
+    : "strength";
+}
+
+function getAdventurerAttackStat(adv: Adventurer): number {
+  return adv.characteristics[getAttackChar(adv)];
 }
 
 function getWeaponDmgMod(adv: Adventurer): number {
@@ -420,113 +464,73 @@ function getWeaponDmgMod(adv: Adventurer): number {
 }
 
 /**
- * Sums armor values across all equipped pieces (armor + shields only, not weapons).
- * Capped at 5 per the game rules — no matter how much armor you wear, DEF never exceeds 5.
+ * Armor (A) that applies to a hit: only the armour worn at the struck location.
+ * Weapon/off-hand locations have no armour. Death Touch reduces armour to 0, and a Freeze
+ * penalty lowers it further.
  */
-function getAdventurerTotalDef(adv: Adventurer): number {
-  const pieces: (ArmorItem | undefined)[] = [
-    adv.armor_head,
-    adv.armor_back,
-    adv.armor_torso,
-    adv.armor_arms,
-    adv.armor_hands,
-    adv.armor_off_hand,
-    adv.armor_waist,
-    adv.armor_legs,
-    adv.armor_feet,
-  ];
-  const total = pieces.reduce((sum, p) => {
-    if (p && (p.as_type === "armor" || p.as_type === "shield")) {
-      return sum + (p.as_value ?? 0);
-    }
-    return sum;
-  }, 0);
-  return Math.min(total, 5);
+function armorForHit(
+  adv: Adventurer,
+  slot: SlotKey | null,
+  deathTouch: boolean,
+  penalty: number,
+): number {
+  if (!slot || slot === "main_hand" || slot === "off_hand" || deathTouch)
+    return 0;
+  const item = adv[`armor_${slot}` as const] as ArmorItem | undefined;
+  const a = item && item.as_type === "armor" ? (item.as_value ?? 0) : 0;
+  return Math.max(0, a - penalty);
 }
 
-type TracksKey =
-  | "armor_head_damage_tracks"
-  | "armor_back_damage_tracks"
-  | "armor_torso_damage_tracks"
-  | "armor_arms_damage_tracks"
-  | "armor_hands_damage_tracks"
-  | "armor_off_hand_damage_tracks"
-  | "armor_waist_damage_tracks"
-  | "armor_legs_damage_tracks"
-  | "armor_feet_damage_tracks";
+const SLOT_LABEL: Record<SlotKey, string> = {
+  head: "Head",
+  back: "Back",
+  torso: "Torso",
+  arms: "Arms",
+  hands: "Hands",
+  main_hand: "Main Hand",
+  off_hand: "Off Hand",
+  waist: "Waist",
+  legs: "Legs",
+  feet: "Feet",
+};
 
-function getDeflectOptions(adv: Adventurer): DeflectOption[] {
-  const slotMap: Array<{
-    slot: string;
-    fieldKey: string;
-    tracksKey: TracksKey;
-    item: ArmorItem | undefined;
-  }> = [
-    {
-      slot: "Off Hand",
-      fieldKey: "armor_off_hand_damage_tracks",
-      tracksKey: "armor_off_hand_damage_tracks",
-      item: adv.armor_off_hand,
-    },
-    {
-      slot: "Head",
-      fieldKey: "armor_head_damage_tracks",
-      tracksKey: "armor_head_damage_tracks",
-      item: adv.armor_head,
-    },
-    {
-      slot: "Torso",
-      fieldKey: "armor_torso_damage_tracks",
-      tracksKey: "armor_torso_damage_tracks",
-      item: adv.armor_torso,
-    },
-    {
-      slot: "Back",
-      fieldKey: "armor_back_damage_tracks",
-      tracksKey: "armor_back_damage_tracks",
-      item: adv.armor_back,
-    },
-    {
-      slot: "Arms",
-      fieldKey: "armor_arms_damage_tracks",
-      tracksKey: "armor_arms_damage_tracks",
-      item: adv.armor_arms,
-    },
-    {
-      slot: "Hands",
-      fieldKey: "armor_hands_damage_tracks",
-      tracksKey: "armor_hands_damage_tracks",
-      item: adv.armor_hands,
-    },
-    {
-      slot: "Waist",
-      fieldKey: "armor_waist_damage_tracks",
-      tracksKey: "armor_waist_damage_tracks",
-      item: adv.armor_waist,
-    },
-    {
-      slot: "Legs",
-      fieldKey: "armor_legs_damage_tracks",
-      tracksKey: "armor_legs_damage_tracks",
-      item: adv.armor_legs,
-    },
-    {
-      slot: "Feet",
-      fieldKey: "armor_feet_damage_tracks",
-      tracksKey: "armor_feet_damage_tracks",
-      item: adv.armor_feet,
-    },
-  ];
-  return slotMap
-    .filter((s) => s.item && (s.item.as_value ?? 0) > 0)
-    .map((s) => ({
-      slot: s.slot,
-      fieldKey: s.fieldKey,
-      name: s.item!.name,
-      currentTracks: adv[s.tracksKey] ?? 0,
+/**
+ * Deflection options for a pending hit (Book 1 rules):
+ *  - A shield (off hand) can deflect up to its S value of damage from ANY location at ½ pip per point.
+ *  - The armour/weapon at the struck location can deflect up to 2 points at 1 pip per point.
+ *  - Each item can be used once per hit.
+ */
+function getDeflectOptions(
+  adv: Adventurer,
+  hitSlot: SlotKey | null | undefined,
+  used: string[],
+  remaining: number,
+): DeflectOption[] {
+  const out: DeflectOption[] = [];
+  const add = (slot: SlotKey, kind: "shield" | "item", maxPoints: number) => {
+    const item = adv[`armor_${slot}` as const] as ArmorItem | undefined;
+    if (!item || used.includes(slot)) return;
+    const currentTracks =
+      (adv[`armor_${slot}_damage_tracks` as const] as number | undefined) ?? 0;
+    const points = Math.min(maxPoints, remaining);
+    if (points <= 0 || currentTracks >= 6) return;
+    out.push({
+      slot: SLOT_LABEL[slot],
+      slotKey: slot,
+      kind,
+      points,
+      pips: kind === "shield" ? Math.ceil(points / 2) : points,
+      fieldKey: `armor_${slot}_damage_tracks`,
+      name: item.name,
+      currentTracks,
       maxTracks: 6,
-    }))
-    .filter((o) => o.currentTracks < o.maxTracks);
+    });
+  };
+  const shield = adv.armor_off_hand;
+  const hasShield = shield?.as_type === "shield" && (shield.as_value ?? 0) > 0;
+  if (hasShield) add("off_hand", "shield", shield!.as_value ?? 0);
+  if (hitSlot && !(hitSlot === "off_hand" && hasShield)) add(hitSlot, "item", 2);
+  return out;
 }
 
 /**
@@ -743,7 +747,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       ),
     ];
     if (phase === "surprise_test_roll") {
-      const thr = adventurer.characteristics.intelligence - 10;
+      const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Aware");
       initLog.push(
         logEntry(
           1,
@@ -760,7 +764,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ),
       );
     } else if (phase === "fear_test_roll") {
-      const thr = adventurer.characteristics.intelligence - 10;
+      const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
       initLog.push(
         logEntry(
           1,
@@ -829,16 +833,11 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // Derived stats
   const advAtkBase = getAdventurerAttackStat(adventurer);
   const advWpnDmg = getWeaponDmgMod(adventurer);
-  const advDefBase = getAdventurerTotalDef(adventurer);
 
   // FLY/PHASE: each makes the monster harder to hit (-10 AV each, cumulative)
-  const advAtk = advAtkBase - (hasFly ? 10 : 0) - (hasPhase ? 10 : 0);
-
-  // DEATH TOUCH pierces 2 points of armor; frozenDefPenalty carries -2 DEF from a Freeze hit last round
-  const advDef = Math.max(
-    0,
-    advDefBase - (hasDeathTouch ? 2 : 0) - cs.frozenDefPenalty,
-  );
+  // FLY only hampers melee (Str) attacks; ranged (Dex) attacks ignore it.
+  const flyApplies = hasFly && getAttackChar(adventurer) === "strength";
+  const advAtk = advAtkBase - (flyApplies ? 10 : 0) - (hasPhase ? 10 : 0);
 
   // ---------------------------------------------------------------------------
   // nextRound helper
@@ -852,6 +851,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const phase = firstPhaseOfRound(r, newSurpriseDone);
 
       const logs: CombatLogEntry[] = [logEntry(r, `⚔️ Round ${r} begins.`)];
+      if (prev.dazedNextRound) {
+        logs.push(
+          logEntry(
+            r,
+            `😵 You are stunned! You cannot attack or escape this round.`,
+            "ability",
+          ),
+        );
+      }
       if (prev.webBlockNextRound) {
         logs.push(
           logEntry(
@@ -870,7 +878,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           ),
         );
       } else if (phase === "fear_test_roll") {
-        const thr = adventurer.characteristics.intelligence - 10;
+        const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
         logs.push(
           logEntry(
             r,
@@ -893,10 +901,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         round: r,
         monsterAttackBonus: 0,
         monsterBlockedThisRound: false,
+        damagedPrevRound: prev.damagedLastRound,
+        damagedLastRound: false,
         darkMagicEffect: null,
         fearFailed: false,
         frozenDefPenalty: 0,
         webBlockedThisRound: prev.webBlockNextRound,
+        dazedThisRound: prev.dazedNextRound ?? false,
+        dazedNextRound: false,
         webBlockNextRound: false,
         surpriseDone: newSurpriseDone,
         monsterAttacksRemaining: attacksCount,
@@ -909,7 +921,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   }, [
     encounter.monster_name,
     hasSurprise,
-    adventurer.characteristics.intelligence,
+    adventurer,
     attacksCount,
     firstPhaseOfRound,
   ]);
@@ -954,7 +966,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
   const handleSurpriseRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.intelligence - 10;
+      const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Aware");
       const ok = roll <= thr;
       const xp = buildPendingXP(roll, "intelligence", ["Aware"], adventurer);
       setCs((prev) => {
@@ -989,7 +1001,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               ),
             );
           } else if (nextPhase === "fear_test_roll") {
-            const fearThr = adventurer.characteristics.intelligence - 10;
+            const fearThr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
             logs.push(
               logEntry(
                 prev.round,
@@ -1147,8 +1159,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const dmgMod =
         encounter.damage_value + (cs.darkMagicEffect === "evil_touch" ? 2 : 0);
       const rawDmg = d6 + dmgMod + loc.modifier;
-      const afterDef = Math.max(0, rawDmg - advDef);
-      const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${advDef}) = ${afterDef}`;
+      const armor = armorForHit(
+        adventurer,
+        loc.slot,
+        hasDeathTouch,
+        cs.frozenDefPenalty,
+      );
+      const afterDef = Math.max(0, rawDmg - armor);
+      const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${armor}) = ${afterDef}`;
       const logs: CombatLogEntry[] = [
         logEntry(
           cs.round,
@@ -1156,6 +1174,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           "monster_attack",
         ),
         logEntry(cs.round, `💥 ${modStr}`, "damage"),
+        ...(roll === 8
+          ? [
+              logEntry(
+                cs.round,
+                `🎒 Belt Check — the blow strikes your belt. Use the Belt Items button to check whether a belt item is damaged.`,
+                "system",
+              ),
+            ]
+          : []),
       ];
       if (afterDef <= 0) {
         logs.push(
@@ -1193,7 +1220,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         }));
         return;
       }
-      const opts = getDeflectOptions(adventurer);
+      const opts = getDeflectOptions(adventurer, loc.slot, [], afterDef);
       if (opts.length > 0) {
         logs.push(
           logEntry(
@@ -1207,6 +1234,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           phase: "damage_deflection",
           pendingMonFinalDmg: afterDef,
           pendingMonHitLoc: loc.name,
+          pendingHitSlot: loc.slot,
+          deflectedSlots: [],
           pendingMonDmgRoll: null,
           log: [...prev.log, ...logs],
         }));
@@ -1265,7 +1294,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       cs.darkMagicEffect,
       adventurer,
       encounter,
-      advDef,
+      hasDeathTouch,
+      cs.frozenDefPenalty,
       hasDarkMagic,
       hasFear,
       onAdventurerUpdate,
@@ -1305,7 +1335,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           : phaseAfterDarkMagic();
         if (!defeated) {
           if (nextPhase === "fear_test_roll") {
-            const thr = adventurer.characteristics.intelligence - 10;
+            const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
             logs.push(
               logEntry(
                 cs.round,
@@ -1340,7 +1370,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
       const nextPhase = phaseAfterDarkMagic();
       if (nextPhase === "fear_test_roll") {
-        const thr = adventurer.characteristics.intelligence - 10;
+        const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
         logs.push(
           logEntry(
             cs.round,
@@ -1379,7 +1409,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
   const handleFearRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.intelligence - 10;
+      const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
       const ok = roll <= thr;
       const xp = buildPendingXP(roll, "intelligence", ["Bravery"], adventurer);
       const logs: CombatLogEntry[] = [
@@ -1443,7 +1473,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         escapes = true;
         desc = `Rolled ${roll}: Monster will Escape!`;
       } else if (roll === 9) {
-        escapes = cs.damagedLastRound;
+        escapes = cs.damagedPrevRound ?? false;
         desc = escapes
           ? `Rolled ${roll}: Monster was damaged last round — Escape!`
           : `Rolled ${roll}: Monster attacks as normal`;
@@ -1497,11 +1527,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             ),
           );
 
-        if (prev.webBlockedThisRound) {
+        if (prev.webBlockedThisRound || prev.dazedThisRound) {
           extra.push(
             logEntry(
               prev.round,
-              `🕸️ Web binding — you cannot attack or escape this round. Monster attacks.`,
+              prev.webBlockedThisRound
+                ? `🕸️ Web binding — you cannot attack or escape this round. Monster attacks.`
+                : `😵 Stunned — you cannot attack or escape this round. Monster attacks.`,
               "ability",
             ),
           );
@@ -1549,7 +1581,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     [
       cs.monsterHpList,
       cs.monsterMaxHpList,
-      cs.damagedLastRound,
+      cs.damagedPrevRound,
       encounter.monster_name,
       monsterAtkBase,
       hasPack,
@@ -1593,7 +1625,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   }, [encounter.monster_name, advAtk]);
 
   const handleEscapeBlockChoice = useCallback(() => {
-    const thr = adventurer.characteristics.strength - 10;
+    const thr = adventurer.characteristics.strength - 10 + skillRank(adventurer, "Escape");
     setCs((prev) => ({
       ...prev,
       phase: "monster_escape_block_roll",
@@ -1606,12 +1638,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ),
       ],
     }));
-  }, [adventurer.characteristics.strength]);
+  }, [adventurer]);
 
   const handleKillRoll = useCallback(
     (roll: number) => {
       const hit = roll <= advAtk;
-      const primaryChar = adventurer.characteristics.primary_characteristic;
+      const primaryChar = getAttackChar(adventurer);
       const xp = buildPendingXP(roll, primaryChar, [], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -1718,7 +1750,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const handleBlockRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.strength - 10;
+      const thr = adventurer.characteristics.strength - 10 + skillRank(adventurer, "Escape");
       const ok = roll <= thr;
       const xp = buildPendingXP(roll, "strength", [], adventurer);
       const logs: CombatLogEntry[] = [
@@ -1757,14 +1789,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       logs.push(
         logEntry(
           cs.round,
-          `Blocked! ${encounter.monster_name} must keep fighting but gets no attack this round.`,
+          `Blocked! You strike ${encounter.monster_name} automatically — roll damage. It gets no attack this round.`,
           "escape",
         ),
       );
-      logs.push(logEntry(cs.round, `Choose your action.`, "system"));
       setCs((prev) => ({
         ...prev,
-        phase: "adventurer_action_choice",
+        phase: "adventurer_damage_roll",
         monsterBlockedThisRound: true,
         pendingXP: xp,
         xpSkillAlloc: {},
@@ -1807,7 +1838,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         }));
         return;
       }
-      const thr = adventurer.characteristics.dexterity - 10;
+      const thr = adventurer.characteristics.dexterity - 10 + skillRank(adventurer, "Escape");
       setCs((prev) => ({
         ...prev,
         phase: "adventurer_escape_roll",
@@ -1823,7 +1854,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     },
     [
       cs.fearFailed,
-      adventurer.characteristics.dexterity,
+      adventurer,
       encounter.monster_name,
       startMonsterAttack,
     ],
@@ -1831,7 +1862,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const handleAdvEscapeRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.dexterity - 10;
+      const thr = adventurer.characteristics.dexterity - 10 + skillRank(adventurer, "Escape");
       const ok = roll <= thr;
       const xp = buildPendingXP(
         roll,
@@ -1960,7 +1991,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAdvAtkRoll = useCallback(
     (roll: number) => {
       const hit = roll <= advAtk;
-      const primaryChar = adventurer.characteristics.primary_characteristic;
+      const primaryChar = getAttackChar(adventurer);
       const xp = buildPendingXP(roll, primaryChar, [], adventurer);
       const logs = [
         logEntry(
@@ -2101,15 +2132,19 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleMightyBlowRoll = useCallback((roll: number) => {
     setCs((prev) => {
       const total = (prev.pendingAdvDmgRoll ?? 0) + roll;
+      // Another 6 keeps the blow exploding.
+      const again = roll === 6;
       return {
         ...prev,
-        phase: "adventurer_hit_location_roll",
+        phase: again ? "adventurer_mighty_blow_roll" : "adventurer_hit_location_roll",
         pendingAdvDmgRoll: total,
         log: [
           ...prev.log,
           logEntry(
             prev.round,
-            `🎲 Mighty Blow bonus d6: ${roll} → total damage roll: ${total}. Roll d10 for hit location.`,
+            again
+              ? `🎲 Mighty Blow bonus d6: 6 — roll again! Running total: ${total}.`
+              : `🎲 Mighty Blow bonus d6: ${roll} → total damage roll: ${total}. Roll d10 for hit location.`,
             "player_attack",
           ),
         ],
@@ -2436,7 +2471,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             prev.monsterHpList.some((hp) => hp > 0) &&
             !prev.pendingDeathBlow
           ) {
-            const webThr = adventurer.characteristics.dexterity + 20;
+            const webThr = adventurer.characteristics.dexterity + 20 + skillRank(adventurer, "Dodge");
             return {
               ...prev,
               monsterAttacksRemaining: 0,
@@ -2508,7 +2543,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       monsterAtkBase,
       hasPack,
       hasWeb,
-      adventurer.characteristics.dexterity,
+      adventurer,
       nextRound,
       onCombatEnd,
     ],
@@ -2558,7 +2593,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const logs: CombatLogEntry[] = [];
 
       if (!skipStun && hasStun && damageDealt > 0) {
-        const thr = adventurer.characteristics.strength - 15;
+        const thr = adventurer.characteristics.strength - 15 + skillRank(adventurer, "Dodge");
         logs.push(
           logEntry(
             prev.round,
@@ -2573,7 +2608,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         logs.push(
           logEntry(
             prev.round,
-            `🔥 FIRE — Roll d100 vs DEX-5 (${adventurer.characteristics.dexterity - 5}) to avoid being set on fire!`,
+            `🔥 FIRE — Roll d100 vs DEX-5 (${adventurer.characteristics.dexterity - 5 + skillRank(adventurer, "Dodge")}) to avoid being set on fire!`,
             "ability",
           ),
         );
@@ -2584,7 +2619,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         logs.push(
           logEntry(
             prev.round,
-            `❄️ FREEZE — Roll d100 vs DEX (${adventurer.characteristics.dexterity}) to avoid being frozen!`,
+            `❄️ FREEZE — Roll d100 vs DEX (${adventurer.characteristics.dexterity + skillRank(adventurer, "Dodge")}) to avoid being frozen!`,
             "ability",
           ),
         );
@@ -2620,7 +2655,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         prev.monsterHpList.some((hp) => hp > 0) &&
         !prev.pendingDeathBlow
       ) {
-        const webThr = adventurer.characteristics.dexterity + 20;
+        const webThr = adventurer.characteristics.dexterity + 20 + skillRank(adventurer, "Dodge");
         logs.push(
           logEntry(
             prev.round,
@@ -2652,8 +2687,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       hasFreeze,
       hasWeb,
       hasPack,
-      adventurer.characteristics.strength,
-      adventurer.characteristics.dexterity,
+      adventurer,
       encounter.monster_name,
       monsterAtkBase,
     ],
@@ -2667,24 +2701,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const dmgMod =
         encounter.damage_value + (cs.darkMagicEffect === "evil_touch" ? 2 : 0);
       const rawDmg = d6 + dmgMod + loc.modifier;
-      const afterDef = Math.max(0, rawDmg - advDef);
-      const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${advDef}) = ${afterDef}`;
-
-      // Apply damage tracks to equipped items when hit location is Main Hand (6) or Off Hand (7)
-      if (ITEM_DAMAGE_LOCATIONS.has(roll) && afterDef > 0) {
-        post(`/adventurers/${adventurer.id}/hit-location-damage`, {
-          d10_roll: roll,
-          damage_amount: afterDef,
-        })
-          .then((result: unknown) => {
-            const r = result as { message: string };
-            addToActionLog(r.message, "info");
-            onAdventurerUpdate();
-          })
-          .catch(() => {
-            // Non-critical — item damage is a bonus effect
-          });
-      }
+      const armor = armorForHit(
+        adventurer,
+        loc.slot,
+        hasDeathTouch,
+        cs.frozenDefPenalty,
+      );
+      const afterDef = Math.max(0, rawDmg - armor);
+      const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${armor}) = ${afterDef}`;
 
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -2693,6 +2717,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           "monster_attack",
         ),
         logEntry(cs.round, `💥 ${modStr}`, "damage"),
+        ...(roll === 8
+          ? [
+              logEntry(
+                cs.round,
+                `🎒 Belt Check — the blow strikes your belt. Use the Belt Items button to check whether a belt item is damaged.`,
+                "system",
+              ),
+            ]
+          : []),
       ];
 
       // REGENERATE: nat 1 → monster heals 2 HP
@@ -2781,12 +2814,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         return;
       }
 
-      const opts = getDeflectOptions(adventurer);
+      const opts = getDeflectOptions(adventurer, loc.slot, [], afterDef);
       if (opts.length > 0) {
         logs.push(
           logEntry(
             cs.round,
-            `You face ${afterDef} HP damage. Deflect to armor? Each point deflected → ½ damage track (rounded up).`,
+            `You face ${afterDef} HP damage. Deflect to your gear? (shield: ½ pip per point; armor/weapon at the struck location: up to 2 points, 1 pip each)`,
             "damage",
           ),
         );
@@ -2795,6 +2828,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           phase: "damage_deflection",
           pendingMonFinalDmg: afterDef,
           pendingMonHitLoc: loc.name,
+          pendingHitSlot: loc.slot,
+          deflectedSlots: [],
           pendingMonDmgRoll: null,
           pendingNat1: false,
           diseasePips: newDiseasePips,
@@ -2891,7 +2926,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     },
     [
       cs,
-      advDef,
+      hasDeathTouch,
       adventurer,
       encounter,
       hasRegenerate,
@@ -2901,7 +2936,6 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       nextRound,
       onAdventurerUpdate,
       onCombatEnd,
-      addToActionLog,
     ],
   );
 
@@ -2911,13 +2945,29 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleDeflect = useCallback(
     async (opt: DeflectOption) => {
       const damage = cs.pendingMonFinalDmg ?? 0;
-      const tracksToAdd = Math.ceil(damage / 2);
-      const newTracks = Math.min(
-        opt.currentTracks + tracksToAdd,
-        opt.maxTracks,
-      );
+      const remaining = Math.max(0, damage - opt.points);
+      const newTracks = Math.min(opt.currentTracks + opt.pips, opt.maxTracks);
       const destroyed = newTracks >= opt.maxTracks;
-      const msg = `🛡️ Deflected ${damage} HP to ${opt.name}: +${newTracks - opt.currentTracks} damage tracks (${newTracks}/${opt.maxTracks})${destroyed ? " — ITEM DESTROYED, remove from equipment!" : ""}`;
+      const msg = `🛡️ ${opt.name} deflects ${opt.points} HP: +${newTracks - opt.currentTracks} pip${newTracks - opt.currentTracks === 1 ? "" : "s"} (${newTracks}/${opt.maxTracks})${destroyed ? " — ITEM DESTROYED, remove from equipment!" : ""}${remaining > 0 ? ` — ${remaining} HP still incoming` : ""}`;
+
+      if (remaining > 0) {
+        // Damage left over: stay on this card so more items can deflect (or take the rest).
+        setCs((prev) => ({
+          ...prev,
+          pendingMonFinalDmg: remaining,
+          deflectedSlots: [...(prev.deflectedSlots ?? []), opt.slotKey],
+          log: [...prev.log, logEntry(prev.round, msg, "escape")],
+        }));
+        try {
+          await put(`/adventurers/${adventurer.id}`, {
+            [opt.fieldKey]: newTracks,
+          });
+          onAdventurerUpdate();
+        } catch {
+          /* non-critical */
+        }
+        return;
+      }
 
       setCs((prev) => {
         const { phase: nextPhase, logs: extraLogs } = getPostDamagePhase(
@@ -2934,6 +2984,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             nextPhase === "reaction_pending" ? "reaction_pending" : nextPhase,
           pendingMonFinalDmg: null,
           pendingMonHitLoc: null,
+          pendingHitSlot: null,
+          deflectedSlots: [],
           monsterAttacksRemaining:
             nextPhase === "monster_attack_roll"
               ? prev.monsterAttacksRemaining - 1
@@ -3070,7 +3122,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
   const handleDazedTestRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.strength - 15;
+      const thr = adventurer.characteristics.strength - 15 + skillRank(adventurer, "Dodge");
       const ok = roll <= thr;
       const xp = buildPendingXP(roll, "strength", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
@@ -3093,7 +3145,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         logs.push(
           logEntry(
             cs.round,
-            `😵 You are stunned! Your next Attack and Attack Action are forfeited.`,
+            `😵 You are stunned! Your next Attack, Attack Action and Escape are forfeited.`,
             "ability",
           ),
         );
@@ -3111,7 +3163,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         return {
           ...prev,
           phase: nextPhase,
-          fearFailed: !ok || prev.fearFailed, // stun also forfeits next attack
+          dazedNextRound: !ok || (prev.dazedNextRound ?? false), // stun forfeits next round's attack and escape
           pendingXP: xp,
           xpSkillAlloc: {},
           monsterAttacksRemaining:
@@ -3138,7 +3190,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const handleAvoidFireRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.dexterity - 5;
+      const thr = adventurer.characteristics.dexterity - 5 + skillRank(adventurer, "Dodge");
       const ok = roll <= thr;
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
@@ -3234,7 +3286,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const handleAvoidFreezeRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.dexterity;
+      const thr = adventurer.characteristics.dexterity + skillRank(adventurer, "Dodge");
       const ok = roll <= thr;
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
@@ -3334,7 +3386,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   const handleAvoidWebRoll = useCallback(
     (roll: number) => {
-      const thr = adventurer.characteristics.dexterity + 20;
+      const thr = adventurer.characteristics.dexterity + 20 + skillRank(adventurer, "Dodge");
       const ok = roll <= thr;
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
@@ -3555,12 +3607,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const maxAdvHp = adventurer.characteristics.health_points;
 
   // Pre-computed modifier values shown on action buttons
-  const intMinus10 = adventurer.characteristics.intelligence - 10;
-  const strMinus10 = adventurer.characteristics.strength - 10;
-  const strMinus15 = adventurer.characteristics.strength - 15;
-  const dexMinus10 = adventurer.characteristics.dexterity - 10;
-  const dexMinus5 = adventurer.characteristics.dexterity - 5;
-  const dexPlus20 = adventurer.characteristics.dexterity + 20;
+  const surpriseThr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Aware");
+  const fearThr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
+  const strMinus10 = adventurer.characteristics.strength - 10 + skillRank(adventurer, "Escape");
+  const strMinus15 = adventurer.characteristics.strength - 15 + skillRank(adventurer, "Dodge");
+  const dexMinus10 = adventurer.characteristics.dexterity - 10 + skillRank(adventurer, "Escape");
+  const dexMinus5 = adventurer.characteristics.dexterity - 5 + skillRank(adventurer, "Dodge");
+  const dexFreeze = adventurer.characteristics.dexterity + skillRank(adventurer, "Dodge");
+  const dexPlus20 = adventurer.characteristics.dexterity + 20 + skillRank(adventurer, "Dodge");
   // Live monster count used for PACK bonus display
   const liveMonsters = cs.monsterHpList.filter((h) => h > 0).length;
   // Full monster attack target for the current state (includes all bonuses)
@@ -3622,9 +3676,11 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   if (cs.darkMagicEffect === "drain_life") activeBadges.push("🩸 Drain Life");
   if (cs.fearFailed) activeBadges.push("😨 Feared (no attack)");
   if (cs.webBlockedThisRound) activeBadges.push("🕸️ Web Bound");
+  if (cs.dazedThisRound) activeBadges.push("😵 Stunned");
+  if (cs.dazedNextRound) activeBadges.push("😵 Stunned next round");
   if (cs.frozenDefPenalty > 0)
     activeBadges.push(`❄️ Frozen (-${cs.frozenDefPenalty} DEF)`);
-  if (hasFly) activeBadges.push("🦅 Fly (-10 ATK)");
+  if (flyApplies) activeBadges.push("🦅 Fly (-10 ATK)");
   if (hasPhase) activeBadges.push("👻 Phase (-10 ATK)");
   if (hasDeathTouch) activeBadges.push("💀 Death Touch (-2 DEF)");
 
@@ -3775,7 +3831,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             <RollCard
               icon="⚠️"
               title="Surprise Test"
-              detail={`Roll d100 vs INT-10 — target ≤ ${intMinus10}`}
+              detail={`Roll d100 vs INT-10 (+Aware) — target ≤ ${surpriseThr}`}
               note="Pass: proceed normally. Fail: monster attacks before the round begins."
               accentColor="#e67e22"
               onRoll={() => handleSurpriseRoll(genD100())}
@@ -3810,7 +3866,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               icon="🎯"
               title="Surprise Hit Location"
               detail="Roll d10 — where did the surprise attack land?"
-              note="1 Head +3 · 2 Neck +2 · 3–4 Arm +1 · 5–6 Hand ±0 · 7 Torso ±0 · 8 Waist ±0 · 9–10 Leg −1"
+              note={HIT_LOCATION_NOTE}
               accentColor="var(--health)"
               onRoll={() => handleSurpriseFreeAtkLocRoll(genD10())}
               dieLabel="Roll d10 — Hit Location"
@@ -3835,7 +3891,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             <RollCard
               icon="😨"
               title="Fear Test"
-              detail={`Roll d100 vs INT-10 — target ≤ ${intMinus10}`}
+              detail={`Roll d100 vs INT-10 (+Bravery) — target ≤ ${fearThr}`}
               note="Pass: proceed normally. Fail: gripped by fear — your attack is forfeited this round."
               accentColor="#9b59b6"
               onRoll={() => handleFearRoll(genD100())}
@@ -3917,7 +3973,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             <RollCard
               icon="🛡️"
               title="Block Escape"
-              detail={`Roll d100 vs STR-10 — target ≤ ${strMinus10}`}
+              detail={`Roll d100 vs STR-10 (+Escape) — target ≤ ${strMinus10}`}
               note="Pass: monster must keep fighting but skips its attack this round. Fail: it escapes."
               accentColor="var(--accent)"
               onRoll={() => handleBlockRoll(genD100())}
@@ -4032,7 +4088,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               detail={`Roll d100 vs your ATK — target ≤ ${advAtk}`}
               note={[
                 `Base: ${advAtkBase}`,
-                hasFly ? "−10 FLY" : null,
+                flyApplies ? "−10 FLY" : null,
                 hasPhase ? "−10 PHASE" : null,
                 advWpnDmg > 0 ? `weapon +${advWpnDmg} DMG on hit` : null,
               ]
@@ -4052,7 +4108,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               detail={`Roll d6 for damage${advWpnDmg > 0 ? ` (+${advWpnDmg} weapon bonus)` : ""}`}
               note={
                 hasMightyBlow
-                  ? "Rolling a 6 triggers Mighty Blow — you'll roll a second d6 and add it!"
+                  ? "Rolling a 6 triggers Mighty Blow — you'll roll another d6 and add it (and keep rolling on each 6)!"
                   : undefined
               }
               accentColor="var(--accent)"
@@ -4080,7 +4136,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               icon="🎯"
               title="Hit Location"
               detail={`Roll d10 — where did you hit ${encounter.monster_name}?`}
-              note="1 Head +3 · 2 Neck +2 · 3–4 Arm +1 · 5–6 Hand ±0 · 7 Torso ±0 · 8 Waist ±0 · 9–10 Leg −1"
+              note={HIT_LOCATION_NOTE}
               accentColor="var(--accent)"
               onRoll={() => handleAdvLocRoll(genD10())}
               dieLabel="Roll d10 — Hit Location"
@@ -4220,7 +4276,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               note={[
                 `+${encounter.damage_value} base DMG`,
                 cs.darkMagicEffect === "evil_touch" ? "+2 Evil Touch" : null,
-                `−${advDef} your armor (net after armor)`,
+                "− armor worn at the struck location",
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -4236,7 +4292,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               icon="🎯"
               title="Monster Hit Location"
               detail="Roll d10 — where did the monster hit you?"
-              note="1 Head +3 · 2 Neck +2 · 3–4 Arm +1 · 5–6 Hand ±0 · 7 Torso ±0 · 8 Waist ±0 · 9–10 Leg −1"
+              note={HIT_LOCATION_NOTE}
               accentColor="var(--health)"
               onRoll={() => handleMonLocRoll(genD10())}
               dieLabel="Roll d10 — Hit Location"
@@ -4248,7 +4304,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             <RollCard
               icon="😵"
               title="Stun Test"
-              detail={`Roll d100 vs STR-15 — target ≤ ${strMinus15}`}
+              detail={`Roll d100 vs STR-15 (+Dodge) — target ≤ ${strMinus15}`}
               note="Pass: shrug off the blow. Fail: stunned — your next attack is forfeited."
               accentColor="#e67e22"
               onRoll={() => handleDazedTestRoll(genD100())}
@@ -4261,7 +4317,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             <RollCard
               icon="🔥"
               title="Avoid Fire"
-              detail={`Roll d100 vs DEX-5 — target ≤ ${dexMinus5}`}
+              detail={`Roll d100 vs DEX-5 (+Dodge) — target ≤ ${dexMinus5}`}
               note="Pass: dodge the flames. Fail: −2 HP from burning."
               accentColor="#e67e22"
               onRoll={() => handleAvoidFireRoll(genD100())}
@@ -4274,7 +4330,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             <RollCard
               icon="❄️"
               title="Avoid Freeze"
-              detail={`Roll d100 vs DEX — target ≤ ${adventurer.characteristics.dexterity}`}
+              detail={`Roll d100 vs DEX (+Dodge) — target ≤ ${dexFreeze}`}
               note="Pass: shook it off. Fail: −1 HP and −2 DEF next round."
               accentColor="#3498db"
               onRoll={() => handleAvoidFreezeRoll(genD100())}
@@ -4287,7 +4343,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             <RollCard
               icon="🕸️"
               title="Avoid Web"
-              detail={`Roll d100 vs DEX+20 — target ≤ ${dexPlus20}`}
+              detail={`Roll d100 vs DEX+20 (+Dodge) — target ≤ ${dexPlus20}`}
               note="Pass: you break free. Fail: web-bound next round — cannot attack or escape."
               accentColor="#8e44ad"
               onRoll={() => handleAvoidWebRoll(genD100())}
@@ -4309,13 +4365,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                     color: "var(--text-secondary)",
                   }}
                 >
-                  Deflect to armor? Each deflected point costs ½ damage track
-                  (rounded up) on that piece.
+                  Deflect damage to your gear (each item once per hit): a
+                  shield absorbs up to its S value from any hit at ½ pip per
+                  point; armor or a weapon at the struck location absorbs up to
+                  2 points at 1 pip per point.
                   {hasDeathTouch && (
                     <span style={{ color: "#9b59b6" }}>
                       {" "}
-                      ⚠️ Death Touch: armor A0 — deflection uses tracks but
-                      doesn't reduce HP damage.
+                      ⚠️ Death Touch: armor counts as A0 against this hit.
                     </span>
                   )}
                 </div>
@@ -4329,10 +4386,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                   >
                     💔 Take {cs.pendingMonFinalDmg} HP Damage
                   </button>
-                  {getDeflectOptions(adventurer).map((opt) => {
-                    const tracks = Math.ceil(cs.pendingMonFinalDmg! / 2);
+                  {getDeflectOptions(
+                    adventurer,
+                    cs.pendingHitSlot,
+                    cs.deflectedSlots ?? [],
+                    cs.pendingMonFinalDmg,
+                  ).map((opt) => {
                     const wouldDestroy =
-                      opt.currentTracks + tracks >= opt.maxTracks;
+                      opt.currentTracks + opt.pips >= opt.maxTracks;
                     return (
                       <button
                         key={opt.fieldKey}
@@ -4340,7 +4401,8 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                         style={{ fontSize: "0.82rem" }}
                         onClick={() => handleDeflect(opt)}
                       >
-                        🛡️ {opt.name} (+{tracks} tracks — {opt.currentTracks}/
+                        🛡️ {opt.name} (absorb {opt.points} HP, +{opt.pips}{" "}
+                        {opt.pips === 1 ? "pip" : "pips"} — {opt.currentTracks}/
                         {opt.maxTracks}
                         {wouldDestroy ? " ⚠️ DESTROYED" : ""})
                       </button>

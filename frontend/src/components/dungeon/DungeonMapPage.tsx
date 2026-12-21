@@ -25,6 +25,10 @@ interface Adventurer {
 
 interface DoorResult {
   id: number;
+  /** Set once this roll's code has been applied to a door on the map. */
+  applied_door_id?: number;
+  /** The tile this door was rolled for; the rolled-door card only shows there. */
+  rolled_area_id?: number;
   door_type: string;
   description: string;
   code: string;
@@ -545,15 +549,16 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   };
 
   /** Puts a rolled door code on the tile's door, when exactly one is still unassigned. */
-  const applyDoorToArea = (code: string) => {
+  const applyDoorToArea = (rolled: DoorResult) => {
     if (!targetArea || !activeMapId) return;
     const open = targetArea.doors.filter((d) => !d.door_ref);
     if (open.length !== 1) return;
     mapDoorsApi
-      .update(activeMapId, targetArea.id, open[0].id, { door_ref: code })
+      .update(activeMapId, targetArea.id, open[0].id, { door_ref: rolled.code })
       .then(() => {
         queryClient.invalidateQueries({ queryKey: ["dungeon-map", activeMapId] });
-        persistDoorResult(null); // used up: don't offer it on other tiles
+        // Applied: keep the card (button disabled) until the door is opened.
+        persistDoorResult({ ...rolled, applied_door_id: open[0].id });
       })
       .catch(() => {});
   };
@@ -569,7 +574,12 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       persist: persistDoorResult,
       logMessage: (d) => `Door: ${d.code} — ${d.description} (roll ${roll})`,
       fallbackError: "Failed to fetch door",
-      onResult: (d) => applyDoorToArea(d.code),
+      onResult: (d) => {
+        // Remember which tile this roll belongs to so it doesn't show on others.
+        const rolled = { ...d, rolled_area_id: targetArea?.id };
+        persistDoorResult(rolled);
+        applyDoorToArea(rolled);
+      },
     });
   };
 
@@ -679,6 +689,19 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
 
   const hasRecentRoll = (effectiveD100Roll ?? lastD100Roll) !== null;
 
+  // Once the door this roll was applied to has been opened (or removed), the
+  // rolled door's description card is no longer needed; the code stays on the door.
+  const appliedDoorId = doorResult?.applied_door_id;
+  const appliedDoor =
+    appliedDoorId !== undefined
+      ? activeMap?.areas.flatMap((a) => a.doors).find((d) => d.id === appliedDoorId)
+      : undefined;
+  const visibleDoorResult =
+    doorResult &&
+    !(appliedDoorId !== undefined && activeMap && (!appliedDoor || appliedDoor.is_opened))
+      ? doorResult
+      : null;
+
   return (
     <div className="dungeon-map-page">
       {/* Sidebar */}
@@ -785,8 +808,18 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             area={selectedArea}
             mapId={activeMap.id}
             onClose={() => setSelectedArea(null)}
-            doorResult={doorResult}
-            onDoorCodeApplied={() => persistDoorResult(null)}
+            doorResult={
+              visibleDoorResult?.rolled_area_id === selectedArea.id
+                ? visibleDoorResult
+                : null
+            }
+            onDoorCodeApplied={(doorId) =>
+              persistDoorResult(
+                doorId !== undefined && doorResult
+                  ? { ...doorResult, applied_door_id: doorId }
+                  : null,
+              )
+            }
             adventurerId={adventurerId}
             onAdventurerUpdate={onAdventurerUpdate}
             onAreaUpdate={(updatedArea) => setSelectedArea(updatedArea)}
@@ -1011,11 +1044,11 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             )}
 
             {doorError && <div className="door-error-msg">{doorError}</div>}
-            {doorResult && (
+            {visibleDoorResult && (
               <div className="door-result-card">
-                <div className="door-result-code">{doorResult.code}</div>
-                <div className="door-result-type">{doorResult.door_type}</div>
-                <div className="door-result-desc">{doorResult.description}</div>
+                <div className="door-result-code">{visibleDoorResult.code}</div>
+                <div className="door-result-type">{visibleDoorResult.door_type}</div>
+                <div className="door-result-desc">{visibleDoorResult.description}</div>
               </div>
             )}
 
