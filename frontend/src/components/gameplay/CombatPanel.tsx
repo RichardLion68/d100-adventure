@@ -25,6 +25,7 @@ import React, {
   useMemo,
 } from "react";
 import { patch, post, put } from "../../api/client";
+import ChangeEquippedItemsCard from "./ChangeEquippedItemsCard";
 
 /** d10 hit location rolls that target equipped items (damage tracks applied to the item) */
 
@@ -61,6 +62,7 @@ type CombatPhase =
   | "avoid_web_roll"
   | "damage_deflection"
   | "life_save"
+  | "change_items"
   | "combat_over";
 
 interface CombatLogEntry {
@@ -2097,6 +2099,58 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }
     },
     [cs.monsterBlockedThisRound, encounter.monster_name, nextRound, startMonsterAttack],
+  );
+
+  // ---------------------------------------------------------------------------
+  // Combat action: Change Equipped Items (forfeits the attack)
+  // ---------------------------------------------------------------------------
+  const handleOpenChangeItems = useCallback(() => {
+    setCs((prev) => ({ ...prev, phase: "change_items" }));
+  }, []);
+
+  const handleCancelChangeItems = useCallback(() => {
+    setCs((prev) => ({ ...prev, phase: "adventurer_action_choice" }));
+  }, []);
+
+  const handleChangeItemsDone = useCallback(
+    (summary: string) => {
+      onAdventurerUpdate();
+      setCs((prev) => {
+        const logs = [
+          logEntry(
+            prev.round,
+            `🔄 Changed equipped items: ${summary}. Attack forfeited this round.`,
+            "player_attack",
+          ),
+        ];
+        if (prev.monsterBlockedThisRound) {
+          return {
+            ...prev,
+            phase: "adventurer_action_choice",
+            log: [
+              ...prev.log,
+              ...logs,
+              logEntry(
+                prev.round,
+                `${encounter.monster_name} was blocked — no attack this round.`,
+                "system",
+              ),
+            ],
+          };
+        }
+        return startMonsterAttack(prev, logs);
+      });
+      if (cs.monsterBlockedThisRound) {
+        setTimeout(nextRound, 0);
+      }
+    },
+    [
+      cs.monsterBlockedThisRound,
+      encounter.monster_name,
+      nextRound,
+      onAdventurerUpdate,
+      startMonsterAttack,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -4173,6 +4227,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                     ⚔️ Attack — d100 vs ATK {advAtk}
                   </button>
                 )}
+                {!cs.fearFailed && !cs.webBlockedThisRound && (
+                  <button
+                    className="game-button"
+                    style={{ fontSize: "0.82rem" }}
+                    onClick={handleOpenChangeItems}
+                  >
+                    🔄 Change Equipped Items
+                  </button>
+                )}
                 {adventurer.belt_items.map((bi) => (
                   <button
                     key={bi.id}
@@ -4469,6 +4532,24 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               onRoll={() => handleAvoidWebRoll(genD100())}
               dieLabel="Roll d100 — Avoid Web"
             />
+          )}
+
+          {/* ── CHANGE EQUIPPED ITEMS ── */}
+          {cs.phase === "change_items" && (
+            <DecisionCard
+              icon="🔄"
+              title="Change Equipped Items"
+              accentColor="var(--accent)"
+            >
+              <ChangeEquippedItemsCard
+                adventurerId={adventurer.id}
+                mainHand={adventurer.armor_main_hand}
+                offHand={adventurer.armor_off_hand}
+                beltItems={adventurer.belt_items}
+                onDone={handleChangeItemsDone}
+                onCancel={handleCancelChangeItems}
+              />
+            </DecisionCard>
           )}
 
           {/* ── LIFE POINT: CHEAT DEATH ── */}

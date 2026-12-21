@@ -852,6 +852,152 @@ r.post("{adventurer_id}/equip", ({ params, body }) => {
   return buildAdventurerResponse(adventurer);
 });
 
+// POST {adventurer_id}/change-equipped-items
+// The "Change Equipped Items" combat action: unequip ONE item from the Main/Off Hand or Belt to
+// the backpack and equip ONE backpack item to the Main/Off Hand or Belt. Atomic (the dispatcher
+// rolls everything back if any step throws).
+r.post("{adventurer_id}/change-equipped-items", ({ params, body }) => {
+  const o = bodyObj(body);
+  const adventurer = findAdventurer(params.adventurer_id);
+  const aid = adventurer.id as string;
+  const unequip = (o.unequip ?? null) as Row | null;
+  const equip = (o.equip ?? null) as Row | null;
+  if (!unequip && !equip) throw new HttpError(400, "Choose an item to unequip and/or equip");
+
+  const eqBackpack = table("equipment_backpack_items");
+  const itemBackpack = table("item_backpack_slots");
+  const customBackpack = table("custom_item_slots");
+  const belt = table("belt_items");
+  const isHand = (v: unknown) => v === "Main Hand" || v === "Off Hand";
+
+  // Take the incoming item out of its backpack slot first so a swap can reuse that slot.
+  let incomingEq: Row | null = null;
+  let incomingItemName: string | null = null;
+  if (equip?.type === "hand") {
+    incomingEq =
+      eqBackpack.find((b) => b.adventurer_id === aid && b.slot === equip.backpack_slot) ?? null;
+    if (!incomingEq) throw new HttpError(404, "That backpack item was not found");
+    eqBackpack.delete(incomingEq.id);
+  } else if (equip?.type === "belt") {
+    const row = itemBackpack.find(
+      (s) => s.adventurer_id === aid && s.slot === equip.item_backpack_slot,
+    );
+    if (!row) throw new HttpError(404, "That backpack item was not found");
+    incomingItemName = ref("items").get(row.item_template_id)?.name ?? null;
+    if (!incomingItemName) throw new HttpError(400, "Unknown item");
+    if (row.quantity > 1) row.quantity -= 1;
+    else itemBackpack.delete(row.id);
+  }
+
+  if (unequip?.type === "hand") {
+    if (!isHand(unequip.slot)) throw new HttpError(400, "Only Main Hand or Off Hand items can be unequipped");
+    const { slotField, equipped } = equippedForSlot(adventurer, unequip.slot as string);
+    const used = new Set(eqBackpack.filter((b) => b.adventurer_id === aid).map((b) => b.slot));
+    let free: number | null = null;
+    for (let i = 1; i <= 10 && free === null; i++) if (!used.has(i)) free = i;
+    if (free === null) throw new HttpError(400, "Your equipment backpack is full");
+    eqBackpack.insert({
+      id: uuid(),
+      adventurer_id: aid,
+      slot: free,
+      armor_template_id: equipped.armor_template_id ?? null,
+      weapon_template_id: equipped.weapon_template_id ?? null,
+      damage_tracks: equipped.damage_tracks || 0,
+      created_at: now(),
+    });
+    adventurer[slotField] = null;
+    table("equipped_items").delete(equipped.id);
+  } else if (unequip?.type === "belt") {
+    const row = belt.find((b) => b.id === unequip.belt_item_id && b.adventurer_id === aid);
+    if (!row) throw new HttpError(404, "Belt item not found");
+    const tmpl = ref("items").find((t) => t.name === row.item_name);
+    const existing = tmpl
+      ? itemBackpack.find((s) => s.adventurer_id === aid && s.item_template_id === tmpl.id)
+      : undefined;
+    if (existing) existing.quantity += 1;
+    else {
+      const used = new Set([
+        ...itemBackpack.filter((s) => s.adventurer_id === aid).map((s) => s.slot),
+        ...customBackpack.filter((s) => s.adventurer_id === aid).map((s) => s.slot),
+      ]);
+      let free: number | null = null;
+      for (let i = 1; i <= 15 && free === null; i++) if (!used.has(i)) free = i;
+      if (free === null) throw new HttpError(400, "Your item backpack is full");
+      if (tmpl) {
+        itemBackpack.insert({
+          id: uuid(),
+          adventurer_id: aid,
+          slot: free,
+          item_template_id: tmpl.id,
+          quantity: 1,
+          created_at: now(),
+        });
+      } else {
+        customBackpack.insert({
+          id: uuid(),
+          adventurer_id: aid,
+          slot: free,
+          item_name: row.item_name,
+          quantity: 1,
+          gp_value: 0,
+          created_at: now(),
+        });
+      }
+    }
+    belt.delete(row.id);
+  }
+
+  if (equip?.type === "hand" && incomingEq) {
+    const slot = equip.slot;
+    if (!isHand(slot)) throw new HttpError(400, "Items can only be equipped to the Main Hand or Off Hand");
+    const slotField = SLOT_FIELD[slot as string];
+    if (adventurer[slotField]) throw new HttpError(400, `Your ${slot} slot is already occupied`);
+    let equipped: Row;
+    if (incomingEq.armor_template_id) {
+      const armor = ref("armor").get(incomingEq.armor_template_id);
+      if (!armor) throw new HttpError(404, "Armor not found");
+      if (armor.as_type !== "shield" || slot !== "Off Hand")
+        throw new HttpError(400, "Only weapons and shields can be equipped in combat");
+      equipped = newEquippedItem({
+        adventurer_id: aid,
+        armor_template_id: armor.id,
+        slot,
+        damage_tracks: incomingEq.damage_tracks || 0,
+      });
+    } else {
+      const weapon = ref("weapons").get(incomingEq.weapon_template_id);
+      if (!weapon) throw new HttpError(404, "Weapon not found");
+      if (!weapon.one_handed) {
+        if (slot !== "Main Hand")
+          throw new HttpError(400, "Two-handed weapons can only be equipped in the Main Hand slot");
+        if (adventurer.armor_off_hand_id)
+          throw new HttpError(400, "Two-handed weapons require the Off Hand slot to be empty");
+      }
+      equipped = newEquippedItem({
+        adventurer_id: aid,
+        weapon_template_id: weapon.id,
+        slot,
+        damage_tracks: incomingEq.damage_tracks || 0,
+      });
+    }
+    adventurer[slotField] = equipped.id;
+  } else if (equip?.type === "belt" && incomingItemName) {
+    const slot = equip.slot as number;
+    if (!Number.isInteger(slot) || slot < 1 || slot > 5) throw new HttpError(400, "Belt slot must be 1-5");
+    if (belt.find((b) => b.adventurer_id === aid && b.slot === slot))
+      throw new HttpError(400, `Belt slot ${slot} is already occupied`);
+    belt.insert({
+      id: uuid(),
+      adventurer_id: aid,
+      slot,
+      item_name: incomingItemName,
+      created_at: now(),
+    });
+  }
+
+  return buildAdventurerResponse(adventurer);
+});
+
 function equippedForSlot(adventurer: Row, slot: string): { slotField: string; equipped: Row } {
   if (!ARMOR_SLOTS.includes(slot)) throw new HttpError(400, `Invalid slot: ${slot}`);
   const slotField = SLOT_FIELD[slot];
