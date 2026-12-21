@@ -53,3 +53,38 @@ export async function recordEncounter(
   }
   return false;
 }
+
+/**
+ * Writes kill-table loot (e.g. "P2-58 Ear") into the Search Results of the tile where the fight
+ * happened: the tile that lists the monster under Encounter, else the current location.
+ * Entries already on the tile are not repeated. Resolves to true when a tile was updated.
+ */
+export async function recordLoot(
+  adventurerId: string,
+  monsterName: string,
+  entries: string[],
+): Promise<boolean> {
+  if (entries.length === 0) return false;
+  const maps = await dungeonMapsApi.listForAdventurer(adventurerId);
+  const name = monsterName.toLowerCase();
+  const linesOf = (ref: string | null) =>
+    (ref ?? "").split("\n").filter((l) => l.trim() !== "");
+
+  for (const summary of maps) {
+    const map = await dungeonMapsApi.get(summary.id);
+    const area =
+      map.areas.find((a) =>
+        linesOf(a.encounter_ref).some((l) => l.toLowerCase().includes(name)),
+      ) ?? map.areas.find((a) => a.is_current_location);
+    if (!area) continue;
+
+    const lines = linesOf(area.find_ref);
+    const added = entries.filter((e) => !lines.includes(e));
+    if (added.length === 0) return true;
+    await mapAreasApi.update(map.id, area.id, {
+      find_ref: [...lines, ...added].join("\n"),
+    });
+    return true;
+  }
+  return false;
+}

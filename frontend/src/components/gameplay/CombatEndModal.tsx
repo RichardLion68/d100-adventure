@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { get, post, patch } from "../../api/client";
+import { recordLoot } from "../dungeon/recordEncounter";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1005,6 +1006,7 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
     const msgs = [
       outcomeMessages[outcome] ?? `Combat ended vs ${monsterName}.`,
     ];
+    const lootEntries: string[] = [];
 
     // Log any kill table results
     tableStates.forEach((ts, i) => {
@@ -1021,10 +1023,21 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
         msgs.push(
           `Kill loot (${label}, roll ${[ts.adjustedRoll, ...ts.extraRolls].join(" → ")}): ${resultName}`,
         );
+        // Tile Search Results entry, in the same style as Dungeon-page rolls (P2-58 Ear, W58 Sword)
+        const code = killOptions[i].table;
+        lootEntries.push(
+          `${code.startsWith("P") ? `${code === "P" ? "P1" : code}-` : code}${ts.adjustedRoll} ${resultName}`,
+        );
       }
     });
 
     msgs.push(...inventoryMessages);
+    // Record the loot on the tile where the fight happened
+    recordLoot(adventurerId, monsterName, lootEntries)
+      .then((updated) => {
+        if (updated) queryClient.invalidateQueries({ queryKey: ["dungeon-map"] });
+      })
+      .catch(() => {});
     onDismiss(msgs);
   }, [
     outcome,
@@ -1032,6 +1045,8 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
     tableStates,
     killOptions,
     inventoryMessages,
+    adventurerId,
+    queryClient,
     onDismiss,
   ]);
 
