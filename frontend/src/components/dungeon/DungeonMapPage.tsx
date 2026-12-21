@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { dungeonMapsApi, mapAreasApi } from "@/api/maps";
+import { dungeonMapsApi, mapAreasApi, mapDoorsApi } from "@/api/maps";
 import { get, post } from "@/api/client";
 import { DungeonGrid } from "./DungeonGrid";
 import { TileRoller } from "./TileRoller";
@@ -462,15 +462,17 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     persist: (v: T | null) => void;
     logMessage: (result: T) => string;
     fallbackError: string;
+    /** Runs after a successful lookup (e.g. to record the result on the tile). */
+    onResult?: (result: T) => void;
   }) {
     const {
-      roll,
       endpoint,
       setFetching,
       setError,
       persist,
       logMessage,
       fallbackError,
+      onResult,
     } = opts;
     setFetching(true);
     setError(null);
@@ -479,6 +481,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       const result = await get<T>(endpoint);
       persist(result);
       addDungeonRollToActionLog(adventurerId, logMessage(result), "info");
+      onResult?.(result);
     } catch (err: unknown) {
       const apiErr = err as { message?: string; detail?: string };
       const msg = apiErr.detail ?? apiErr.message ?? fallbackError;
@@ -488,6 +491,71 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       setFetching(false);
     }
   }
+
+  /** Short label for a Find result, used in the tile's Search Results field. */
+  function findLabel(details: string): string {
+    const d = details.toLowerCase();
+    const rules: Array<[string, string]> = [
+      ["trap is triggered", "Trap"],
+      ["monster is hiding", "Monster (Surprise)"],
+      ["poison track", "Poison"],
+      ["disease track", "Disease"],
+      ["damage track", "Damaged Item"],
+      ["belt check", "Fall (Belt Check)"],
+      ["nothing of any real value", "Nothing"],
+      ["table i - items", "Item"],
+      ["tomb", "Tomb"],
+      ["magic scroll", "Scroll"],
+      ["table n - needed", "Needed"],
+      ["table w - weapons", "Weapon"],
+      ["torn page", "Spell Page"],
+      ["lever", "Lever"],
+      ["table a - armor", "Armor"],
+      ["secret tunnel", "Secret Tunnel"],
+      ["spell book", "Spell Book"],
+      ["treasure a", "Treasure A"],
+      ["treasure b", "Treasure B"],
+      ["treasure c", "Treasure C"],
+    ];
+    return rules.find(([k]) => d.includes(k))?.[1] ?? "Find";
+  }
+
+  /** Tile whose information is shown on the left (falls back to current location). */
+  const targetArea = selectedArea ?? currentLocationArea;
+
+  /** Writes a roll result into the Tile information of the targeted area. */
+  const applyToArea = (body: Parameters<typeof mapAreasApi.update>[2]) => {
+    if (!targetArea || !activeMapId) return;
+    mapAreasApi
+      .update(activeMapId, targetArea.id, body)
+      .then(() =>
+        queryClient.invalidateQueries({ queryKey: ["dungeon-map", activeMapId] }),
+      )
+      .catch(() => {});
+  };
+
+  /** Adds a roll result beneath any entries already on the tile (one entry per line). */
+  const appendRef = (
+    field: "encounter_ref" | "feature_ref" | "find_ref",
+    entry: string,
+    extra: Parameters<typeof mapAreasApi.update>[2] = {},
+  ) => {
+    const existing = targetArea?.[field];
+    applyToArea({ ...extra, [field]: existing ? `${existing}\n${entry}` : entry });
+  };
+
+  /** Puts a rolled door code on the tile's door, when exactly one is still unassigned. */
+  const applyDoorToArea = (code: string) => {
+    if (!targetArea || !activeMapId) return;
+    const open = targetArea.doors.filter((d) => !d.door_ref);
+    if (open.length !== 1) return;
+    mapDoorsApi
+      .update(activeMapId, targetArea.id, open[0].id, { door_ref: code })
+      .then(() =>
+        queryClient.invalidateQueries({ queryKey: ["dungeon-map", activeMapId] }),
+      )
+      .catch(() => {});
+  };
 
   const handleGetDoor = () => {
     const roll = effectiveD100Roll ?? lastD100Roll;
@@ -500,6 +568,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       persist: persistDoorResult,
       logMessage: (d) => `Door: ${d.code} — ${d.description} (roll ${roll})`,
       fallbackError: "Failed to fetch door",
+      onResult: (d) => applyDoorToArea(d.code),
     });
   };
 
@@ -516,6 +585,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       logMessage: (r) =>
         `Find: ${r.details} (roll ${roll}${findModifier !== 0 ? ` + ${findModifier} = ${modifiedRoll}` : ""})`,
       fallbackError: "Failed to fetch find result",
+      onResult: (r) =>
+        appendRef("find_ref", `F${modifiedRoll} ${findLabel(r.details)}`),
     });
   };
 
@@ -552,6 +623,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         return `Encounter: ${r.monster_name} (roll ${roll}${modStr})`;
       },
       fallbackError: "Failed to fetch encounter",
+      onResult: (r) =>
+        appendRef("encounter_ref", `E${adjustedRoll} ${r.monster_name}`, {
+          encounter_escaped: false,
+        }),
     });
   };
 
@@ -566,6 +641,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       persist: persistGeographicResult,
       logMessage: (r) => `Geographic: ${r.name} (roll ${roll})`,
       fallbackError: "Failed to fetch geographic result",
+      onResult: (r) =>
+        appendRef("feature_ref", `G${roll} ${r.name}`, { feature_used: false }),
     });
   };
 

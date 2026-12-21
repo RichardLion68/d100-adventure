@@ -98,6 +98,68 @@ function getTestCharacteristic(
   }
 }
 
+/**
+ * A list of text entries stored in one string column, one entry per line.
+ * Rolls append new entries; each can be edited or removed here.
+ */
+const RefList: React.FC<{
+  value: string | null;
+  placeholder: string;
+  onSave: (value: string | null) => void;
+}> = ({ value, placeholder, onSave }) => {
+  const toEntries = (v: string | null) => {
+    const lines = (v ?? "").split("\n").filter((l) => l.trim() !== "");
+    return lines.length > 0 ? lines : [""];
+  };
+  const [entries, setEntries] = useState<string[]>(() => toEntries(value));
+
+  // Pick up entries added by a roll (or saved elsewhere).
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setEntries(toEntries(value));
+  }
+
+  const save = (next: string[]) => {
+    const kept = next.map((e) => e.trim()).filter((e) => e !== "");
+    onSave(kept.length > 0 ? kept.join("\n") : null);
+  };
+
+  return (
+    <>
+      {entries.map((entry, i) => (
+        <div className="area-input-row" key={i} style={i > 0 ? { marginTop: 4 } : undefined}>
+          <input
+            type="text"
+            placeholder={placeholder}
+            value={entry}
+            onChange={(e) =>
+              setEntries(entries.map((x, j) => (j === i ? e.target.value : x)))
+            }
+          />
+          <button onClick={() => save(entries)}>Save</button>
+          {entries.length > 1 && (
+            <button
+              title="Remove this entry"
+              onClick={() => save(entries.filter((_, j) => j !== i))}
+            >
+              ×
+            </button>
+          )}
+        </div>
+      ))}
+      {entries[entries.length - 1].trim() !== "" && (
+        <button
+          className="area-add-entry"
+          onClick={() => setEntries([...entries, ""])}
+        >
+          + Add another
+        </button>
+      )}
+    </>
+  );
+};
+
 interface AreaDetailPanelProps {
   area: MapArea;
   mapId: number;
@@ -131,9 +193,6 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   const [prevAreaId, setPrevAreaId] = useState(area.id);
   const [showTilePreview, setShowTilePreview] = useState(false);
   const [notes, setNotes] = useState(area.notes ?? "");
-  const [encounterRef, setEncounterRef] = useState(area.encounter_ref ?? "");
-  const [featureRef, setFeatureRef] = useState(area.feature_ref ?? "");
-  const [findRef, setFindRef] = useState(area.find_ref ?? "");
   const [doorRef, setDoorRef] = useState("");
 
   // Inline door check state
@@ -216,9 +275,6 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   if (area.id !== prevAreaId) {
     setPrevAreaId(area.id);
     setNotes(area.notes ?? "");
-    setEncounterRef(area.encounter_ref ?? "");
-    setFeatureRef(area.feature_ref ?? "");
-    setFindRef(area.find_ref ?? "");
     setActiveDoorCheck(null);
     setCheckResult(null);
     setCheckError(null);
@@ -774,21 +830,12 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
 
         <div className="area-section">
           <div className="area-section-label">Encounter</div>
-          <div className="area-input-row">
-            <input
-              type="text"
-              placeholder="e.g. E58 Imps"
-              value={encounterRef}
-              onChange={(e) => setEncounterRef(e.target.value)}
-            />
-            <button
-              onClick={() =>
-                updateMutation.mutate({ encounter_ref: encounterRef || null })
-              }
-            >
-              Save
-            </button>
-          </div>
+          <RefList
+            key={area.id}
+            value={area.encounter_ref}
+            placeholder="e.g. E58 Imps"
+            onSave={(v) => updateMutation.mutate({ encounter_ref: v })}
+          />
           {area.encounter_ref && (
             <label className="area-checkbox">
               <input
@@ -805,21 +852,12 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
 
         <div className="area-section">
           <div className="area-section-label">Geographic Feature</div>
-          <div className="area-input-row">
-            <input
-              type="text"
-              placeholder="e.g. G78 Shrine"
-              value={featureRef}
-              onChange={(e) => setFeatureRef(e.target.value)}
-            />
-            <button
-              onClick={() =>
-                updateMutation.mutate({ feature_ref: featureRef || null })
-              }
-            >
-              Save
-            </button>
-          </div>
+          <RefList
+            key={area.id}
+            value={area.feature_ref}
+            placeholder="e.g. G78 Shrine"
+            onSave={(v) => updateMutation.mutate({ feature_ref: v })}
+          />
           {area.feature_ref && (
             <label className="area-checkbox">
               <input
@@ -835,21 +873,12 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
         </div>
         <div className="area-section">
           <div className="area-section-label">Search Results</div>
-          <div className="area-input-row">
-            <input
-              type="text"
-              placeholder="e.g. F49 Scroll"
-              value={findRef}
-              onChange={(e) => setFindRef(e.target.value)}
-            />
-            <button
-              onClick={() =>
-                updateMutation.mutate({ find_ref: findRef || null })
-              }
-            >
-              Save
-            </button>
-          </div>
+          <RefList
+            key={area.id}
+            value={area.find_ref}
+            placeholder="e.g. F49 Scroll"
+            onSave={(v) => updateMutation.mutate({ find_ref: v })}
+          />
         </div>
 
         <div className="area-section">

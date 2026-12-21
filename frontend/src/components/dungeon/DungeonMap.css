@@ -2164,3 +2164,18 @@
   z-index: 5;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
 }
+
+.area-add-entry {
+  margin-top: 4px;
+  background: none;
+  border: 1px dashed #3b4f6b;
+  border-radius: 4px;
+  color: #94a3b8;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.area-add-entry:hover {
+  color: #e2e8f0;
+  border-color: #64748b;
+}
