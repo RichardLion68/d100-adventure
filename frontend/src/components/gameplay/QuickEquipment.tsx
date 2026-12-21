@@ -127,6 +127,8 @@ export const QuickEquipment: React.FC<QuickEquipmentProps> = ({
           payload.damage_tracks = item.damage_tracks;
         }
 
+        const mods = (item as { mods?: unknown }).mods;
+        if (mods) payload.mods = mods;
         await post(`/adventurers/${adventurer.id}/equip`, payload);
 
         // Remove from backpack if dragged from there

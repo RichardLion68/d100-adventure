@@ -5,6 +5,7 @@
 import { HttpError } from "../http";
 import { router } from "../router";
 import { ref, table, type Row } from "../store";
+import { modName, readMods } from "../gearMods";
 
 const HIT_LOCATION_SLOT_MAP: Record<number, string> = {
   6: "Main Hand",
@@ -78,10 +79,10 @@ function applyHitLocationDamage(adventurerId: string, d10Roll: number, damageAmo
   if (!itemName || itemName === "Unknown Item") {
     if (equippedItem.weapon_template_id) {
       const weapon = ref("weapons").get(equippedItem.weapon_template_id);
-      if (weapon) itemName = weapon.name;
+      if (weapon) itemName = modName(weapon.name, readMods(equippedItem.mods));
     } else if (equippedItem.armor_template_id) {
       const armor = ref("armor").get(equippedItem.armor_template_id);
-      if (armor) itemName = armor.name;
+      if (armor) itemName = modName(armor.name, readMods(equippedItem.mods));
     }
   }
 

@@ -405,9 +405,13 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
     adventurer.armor_feet,
   ] as (Armor | undefined)[];
 
-  const totalDef = equippedItems.reduce((sum, item) => {
-    return item?.as_type === "armor" ? sum + item.as_value : sum;
-  }, 0);
+  const totalDef = Number(
+    equippedItems
+      .reduce((sum, item) => {
+        return item?.as_type === "armor" ? sum + item.as_value : sum;
+      }, 0)
+      .toFixed(1),
+  );
 
   const totalShield = equippedItems.reduce((sum, item) => {
     return item?.as_type === "shield" ? sum + item.as_value : sum;

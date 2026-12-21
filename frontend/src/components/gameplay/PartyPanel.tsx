@@ -212,9 +212,13 @@ export const PartyPanel: React.FC<PartyPanelProps> = ({ adventurer }) => {
     adventurer.armor_feet,
   ];
 
-  const totalDef = equippedSlots.reduce((sum, item) => {
-    return item?.as_type === "armor" ? sum + (item.as_value ?? 0) : sum;
-  }, 0);
+  const totalDef = Number(
+    equippedSlots
+      .reduce((sum, item) => {
+        return item?.as_type === "armor" ? sum + (item.as_value ?? 0) : sum;
+      }, 0)
+      .toFixed(1),
+  );
 
   const totalShield = equippedSlots.reduce((sum, item) => {
     return item?.as_type === "shield" ? sum + (item.as_value ?? 0) : sum;

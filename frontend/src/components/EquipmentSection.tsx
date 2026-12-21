@@ -26,6 +26,8 @@ export interface Armor {
   gold_cost: number;
   fix_cost: number;
   hands?: "one" | "two";
+  mods?: unknown;
+  mods_text?: string;
 }
 
 interface DragItem {
@@ -227,6 +229,8 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
         if (item._backpackSlot) {
           payload.backpack_slot = item._backpackSlot;
         }
+        const mods = (item as { mods?: unknown }).mods;
+        if (mods) payload.mods = mods;
 
         const adventurerId = adventurer.id;
         await post(`/adventurers/${adventurerId}/equip`, payload);
@@ -442,6 +446,11 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                   }}
                 >
                   {armor.name}
+                  {armor.mods_text && (
+                    <div style={{ fontSize: "0.7rem", color: "var(--gold)", fontWeight: 700 }}>
+                      {armor.mods_text}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div

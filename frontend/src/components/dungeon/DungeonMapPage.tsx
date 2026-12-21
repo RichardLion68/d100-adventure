@@ -45,6 +45,30 @@ interface DoorResult {
   }>;
 }
 
+/** Progress through a Treasure Trove geographic result (rolls 98–100). */
+interface TroveState {
+  /** Geographic table row id this progress belongs to. */
+  resultId: number;
+  d100: number | null;
+  gold: number | null;
+  /** Chosen option, e.g. "C:1" (table letter : number of rolls). */
+  option: string | null;
+  used: number;
+}
+
+/** Reads "multiply by N" and the "Table TC once, or Table TB twice…" options from the entry text. */
+const parseTrove = (details: string) => {
+  const mult = parseInt(details.match(/by\s+(\d+)\s+to\s+discover/i)?.[1] ?? "", 10);
+  const words: Record<string, number> = { once: 1, twice: 2, "three times": 3 };
+  const options = [...details.matchAll(/Table\s+T?([ABC])\s+(once|twice|three times)/gi)].map(
+    (m) => ({
+      letter: m[1].toUpperCase(),
+      count: words[m[2].toLowerCase()],
+    }),
+  );
+  return { mult: isNaN(mult) ? null : mult, options };
+};
+
 interface GeographicResult {
   id: number;
   name: string;
@@ -237,6 +261,12 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     useState<GeographicResult | null>(() =>
       readLocalStorage(geographicResultKey, null),
     );
+
+  const troveKey = dungeonStorageKey("treasureTrove", adventurerId);
+  const [trove, setTrove] = useState<TroveState | null>(() =>
+    readLocalStorage(troveKey, null),
+  );
+  const persistTrove = makeLocalStorageSetter(troveKey, setTrove);
 
   // Setters that keep localStorage in sync
   const persistDoorResult = makeLocalStorageSetter(
@@ -689,9 +719,55 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       persist: persistGeographicResult,
       logMessage: (r) => `Geographic: ${r.name} (roll ${roll})`,
       fallbackError: "Failed to fetch geographic result",
-      onResult: (r) =>
-        appendRef("feature_ref", `G${roll} ${r.name}`, { feature_used: false }),
+      onResult: (r) => {
+        persistTrove(null);
+        appendRef("feature_ref", `G${roll} ${r.name}`, { feature_used: false });
+      },
     });
+  };
+
+  const troveInfo = geographicResult ? parseTrove(geographicResult.details) : null;
+  const isTrove =
+    !!geographicResult &&
+    /treasure trove/i.test(geographicResult.name) &&
+    !!troveInfo?.mult &&
+    troveInfo.options.length > 0;
+  const activeTrove = trove && geographicResult && trove.resultId === geographicResult.id ? trove : null;
+
+  const handleTroveGold = async () => {
+    if (!geographicResult || !troveInfo?.mult || activeTrove?.gold != null) return;
+    const d100 = Math.floor(Math.random() * 100) + 1;
+    const gold = d100 * troveInfo.mult;
+    try {
+      const adv = await get<{ gold: number }>(`/adventurers/${adventurerId}`);
+      await put(`/adventurers/${adventurerId}`, { gold: (adv.gold ?? 0) + gold });
+      addDungeonRollToActionLog(
+        adventurerId,
+        `💰 Treasure Trove: ${d100} × ${troveInfo.mult} = ${gold} gold added to your Adventure Sheet.`,
+        "info",
+      );
+      persistTrove({ resultId: geographicResult.id, d100, gold, option: null, used: 0 });
+      // Mark the Treasure Trove entry on the Dungeon Sheet with a check
+      applyToArea({ feature_used: true });
+      onAdventurerUpdate?.();
+    } catch (err: unknown) {
+      const e = err as { detail?: string; message?: string };
+      setGeographicError(e.detail ?? e.message ?? "Failed to add the Treasure Trove gold");
+    }
+  };
+
+  const handleTroveOption = (option: string) => {
+    if (!activeTrove || activeTrove.option || activeTrove.gold == null) return;
+    persistTrove({ ...activeTrove, option });
+  };
+
+  const handleTroveRoll = async () => {
+    if (!activeTrove?.option) return;
+    const [letter, count] = activeTrove.option.split(":");
+    if (activeTrove.used >= Number(count)) return;
+    const d100 = Math.floor(Math.random() * 100) + 1;
+    persistTrove({ ...activeTrove, used: activeTrove.used + 1 });
+    await handleTableRoll(`treasure_${letter.toLowerCase()}` as TableKind, d100);
   };
 
 
@@ -729,15 +805,213 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   const titleCase = (t: string) =>
     t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-  const handleTableRoll = async (kind: TableKind) => {
-    const roll = effectiveD100Roll ?? lastD100Roll;
+  const rnd100 = () => Math.floor(Math.random() * 100) + 1;
+  const log = (msg: string, type: "info" | "error" = "info") =>
+    addDungeonRollToActionLog(adventurerId, msg, type);
+  // d6 ÷ 2 (rounded up) starting damage tracks for found gear, as on the Game Play page
+  const startingTracks = () => Math.ceil((Math.floor(Math.random() * 6) + 1) / 2);
+
+  interface TreasureRow {
+    treasure_name: string;
+    treasure_description: string;
+    gp_value: number | null;
+    table: string | null;
+    item_type: string | null;
+    apply_to: string | null;
+    modifier: number | null;
+  }
+  interface LegendRow {
+    legends_name: string;
+    gp_value: number;
+    fix_cost: number;
+    adjustment_number: number;
+    adjustment_value: string;
+    special_effect: string | null;
+  }
+  const BONUS_LABEL: Record<string, string> = {
+    damage: "Dmg",
+    defense: "Def",
+    strength: "Str",
+    dexterity: "Dex",
+    intelligence: "Int",
+    health_points: "HP",
+    none: "",
+  };
+
+  const rollSpellName = async () => {
+    const sp = await get<{ spell_name: string; spell_description: string; cost_text: string }>(
+      `/spells/roll/${rnd100()}`,
+    );
+    return { name: titleCase(sp.spell_name), desc: sp.spell_description, cost: sp.cost_text };
+  };
+
+  const addCustomItem = (name: string, gp: number, source: string) =>
+    post(`/adventurers/${adventurerId}/item-backpack/custom`, {
+      name,
+      gold_value: gp,
+      quantity: 1,
+      source_table: source,
+    });
+
+  /** Rolls a base weapon/armor, applies the prefix bonus or Legend, and adds it to the Equipment Backpack. */
+  const rollGear = async (
+    gear: "weapon" | "armor",
+    opts: { prefix?: string; bonus?: number; legendary?: boolean; source: string },
+  ) => {
+    const found = await get<{ id: number; name: string }>(
+      `/${gear === "weapon" ? "weapons" : "armor"}/roll/${rnd100()}`,
+    );
+    const mods: Record<string, unknown> = {};
+    if (opts.prefix) {
+      mods.prefix = opts.prefix;
+      if (gear === "weapon") mods.dmg = opts.bonus ?? 0;
+      else mods.def = opts.bonus ?? 0;
+    }
+    let legendNote = "";
+    if (opts.legendary) {
+      const l = await get<LegendRow>(`/legends/${"roll"}/${rnd100()}`);
+      if (l.special_effect === "spell_imbue") {
+        const spell = await rollSpellName();
+        mods.suffix = spell.name;
+        mods.legend = {
+          name: "",
+          adjustment_number: 0,
+          adjustment_value: "none",
+          gp_value: l.gp_value,
+          fix_cost: l.fix_cost,
+        };
+        legendNote = `imbued with ${spell.name}`;
+      } else {
+        mods.legend = {
+          name: l.legends_name.replace(/^LEGEND/, found.name),
+          adjustment_number: l.adjustment_number,
+          adjustment_value: l.adjustment_value,
+          gp_value: l.gp_value,
+          fix_cost: l.fix_cost,
+        };
+        legendNote = `+${l.adjustment_number} ${BONUS_LABEL[l.adjustment_value] ?? l.adjustment_value}, worth ${l.gp_value} gp`;
+      }
+    }
+    const tracks = startingTracks();
+    const bp = await get<{ slot: number }[]>(`/adventurers/${adventurerId}/equipment-backpack`);
+    const used = new Set(bp.map((b) => b.slot));
+    const slot = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => !used.has(n));
+    if (!slot) {
+      const name = [opts.prefix, found.name].filter(Boolean).join(" ");
+      log(`Your Equipment Backpack is full — ${name} was not added.`, "error");
+      return { name, text: "", added: false, legendNote, tracks };
+    }
+    const created = await post<{ name: string; mods_text: string }>(
+      `/adventurers/${adventurerId}/equipment-backpack`,
+      {
+        slot,
+        [gear === "weapon" ? "weapon_template_id" : "armor_template_id"]: found.id,
+        damage_tracks: tracks,
+        mods: Object.keys(mods).length ? mods : undefined,
+      },
+    );
+    log(
+      `🎒 ${created.name}${created.mods_text ? ` (${created.mods_text})` : ""} added to your Equipment Backpack (slot ${slot}) with ${tracks} damage tracks.`,
+    );
+    return { name: created.name, text: created.mods_text, added: true, legendNote, tracks };
+  };
+
+  /** Resolves one Treasure A/B/C result: awards it and reports any table to roll next. */
+  const processTreasure = async (found: TreasureRow, letter: string) => {
+    const none = { entries: [] as string[], note: "", next: undefined as TableKind | undefined };
+    const gp = found.gp_value ?? 0;
+    const card = (title: string, detail: string) => ({ title, detail: detail || found.treasure_description });
+
+    if (found.table === "treasure_b" || found.table === "treasure_c") {
+      return {
+        ...none,
+        ...card(found.treasure_name, ""),
+        note: `Rolling on ${found.table === "treasure_b" ? "Treasure B" : "Treasure C"}…`,
+        next: found.table as TableKind,
+      };
+    }
+
+    if (found.table === "armor" || found.table === "weapon") {
+      const legendary = found.apply_to === "legends";
+      const prefix = legendary ? undefined : found.treasure_name.split(" ")[0];
+      const g = await rollGear(found.table, {
+        prefix,
+        bonus: found.modifier ?? 0,
+        legendary,
+        source: `Treasure ${letter}`,
+      });
+      const detail = legendary ? g.legendNote : g.text;
+      return {
+        ...none,
+        entries: [`↳ ${g.name}${g.text ? ` (${g.text})` : ""}`],
+        ...card(g.name, detail),
+        note: g.added ? "Added to your Equipment Backpack." : "Equipment Backpack is full.",
+      };
+    }
+
+    if (found.table === "spells") {
+      const twice = /twice/i.test(found.treasure_description);
+      const spells = [await rollSpellName()];
+      if (twice) spells.push(await rollSpellName());
+      const isBook = /book/i.test(found.treasure_name);
+      const itemName = isBook
+        ? `Spell Book: ${spells.map((x) => x.name).join(", ")}`
+        : `Scroll of ${spells[0].name}`;
+      await addCustomItem(itemName, isBook ? 0 : 200, `Treasure ${letter}`);
+      log(`🎒 ${itemName} added to your Item Backpack.`);
+      return {
+        ...none,
+        entries: [`↳ ${itemName}`],
+        ...card(itemName, spells.map((x) => `${x.name}: ${x.desc} (Cost: ${x.cost})`).join(" · ")),
+        note: "Added to your Item Backpack.",
+      };
+    }
+
+    if (found.item_type === "ring" || found.item_type === "necklace") {
+      const base = found.item_type === "ring" ? "Ring" : "Necklace";
+      const l = await get<LegendRow>(`/legends/roll/${rnd100()}`);
+      let name: string;
+      let detail: string;
+      if (l.special_effect === "spell_imbue") {
+        const spell = await rollSpellName();
+        name = `${base} of ${spell.name}`;
+        detail = `Imbued with ${spell.name}: ${spell.desc} (Cost: ${spell.cost})`;
+      } else {
+        const bonus = `+${l.adjustment_number} ${BONUS_LABEL[l.adjustment_value] ?? l.adjustment_value}`;
+        name = `${l.legends_name.replace(/^LEGEND/, base)} (${bonus})`;
+        detail = `${bonus} — worth ${l.gp_value} gp`;
+      }
+      await addCustomItem(name, l.gp_value, `Treasure ${letter}`);
+      log(`🎒 ${name} added to your Item Backpack.`);
+      return { ...none, entries: [`↳ ${name}`], ...card(name, detail), note: "Added to your Item Backpack." };
+    }
+
+    if (/pieces/i.test(found.treasure_name)) {
+      const adv = await get<{ gold: number }>(`/adventurers/${adventurerId}`);
+      await put(`/adventurers/${adventurerId}`, { gold: (adv.gold ?? 0) + gp });
+      log(`💰 +${gp} gold added to your Adventure Sheet.`);
+      return { ...none, ...card(found.treasure_name, ""), note: `+${gp} gold.` };
+    }
+
+    const objective = found.item_type === "objective";
+    await addCustomItem(found.treasure_name, gp, `Treasure ${letter}`);
+    log(`🎒 ${found.treasure_name} added to your Item Backpack.`);
+    return {
+      ...none,
+      ...card(found.treasure_name, ""),
+      note: objective
+        ? `Added to your Item Backpack — check your Quest; if it isn't needed, sell it for ${gp} gp.`
+        : "Added to your Item Backpack.",
+    };
+  };
+
+  const handleTableRoll = async (kind: TableKind, rollOverride?: number) => {
+    const roll = rollOverride ?? effectiveD100Roll ?? lastD100Roll;
     if (roll === null) return;
-    const modified = Math.min(100, Math.max(1, roll + tableMod));
-    const modStr = tableMod !== 0 ? ` ${tableMod > 0 ? "+" : ""}${tableMod} = ${modified}` : "";
-    const log = (msg: string, type: "info" | "error" = "info") =>
-      addDungeonRollToActionLog(adventurerId, msg, type);
-    // d6 ÷ 2 (rounded up) starting damage tracks for found gear, as on the Game Play page
-    const startingTracks = () => Math.ceil((Math.floor(Math.random() * 6) + 1) / 2);
+    // A Treasure Trove supplies its own rolls, so the Find modifier doesn't apply.
+    const mod = rollOverride !== undefined ? 0 : tableMod;
+    const modified = Math.min(100, Math.max(1, roll + mod));
+    const modStr = mod !== 0 ? ` ${mod > 0 ? "+" : ""}${mod} = ${modified}` : "";
 
     setIsFetchingTable(true);
     setTableError(null);
@@ -897,51 +1171,34 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           });
         }
       } else {
-        const letter = kind.slice(-1).toUpperCase();
-        const found = await get<{
-          treasure_name: string;
-          treasure_description: string;
-          gp_value: number | null;
-          table: string | null;
-          item_type: string | null;
-        }>(`/${kind}/roll/${modified}`);
-        appendRef("find_ref", `T${letter}${modified} ${found.treasure_name}`);
-        log(`Treasure ${letter}: ${found.treasure_name} (roll ${roll}${modStr})`);
-        const gp = found.gp_value ?? 0;
-        if (found.table) {
-          // Chains to another table — the player rolls it next.
-          const next: Record<string, string> = {
-            armor: "Armor",
-            weapon: "Weapons",
-            spells: "Spells",
-            legends: "Legends",
-            treasure_b: "Treasure B",
-            treasure_c: "Treasure C",
-          };
-          setTableResult({
-            title: found.treasure_name,
-            detail: found.treasure_description,
-            note: `Now roll on the ${next[found.table] ?? found.table} table.`,
-          });
-        } else if (/pieces/i.test(found.treasure_name)) {
-          const adv = await get<{ gold: number }>(`/adventurers/${adventurerId}`);
-          await put(`/adventurers/${adventurerId}`, { gold: (adv.gold ?? 0) + gp });
-          log(`💰 +${gp} gold added to your Adventure Sheet.`);
-          setTableResult({ title: found.treasure_name, detail: found.treasure_description, note: `+${gp} gold.` });
-        } else {
-          await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
-            name: found.treasure_name,
-            gold_value: gp,
-            quantity: 1,
-            source_table: `Treasure ${letter}`,
-          });
-          log(`🎒 ${found.treasure_name} added to your Item Backpack.`);
-          setTableResult({
-            title: found.treasure_name,
-            detail: found.treasure_description,
-            note: "Added to your Item Backpack.",
-          });
+        // Treasure A / B / C — follow-up rolls (gear, spells, legends, next table) are made here
+        // with their own d100s, so the whole chain lands in the tile's Search Results at once.
+        const entries: string[] = [];
+        const notes: string[] = [];
+        let card = { title: "", detail: "", note: "" };
+        let nextKind: TableKind = kind;
+        let nextRoll = modified;
+        let first = true;
+        for (let hops = 0; hops < 4; hops++) {
+          const letter = nextKind.slice(-1).toUpperCase();
+          const found = await get<TreasureRow>(`/${nextKind}/roll/${nextRoll}`);
+          entries.push(`T${letter}${nextRoll} ${found.treasure_name}`);
+          log(`Treasure ${letter}: ${found.treasure_name} (roll ${first ? roll : nextRoll}${first ? modStr : ""})`);
+          first = false;
+          const res = await processTreasure(found, letter);
+          entries.push(...res.entries);
+          if (res.note) notes.push(res.note);
+          card = { title: res.title, detail: res.detail, note: notes.join(" ") };
+          if (!res.next) break;
+          nextKind = res.next;
+          nextRoll = rnd100();
         }
+        appendRef("find_ref", entries.join("\n"));
+        setTableResult({
+          title: card.title,
+          detail: card.detail,
+          note: card.note || undefined,
+        });
       }
       onAdventurerUpdate?.();
     } catch (err: unknown) {
@@ -1571,6 +1828,61 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 <div className="door-result-desc">
                   {geographicResult.details}
                 </div>
+              </div>
+            )}
+            {isTrove && geographicResult && troveInfo?.mult && (
+              <div className="door-result-card">
+                <div className="door-result-code">💰 Treasure Trove</div>
+                <button
+                  className="game-button door-lookup-btn"
+                  onClick={handleTroveGold}
+                  disabled={activeTrove?.gold != null}
+                >
+                  {activeTrove?.gold != null
+                    ? `Gold: ${activeTrove.d100} × ${troveInfo.mult} = ${activeTrove.gold} gp ✔`
+                    : `Roll 1d100 × ${troveInfo.mult} for gold`}
+                </button>
+                {activeTrove?.gold != null && (
+                  <>
+                    <div className="door-result-desc">
+                      {activeTrove.option
+                        ? "Treasure chosen:"
+                        : "Choose one treasure option:"}
+                    </div>
+                    {troveInfo.options.map((o) => {
+                      const val = `${o.letter}:${o.count}`;
+                      const label = `Table T${o.letter} × ${o.count}`;
+                      return (
+                        <button
+                          key={val}
+                          className="game-button door-lookup-btn"
+                          onClick={() => handleTroveOption(val)}
+                          disabled={!!activeTrove.option}
+                          style={
+                            activeTrove.option === val ? { outline: "2px solid #fbbf24" } : undefined
+                          }
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                    {activeTrove.option && (
+                      <>
+                        <button
+                          className="game-button door-lookup-btn"
+                          onClick={handleTroveRoll}
+                          disabled={
+                            isFetchingTable ||
+                            activeTrove.used >= Number(activeTrove.option.split(":")[1])
+                          }
+                        >
+                          Roll Table T{activeTrove.option.split(":")[0]} (
+                          {activeTrove.used} of {activeTrove.option.split(":")[1]} rolled)
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
               </div>
             )}
 

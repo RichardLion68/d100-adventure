@@ -11,6 +11,8 @@ export interface EquipmentBackpackItem {
   weapon_template_id?: number;
   damage_modifier: number;
   as_value: number;
+  mods?: unknown;
+  mods_text?: string;
   gold_cost: number;
   fix_cost: number;
   damage_tracks: number;
@@ -111,6 +113,7 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
       } else {
         body.armor_template_id = data.id;
       }
+      if (data.mods) body.mods = data.mods;
       await post(`/adventurers/${adventurerId}/equipment-backpack`, body);
 
       if (data._equippedSlot) {
@@ -304,6 +307,18 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
                     }}
                   >
                     {item ? item.name : showDrop ? "Drop here" : "— empty —"}
+                    {item?.mods_text && (
+                      <span
+                        style={{
+                          marginLeft: "6px",
+                          fontSize: "0.65rem",
+                          color: "var(--gold)",
+                          fontWeight: 700,
+                        }}
+                      >
+                        ({item.mods_text})
+                      </span>
+                    )}
                     {showSwap && (
                       <span
                         style={{

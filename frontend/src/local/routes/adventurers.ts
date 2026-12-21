@@ -5,6 +5,7 @@
 import { HttpError, type Ctx } from "../http";
 import { router } from "../router";
 import { heroPaths, now, ref, table, uuid, type Row } from "../store";
+import { modCosts, modDef, modDmg, modName, modText, readMods } from "../gearMods";
 
 // --- Enums ------------------------------------------------------------------
 
@@ -236,17 +237,19 @@ function getEquipmentBackpackResponse(adventurerId: string): Row[] {
     if (item.armor_template_id) {
       const t = ref("armor").get(item.armor_template_id);
       if (t) {
+        const mods = readMods(item.mods);
         result.push({
           id: item.id,
           slot: item.slot,
-          name: t.name,
+          name: modName(t.name, mods),
           item_category: t.as_type,
           armor_template_id: t.id,
           weapon_template_id: null,
           damage_modifier: 0,
-          as_value: t.as_value,
-          gold_cost: t.gold_cost,
-          fix_cost: t.fix_cost,
+          as_value: modDef(t.as_value, mods),
+          ...modCosts(t, mods),
+          mods: mods ?? null,
+          mods_text: modText(mods),
           damage_tracks: item.damage_tracks || 0,
           armor_slot: t.slot ?? null,
         });
@@ -254,17 +257,19 @@ function getEquipmentBackpackResponse(adventurerId: string): Row[] {
     } else if (item.weapon_template_id) {
       const t = ref("weapons").get(item.weapon_template_id);
       if (t) {
+        const mods = readMods(item.mods);
         result.push({
           id: item.id,
           slot: item.slot,
-          name: t.name,
+          name: modName(t.name, mods),
           item_category: "weapon",
           armor_template_id: null,
           weapon_template_id: t.id,
-          damage_modifier: t.damage_modifier,
+          damage_modifier: modDmg(t.damage_modifier, mods),
           as_value: 0,
-          gold_cost: t.gold_cost,
-          fix_cost: t.fix_cost,
+          ...modCosts(t, mods),
+          mods: mods ?? null,
+          mods_text: modText(mods),
           damage_tracks: item.damage_tracks || 0,
           armor_slot: "Weapon",
         });
@@ -318,15 +323,17 @@ function getEquippedItemResponse(equippedItemId: string | null | undefined): Row
   if (equipped.armor_template_id) {
     const armor = ref("armor").get(equipped.armor_template_id);
     if (armor) {
+      const mods = readMods(equipped.mods);
       return {
         id: armor.id,
-        name: armor.name,
+        name: modName(armor.name, mods),
         description: armor.description,
         slot: armor.slot,
         as_type: armor.as_type,
-        as_value: armor.as_value,
-        gold_cost: armor.gold_cost,
-        fix_cost: armor.fix_cost,
+        as_value: modDef(armor.as_value, mods),
+        ...modCosts(armor, mods),
+        mods: mods ?? null,
+        mods_text: modText(mods),
         damage_tracks: equipped.damage_tracks ?? null,
       };
     }
@@ -334,16 +341,18 @@ function getEquippedItemResponse(equippedItemId: string | null | undefined): Row
   if (equipped.weapon_template_id) {
     const weapon = ref("weapons").get(equipped.weapon_template_id);
     if (weapon) {
+      const mods = readMods(equipped.mods);
       return {
         id: weapon.id,
-        name: weapon.name,
+        name: modName(weapon.name, mods),
         description: weapon.description,
         slot: "Main Hand",
         as_type: "weapon",
-        as_value: weapon.damage_modifier,
+        as_value: modDmg(weapon.damage_modifier, mods),
         combat_type: weapon.combat_type ?? null,
-        gold_cost: weapon.gold_cost,
-        fix_cost: weapon.fix_cost,
+        ...modCosts(weapon, mods),
+        mods: mods ?? null,
+        mods_text: modText(mods),
         damage_tracks: equipped.damage_tracks ?? null,
       };
     }
@@ -795,6 +804,15 @@ r.post("{adventurer_id}/equip", ({ params, body }) => {
 
   const adventurer = findAdventurer(params.adventurer_id);
   const adventurerId = adventurer.id as string;
+  // Bonuses (Greater / Legend...) travel with the item: from the backpack row, or from the request.
+  const bpRow =
+    backpackSlot !== null
+      ? table("equipment_backpack_items").find(
+          (b) => b.adventurer_id === adventurerId && b.slot === backpackSlot,
+        )
+      : undefined;
+  const incomingMods =
+    bpRow?.mods ?? (o.mods && typeof o.mods === "object" ? (o.mods as Row) : null);
 
   if (!ARMOR_SLOTS.includes(slot)) throw new HttpError(400, `Invalid slot: ${slot}`);
   const slotField = SLOT_FIELD[slot];
@@ -818,6 +836,7 @@ r.post("{adventurer_id}/equip", ({ params, body }) => {
       armor_template_id: armor.id,
       slot,
       damage_tracks: damageTracksIn || 0,
+      mods: incomingMods,
     });
   } else if (weaponId !== null) {
     const weapon = ref("weapons").get(weaponId);
@@ -835,6 +854,7 @@ r.post("{adventurer_id}/equip", ({ params, body }) => {
       weapon_template_id: weapon.id,
       slot,
       damage_tracks: damageTracksIn || 0,
+      mods: incomingMods,
     });
   } else {
     throw new HttpError(400, "Must provide armor_id or weapon_id");
@@ -903,6 +923,7 @@ r.post("{adventurer_id}/change-equipped-items", ({ params, body }) => {
       armor_template_id: equipped.armor_template_id ?? null,
       weapon_template_id: equipped.weapon_template_id ?? null,
       damage_tracks: equipped.damage_tracks || 0,
+      mods: equipped.mods ?? null,
       created_at: now(),
     });
     adventurer[slotField] = null;
@@ -963,6 +984,7 @@ r.post("{adventurer_id}/change-equipped-items", ({ params, body }) => {
         armor_template_id: armor.id,
         slot,
         damage_tracks: incomingEq.damage_tracks || 0,
+        mods: incomingEq.mods ?? null,
       });
     } else {
       const weapon = ref("weapons").get(incomingEq.weapon_template_id);
@@ -978,6 +1000,7 @@ r.post("{adventurer_id}/change-equipped-items", ({ params, body }) => {
         weapon_template_id: weapon.id,
         slot,
         damage_tracks: incomingEq.damage_tracks || 0,
+        mods: incomingEq.mods ?? null,
       });
     }
     adventurer[slotField] = equipped.id;
@@ -1017,10 +1040,16 @@ r.delete("{adventurer_id}/equipment/{slot}", ({ params }) => {
   let goldValue = 0;
   if (equipped.armor_template_id) {
     const armor = ref("armor").get(equipped.armor_template_id);
-    if (armor) goldValue = Math.max(0, armor.gold_cost - damageTracks * armor.fix_cost);
+    if (armor) {
+      const c = modCosts(armor, readMods(equipped.mods));
+      goldValue = Math.max(0, c.gold_cost - damageTracks * c.fix_cost);
+    }
   } else if (equipped.weapon_template_id) {
     const weapon = ref("weapons").get(equipped.weapon_template_id);
-    if (weapon) goldValue = Math.max(0, weapon.gold_cost - damageTracks * weapon.fix_cost);
+    if (weapon) {
+      const c = modCosts(weapon, readMods(equipped.mods));
+      goldValue = Math.max(0, c.gold_cost - damageTracks * c.fix_cost);
+    }
   }
 
   adventurer[slotField] = null;
@@ -1040,10 +1069,10 @@ r.post("{adventurer_id}/equipment/{slot}/repair", ({ params, body }) => {
   let fixCost = 0;
   if (equipped.armor_template_id) {
     const armor = ref("armor").get(equipped.armor_template_id);
-    if (armor) fixCost = armor.fix_cost;
+    if (armor) fixCost = modCosts(armor, readMods(equipped.mods)).fix_cost;
   } else if (equipped.weapon_template_id) {
     const weapon = ref("weapons").get(equipped.weapon_template_id);
-    if (weapon) fixCost = weapon.fix_cost;
+    if (weapon) fixCost = modCosts(weapon, readMods(equipped.mods)).fix_cost;
   }
 
   adventurer.gold -= fixCost * pips;

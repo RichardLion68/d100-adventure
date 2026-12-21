@@ -2,6 +2,7 @@
 import { HttpError } from "../http";
 import { router } from "../router";
 import { now, ref, table, uuid, type Row } from "../store";
+import { modCosts, modDef, modDmg, modName, modText, readMods } from "../gearMods";
 
 // --- Pydantic-style request validation ---------------------------------------
 
@@ -36,17 +37,19 @@ function buildResponse(item: Row): Row {
   if (item.armor_template_id) {
     const t = ref("armor").get(item.armor_template_id);
     if (t) {
+      const mods = readMods(item.mods);
       return {
         id: item.id,
         slot: item.slot,
-        name: t.name,
+        name: modName(t.name, mods),
         item_category: t.as_type,
         armor_template_id: t.id,
         weapon_template_id: null,
         damage_modifier: 0,
-        as_value: t.as_value,
-        gold_cost: t.gold_cost,
-        fix_cost: t.fix_cost,
+        as_value: modDef(t.as_value, mods),
+        ...modCosts(t, mods),
+        mods: mods ?? null,
+        mods_text: modText(mods),
         damage_tracks: item.damage_tracks || 0,
         armor_slot: t.slot ?? null,
       };
@@ -54,17 +57,19 @@ function buildResponse(item: Row): Row {
   } else if (item.weapon_template_id) {
     const t = ref("weapons").get(item.weapon_template_id);
     if (t) {
+      const mods = readMods(item.mods);
       return {
         id: item.id,
         slot: item.slot,
-        name: t.name,
+        name: modName(t.name, mods),
         item_category: "weapon",
         armor_template_id: null,
         weapon_template_id: t.id,
-        damage_modifier: t.damage_modifier,
+        damage_modifier: modDmg(t.damage_modifier, mods),
         as_value: 0,
-        gold_cost: t.gold_cost,
-        fix_cost: t.fix_cost,
+        ...modCosts(t, mods),
+        mods: mods ?? null,
+        mods_text: modText(mods),
         damage_tracks: item.damage_tracks || 0,
         armor_slot: "Weapon",
       };
@@ -117,6 +122,7 @@ r.post("{adventurer_id}/equipment-backpack", ({ params, body }) => {
     armor_template_id: armorId,
     weapon_template_id: weaponId,
     damage_tracks: damageTracks || 0,
+    mods: b.mods && typeof b.mods === "object" ? b.mods : null,
     created_at: now(),
   });
   return buildResponse(created);
@@ -165,10 +171,16 @@ r.post("{adventurer_id}/equipment-backpack/{slot:int}/sell", ({ params }) => {
   let goldEarned = 0;
   if (item.armor_template_id) {
     const t = ref("armor").get(item.armor_template_id);
-    if (t) goldEarned = Math.max(0, t.gold_cost - damageTracks * t.fix_cost);
+    if (t) {
+      const c = modCosts(t, readMods(item.mods));
+      goldEarned = Math.max(0, c.gold_cost - damageTracks * c.fix_cost);
+    }
   } else if (item.weapon_template_id) {
     const t = ref("weapons").get(item.weapon_template_id);
-    if (t) goldEarned = Math.max(0, t.gold_cost - damageTracks * t.fix_cost);
+    if (t) {
+      const c = modCosts(t, readMods(item.mods));
+      goldEarned = Math.max(0, c.gold_cost - damageTracks * c.fix_cost);
+    }
   }
 
   items().delete(item.id);

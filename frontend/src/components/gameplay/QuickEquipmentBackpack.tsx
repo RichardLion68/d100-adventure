@@ -8,6 +8,8 @@ interface EquipmentBackpackItem {
   item_category: string;
   damage_modifier: number;
   as_value: number;
+  mods?: unknown;
+  mods_text?: string;
   damage_tracks: number;
   armor_slot?: string;
 }
@@ -120,6 +122,7 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
       if (data.damage_tracks !== undefined) {
         body.damage_tracks = data.damage_tracks;
       }
+      if (data.mods) body.mods = data.mods;
       await post(`/adventurers/${adventurerId}/equipment-backpack`, body);
       if (data._equippedSlot) {
         await del(
@@ -236,6 +239,7 @@ export const QuickEquipmentBackpack: React.FC<QuickEquipmentBackpackProps> = ({
                 }}
               >
                 {item ? item.name : showDrop ? "Drop here" : "—"}
+                {item?.mods_text ? ` (${item.mods_text})` : ""}
                 {showSwap && (
                   <span
                     style={{

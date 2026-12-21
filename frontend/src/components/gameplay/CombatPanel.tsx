@@ -491,7 +491,9 @@ function armorForHit(
   if (!slot || slot === "main_hand" || slot === "off_hand" || deathTouch)
     return 0;
   const item = adv[`armor_${slot}` as const] as ArmorItem | undefined;
-  const a = item && item.as_type === "armor" ? (item.as_value ?? 0) : 0;
+  // Finer/Greater/Superior armour adds fractions of Def (+0.2 …): they count toward the DEF
+  // total, but damage is reduced in whole points.
+  const a = item && item.as_type === "armor" ? Math.floor(item.as_value ?? 0) : 0;
   return Math.max(0, a - penalty);
 }
 
