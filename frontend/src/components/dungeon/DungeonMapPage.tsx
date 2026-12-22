@@ -1511,8 +1511,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                       Reopen
                     </button>
                   ) : confirmComplete ? (
-                    <span className="dungeon-complete-confirm">
-                      Mark complete? You can't explore it again.{" "}
+                    <span
+                      className="dungeon-complete-confirm"
+                      title="Mark complete? A completed dungeon can't be explored again"
+                    >
                       <button
                         className="map-delete-yes"
                         disabled={completeMapMutation.isPending}
@@ -1534,10 +1536,11 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                     </span>
                   ) : (
                     <button
-                      className="game-button"
+                      className="dungeon-complete-btn"
+                      title="Mark this dungeon as complete"
                       onClick={() => setConfirmComplete(true)}
                     >
-                      ✔ Mark Dungeon Complete
+                      ✔ Complete
                     </button>
                   )}
                 </div>

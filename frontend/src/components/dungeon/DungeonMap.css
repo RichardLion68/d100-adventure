@@ -2262,3 +2262,39 @@
   gap: 8px;
   font-size: 12px;
 }
+
+.dungeon-complete-btn {
+  background: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dungeon-complete-btn:hover {
+  background: #334155;
+  color: #fff;
+}
+
+.dungeon-complete-controls,
+.dungeon-complete-confirm {
+  white-space: nowrap;
+}
+
+.dungeon-complete-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+
+.dungeon-complete-controls {
+  min-width: 78px;
+  justify-content: flex-end;
+}
+
+.dungeon-complete-confirm {
+  display: inline-flex;
+  gap: 4px;
+}
