@@ -21,6 +21,8 @@ export const dungeonMapsApi = {
   get: (mapId: number) => get<DungeonMap>(`/maps/${mapId}`),
   listForAdventurer: (adventurerId: string) =>
     get<DungeonMap[]>(`/maps/adventurer/${adventurerId}`),
+  setComplete: (mapId: number, isComplete: boolean) =>
+    put<DungeonMap>(`/maps/${mapId}/complete`, { is_complete: isComplete }),
   delete: (mapId: number) => del<void>(`/maps/${mapId}`),
 };
 

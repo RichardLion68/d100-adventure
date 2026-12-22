@@ -89,6 +89,7 @@ function mapResponse(m: Row): Row {
     id: m.id,
     adventurer_id: m.adventurer_id,
     name: m.name,
+    is_complete: m.is_complete === true,
     areas: areas()
       .filter((a) => a.map_id === m.id)
       .sort((x, y) => x.id - y.id)
@@ -100,6 +101,12 @@ const findArea = (mapId: number, areaId: number) =>
   areas().find((a) => a.id === areaId && a.map_id === mapId);
 const findDoor = (areaId: number, doorId: number) =>
   doors().find((d) => d.id === doorId && d.area_id === areaId);
+
+/** A completed dungeon is view-only: exploring it (tiles, doors, location) is refused. */
+function assertOpen(mapId: number) {
+  if (maps().get(mapId)?.is_complete === true)
+    throw new HttpError(409, "This dungeon is complete. Move on to another dungeon.");
+}
 
 const r = router("/maps");
 
@@ -124,6 +131,14 @@ r.get("{map_id:int}", ({ params }) => {
   return mapResponse(m);
 });
 
+r.put("{map_id:int}/complete", ({ params, body }) => {
+  const m = maps().get(params.map_id as number);
+  if (!m) throw new HttpError(404, "Map not found");
+  const b = requireBody(body);
+  m.is_complete = req(b, "is_complete", "bool") as boolean;
+  return mapResponse(m);
+});
+
 r.delete("{map_id:int}", ({ params }) => {
   const m = maps().get(params.map_id as number);
   if (!m) throw new HttpError(404, "Map not found");
@@ -136,6 +151,7 @@ r.delete("{map_id:int}", ({ params }) => {
 
 r.post("{map_id:int}/areas", ({ params, body }) => {
   const mapId = params.map_id as number;
+  assertOpen(mapId);
   const b = requireBody(body);
   const gridX = req(b, "grid_x", "int") as number;
   const gridY = req(b, "grid_y", "int") as number;
@@ -193,6 +209,7 @@ const AREA_FIELDS: [string, Kind][] = [
 r.put("{map_id:int}/areas/{area_id:int}", ({ params, body }) => {
   const mapId = params.map_id as number;
   const areaId = params.area_id as number;
+  assertOpen(mapId);
   const b = requireBody(body);
   const update: Row = {};
   for (const [field, kind] of AREA_FIELDS) {
@@ -213,6 +230,7 @@ r.put("{map_id:int}/areas/{area_id:int}", ({ params, body }) => {
 });
 
 r.delete("{map_id:int}/areas/{area_id:int}", ({ params }) => {
+  assertOpen(params.map_id as number);
   const area = findArea(params.map_id as number, params.area_id as number);
   if (!area) throw new HttpError(404, "Area not found");
   doors().deleteWhere((d) => d.area_id === area.id);
@@ -221,6 +239,7 @@ r.delete("{map_id:int}/areas/{area_id:int}", ({ params }) => {
 });
 
 r.post("{map_id:int}/areas/{area_id:int}/doors", ({ params, body }) => {
+  assertOpen(params.map_id as number);
   const areaId = params.area_id as number;
   const b = requireBody(body);
   const direction = req(b, "direction", "str") as string;
@@ -245,6 +264,7 @@ r.post("{map_id:int}/areas/{area_id:int}/doors", ({ params, body }) => {
 });
 
 r.put("{map_id:int}/areas/{area_id:int}/doors/{door_id:int}", ({ params, body }) => {
+  assertOpen(params.map_id as number);
   const b = requireBody(body);
   const isOpened = opt(b, "is_opened", "bool");
   const doorRef = opt(b, "door_ref", "str");
@@ -256,6 +276,7 @@ r.put("{map_id:int}/areas/{area_id:int}/doors/{door_id:int}", ({ params, body })
 });
 
 r.delete("{map_id:int}/areas/{area_id:int}/doors/{door_id:int}", ({ params }) => {
+  assertOpen(params.map_id as number);
   const areaId = params.area_id as number;
   const door = findDoor(areaId, params.door_id as number);
   if (!door) throw new HttpError(404, "Door not found");

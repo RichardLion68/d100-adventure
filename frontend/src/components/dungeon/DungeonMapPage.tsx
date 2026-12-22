@@ -373,6 +373,25 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     },
   });
 
+  const isComplete = activeMap?.is_complete === true;
+  const [confirmComplete, setConfirmComplete] = useState(false);
+
+  const completeMapMutation = useMutation({
+    mutationFn: ({ mapId, value }: { mapId: number; value: boolean }) =>
+      dungeonMapsApi.setComplete(mapId, value),
+    onSuccess: (map) => {
+      queryClient.invalidateQueries({
+        queryKey: ["dungeon-maps", adventurerId],
+      });
+      queryClient.setQueryData(["dungeon-map", map.id], map);
+      setConfirmComplete(false);
+      if (map.is_complete) {
+        setSelectedArea(null);
+        setPendingTile(null);
+      }
+    },
+  });
+
   const deleteMapMutation = useMutation({
     mutationFn: (mapId: number) => dungeonMapsApi.delete(mapId),
     onSuccess: (_, mapId) => {
@@ -403,12 +422,12 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   });
 
   const handleCellClick = (x: number, y: number) => {
-    if (!pendingTile || !activeMapId) return;
+    if (!pendingTile || !activeMapId || activeMap?.is_complete) return;
     placeAreaMutation.mutate({ x, y });
   };
 
   const handleAreaClick = (area: MapArea) => {
-    if (pendingTile) return;
+    if (pendingTile || activeMap?.is_complete) return;
     setSelectedArea(area);
   };
 
@@ -1361,7 +1380,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                   setConfirmDeleteId(null);
                 }}
               >
-                <span className="map-list-name">{m.name}</span>
+                <span className="map-list-name">
+                  {m.is_complete ? "✔ " : ""}
+                  {m.name}
+                </span>
                 <span className="map-area-count">{m.areas.length} areas</span>
                 {confirmDeleteId === m.id ? (
                   <span
@@ -1405,7 +1427,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           </ul>
         </div>
 
-        {activeMapId && (
+        {activeMapId && !isComplete && (
           <TileRoller
             onSelectTile={(tile) => {
               setPendingTile(tile);
@@ -1414,7 +1436,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           />
         )}
 
-        {selectedArea && activeMap && (
+        {selectedArea && activeMap && !isComplete && (
           <AreaDetailPanel
             area={selectedArea}
             mapId={activeMap.id}
@@ -1466,8 +1488,58 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           <>
             <div className="dungeon-map-header">
               <div className="dungeon-map-header-row">
-                <h2 className="dungeon-map-title">{activeMap.name}</h2>
-                <div className="time-track-group">
+                <h2 className="dungeon-map-title">
+                  {activeMap.name}
+                  {isComplete && (
+                    <span className="dungeon-complete-badge">✔ Complete</span>
+                  )}
+                </h2>
+                <div className="dungeon-complete-controls">
+                  {isComplete ? (
+                    <button
+                      className="cancel-link"
+                      disabled={completeMapMutation.isPending}
+                      onClick={() =>
+                        completeMapMutation.mutate({
+                          mapId: activeMap.id,
+                          value: false,
+                        })
+                      }
+                    >
+                      Reopen
+                    </button>
+                  ) : confirmComplete ? (
+                    <span className="dungeon-complete-confirm">
+                      Mark complete? You can't explore it again.{" "}
+                      <button
+                        className="map-delete-yes"
+                        disabled={completeMapMutation.isPending}
+                        onClick={() =>
+                          completeMapMutation.mutate({
+                            mapId: activeMap.id,
+                            value: true,
+                          })
+                        }
+                      >
+                        Yes
+                      </button>
+                      <button
+                        className="map-delete-no"
+                        onClick={() => setConfirmComplete(false)}
+                      >
+                        No
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      className="game-button"
+                      onClick={() => setConfirmComplete(true)}
+                    >
+                      ✔ Mark Dungeon Complete
+                    </button>
+                  )}
+                </div>
+                {!isComplete && <div className="time-track-group">
                   <InfoTooltip
                     title="Time Tracker Info"
                     info={
@@ -1502,7 +1574,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                     onStartCombat={onStartCombat}
                     advanceSignal={timeAdvanceSignal}
                   />
-                </div>
+                </div>}
               </div>
               <div className="dungeon-legend">
                 <span className="legend-dot yellow" /> Nothing
@@ -1511,6 +1583,12 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 <span className="legend-dot blue" /> Objective
               </div>
             </div>
+            {isComplete && (
+              <div className="placement-banner">
+                This dungeon is complete — view only. Create a new map to move
+                on to another dungeon.
+              </div>
+            )}
             <DungeonGrid
               areas={activeMap.areas}
               pendingTileNumber={pendingTile?.tile_number ?? null}
@@ -1537,7 +1615,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         />
 
         {/* Door lookup button, Find lookup button, Items lookup button, Encounter lookup button, Geographic lookup button & result */}
-        {rollHistory.some((r) => r.dieType === "d100") && (
+        {!isComplete && rollHistory.some((r) => r.dieType === "d100") && (
           <div className="door-lookup-section">
             <div className="door-lookup-header">
               <span className="door-lookup-label">Table Lookups</span>

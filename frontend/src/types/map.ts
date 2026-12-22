@@ -42,6 +42,7 @@ export interface DungeonMap {
   id: number;
   adventurer_id: string;
   name: string;
+  is_complete: boolean;
   areas: MapArea[];
 }
 
