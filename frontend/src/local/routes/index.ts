@@ -10,3 +10,4 @@ import "./quest_log";
 import "./maps";
 import "./time_track";
 import "./doors";
+import "./journal";

@@ -5,6 +5,7 @@
 import { HttpError, type Ctx } from "../http";
 import { router } from "../router";
 import { heroPaths, now, ref, table, uuid, type Row } from "../store";
+import { record as journalRecord } from "../journal";
 import { effectCharBonuses, describeItem, parseConsumable, type ActiveEffect } from "../consumables";
 import { legendCharBonuses, modCosts, modDef, modDmg, modName, modText, readMods } from "../gearMods";
 
@@ -368,7 +369,7 @@ function getSkillList(adventurerId: string): Row[] {
 }
 
 function charsFromRow(a: Row): Chars {
-  return setPrimaryCharacteristic({
+  const c = setPrimaryCharacteristic({
     strength: a.strength,
     dexterity: a.dexterity,
     intelligence: a.intelligence,
@@ -382,6 +383,14 @@ function charsFromRow(a: Row): Chars {
     perfect_aim_enabled: a.perfect_aim_enabled,
     spell_caster_enabled: a.spell_caster_enabled,
   });
+  // The primary characteristic's star ability (Mighty Blow / Perfect Aim / Spell Caster) must be on.
+  // Some characters were saved with every flag off; fall back to the primary so it is never lost.
+  if (!c.mighty_blow_enabled && !c.perfect_aim_enabled && !c.spell_caster_enabled) {
+    c.mighty_blow_enabled = c.primary_characteristic === "strength";
+    c.perfect_aim_enabled = c.primary_characteristic === "dexterity";
+    c.spell_caster_enabled = c.primary_characteristic === "intelligence";
+  }
+  return c;
 }
 
 /** The AdventurerResponse that every one of the Python endpoints builds by hand. */
@@ -726,6 +735,7 @@ r.delete("{adventurer_id}", ({ params }) => {
   table("equipment_backpack_items").deleteWhere((x) => x.adventurer_id === id);
   table("item_backpack_slots").deleteWhere((x) => x.adventurer_id === id);
   table("custom_item_slots").deleteWhere((x) => x.adventurer_id === id);
+  table("journal_entries").deleteWhere((x) => x.adventurer_id === id);
   table("adventurers").delete(id);
   return { message: "Adventurer deleted successfully" };
 });
@@ -788,12 +798,18 @@ r.put("{adventurer_id}", ({ params, body }) => {
         intelligence: adventurer.intelligence,
       }).primary_characteristic;
     }
-    adventurer.strength_experience_tracks = chars.strength_experience_tracks;
-    adventurer.dexterity_experience_tracks = chars.dexterity_experience_tracks;
-    adventurer.intelligence_experience_tracks = chars.intelligence_experience_tracks;
-    adventurer.mighty_blow_enabled = chars.mighty_blow_enabled;
-    adventurer.perfect_aim_enabled = chars.perfect_aim_enabled;
-    adventurer.spell_caster_enabled = chars.spell_caster_enabled;
+    // Partial updates (e.g. combat adding one XP pip) must not reset the fields they leave out.
+    const sent = (k: string) => charsObj !== null && charsObj[k] !== undefined;
+    for (const k of [
+      "strength_experience_tracks",
+      "dexterity_experience_tracks",
+      "intelligence_experience_tracks",
+      "mighty_blow_enabled",
+      "perfect_aim_enabled",
+      "spell_caster_enabled",
+    ] as const) {
+      if (sent(k)) adventurer[k] = chars[k];
+    }
   }
 
   for (const [k, v] of Object.entries(updates)) {
@@ -811,7 +827,7 @@ r.put("{adventurer_id}", ({ params, body }) => {
     for (const rawUpdate of skillUpdates) {
       const su = rawUpdate as Row;
       const skillName = su.skill;
-      const experienceTracks = su.experience_tracks === undefined ? 0 : su.experience_tracks;
+      const experienceTracks: number | undefined = su.experience_tracks;
       const newRank = su.rank === undefined ? null : su.rank;
       if (skillName) {
         const adventurerSkill = table("adventurer_skills").find(
@@ -819,13 +835,13 @@ r.put("{adventurer_id}", ({ params, body }) => {
         );
         if (adventurerSkill) {
           if (newRank !== null) adventurerSkill.value = newRank;
-          adventurerSkill.experience_tracks = experienceTracks;
+          if (experienceTracks !== undefined) adventurerSkill.experience_tracks = experienceTracks;
         } else if (SKILLS.includes(skillName)) {
           table("adventurer_skills").insert({
             adventurer_id: adventurer.id,
             skill: skillName,
             value: newRank !== null ? newRank : 0,
-            experience_tracks: experienceTracks,
+            experience_tracks: experienceTracks ?? 0,
           });
         }
       }
@@ -1097,6 +1113,7 @@ r.delete("{adventurer_id}/equipment/{slot}", ({ params }) => {
   adventurer[slotField] = null;
   table("equipped_items").delete(equipped.id);
   adventurer.gold += goldValue;
+  journalRecord(adventurer, "sell", { item: "a piece of gear", gold: goldValue });
   return buildAdventurerResponse(adventurer);
 });
 
@@ -1180,6 +1197,12 @@ r.post("{adventurer_id}/train", ({ params, body }) => {
   }
 
   adventurer.gold -= totalCost;
+  const trained = [
+    ...skillEntries.map((e) => String(e.skill).toLowerCase()),
+    ...charEntries.map((e) => String(e.characteristic)),
+    ...(hpPips > 0 ? ["health"] : []),
+  ];
+  journalRecord(adventurer, "train", { what: trained.join(", ") });
   return buildAdventurerResponse(adventurer);
 });
 
@@ -1533,6 +1556,7 @@ r.post("{adventurer_id}/use-item", ({ params, body }) => {
   if (o.source === "belt") table("belt_items").delete(o.belt_item_id as string);
   else takeFromItemBackpack(aid, o.slot as number);
 
+  journalRecord(adv, "potion", { message: `${name}: ${message}.` });
   return { message: `${name}: ${message}.`, adventurer: buildAdventurerResponse(adv) };
 });
 

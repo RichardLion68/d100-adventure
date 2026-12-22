@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { dungeonMapsApi, mapAreasApi, mapDoorsApi } from "@/api/maps";
 import { get, post, put } from "@/api/client";
+import { journalEvent } from "../journalEvent";
 import { DungeonGrid } from "./DungeonGrid";
 import { TileRoller } from "./TileRoller";
 import { AreaDetailPanel } from "./AreaDetailPanel";
@@ -332,6 +333,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     detail: string;
     note?: string;
   } | null>(null);
+  const showTableResult = (r: {
+    title: string;
+    detail: string;
+    note?: string;
+  }) => {
+    setTableResult(r);
+    journalEvent(adventurerId, "table", { title: r.title, detail: r.detail });
+  };
   const [tableError, setTableError] = useState<string | null>(null);
   const [spellAsInput, setSpellAsInput] = useState<"" | "scroll" | "spell">("");
   // Parts rolls that said "roll again" build up a name/value until a final part is rolled
@@ -683,6 +692,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       fallbackError: "Failed to fetch door",
       onResult: (d) => {
         // Remember which tile this roll belongs to so it doesn't show on others.
+        journalEvent(adventurerId, "door", { door_type: d.door_type, description: d.description });
         const rolled = { ...d, rolled_area_id: targetArea?.id };
         persistDoorResult(rolled);
         applyDoorToArea(rolled);
@@ -704,6 +714,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         `Find: ${r.details} (roll ${roll}${findModifier !== 0 ? ` + ${findModifier} = ${modifiedRoll}` : ""})`,
       fallbackError: "Failed to fetch find result",
       onResult: (r) => {
+        journalEvent(adventurerId, "find", { details: r.details });
         appendRef("find_ref", `F${modifiedRoll} ${findLabel(r.details)}`);
         // "Shade 1 pip on the Lever Track": the lever goes onto the Adventure Sheet counter.
         if (/Lever Track/i.test(r.details)) {
@@ -736,6 +747,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       fallbackError: "Failed to fetch items result",
       onResult: (r) => {
         // Record the item under the tile's Search Results, below the Find entry...
+        journalEvent(adventurerId, "item", { name: r.name });
         appendRef("find_ref", `I${roll} ${r.name}`);
         // ...and add it to the adventurer's Item Backpack automatically.
         post(`/adventurers/${adventurerId}/item-backpack`, {
@@ -801,6 +813,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       fallbackError: "Failed to fetch geographic result",
       onResult: (r) => {
         persistTrove(null);
+        journalEvent(adventurerId, "geographic", { name: r.name, details: r.details });
         appendRef("feature_ref", `G${roll} ${r.name}`, { feature_used: false });
       },
     });
@@ -1125,7 +1138,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         appendRef("find_ref", `${isWeapon ? "W" : "A"}${modified} ${found.name}`);
         const label = isWeapon ? "Weapon" : `Armor (${found.slot})`;
         log(`${label}: ${found.name} (roll ${roll}${modStr}) with ${tracks} damage tracks`);
-        setTableResult({
+        showTableResult({
           title: found.name,
           detail: `${label} — ${tracks} damage track${tracks === 1 ? "" : "s"}`,
         });
@@ -1167,7 +1180,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             [counter[0]]: (adv[counter[0]] ?? 0) + counter[1],
           });
           log(`✔️ +${counter[1]} ${counter[0].replace("_count", "")} added to your Adventure Sheet.`);
-          setTableResult({ title: found.item_name, detail: found.details, note: "Added to your counters." });
+          showTableResult({ title: found.item_name, detail: found.details, note: "Added to your counters." });
         } else {
           await post(`/adventurers/${adventurerId}/item-backpack/custom`, {
             name: found.item_name,
@@ -1176,7 +1189,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             source_table: "Needed",
           });
           log(`🎒 ${found.item_name} added to your Item Backpack.`);
-          setTableResult({ title: found.item_name, detail: found.details, note: "Added to your Item Backpack." });
+          showTableResult({ title: found.item_name, detail: found.details, note: "Added to your Item Backpack." });
         }
       } else if (kind === "spells") {
         const found = await get<{
@@ -1196,7 +1209,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           source_table: "Spells",
         });
         log(`🎒 ${itemName} added to your Item Backpack.`);
-        setTableResult({
+        showTableResult({
           title: itemName,
           detail: `${found.spell_description} (Cost: ${found.cost_text})`,
           note: "Added to your Item Backpack.",
@@ -1212,7 +1225,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         if (found.special_effect === "spell_imbue") {
           appendRef("find_ref", `L${modified} Spell-imbued item`);
           log(`Legends: imbued with a spell (roll ${roll}${modStr}) — roll on the Spells table`);
-          setTableResult({
+          showTableResult({
             title: "Spell-imbued Item",
             detail: found.legends_name,
             note: "Now roll on the Spells table and add the spell's name after the item as a suffix.",
@@ -1227,7 +1240,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             source_table: "Legends",
           });
           log(`🎒 ${found.legends_name} added to your Item Backpack.`);
-          setTableResult({
+          showTableResult({
             title: found.legends_name,
             detail: `+${found.adjustment_number} ${found.adjustment_value.replace("_", " ")} — worth ${found.gp_value} gp`,
             note: "Added to your Item Backpack.",
@@ -1246,7 +1259,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           const chain = partsChain ?? { names: [], gp: 0 };
           setPartsChain({ names: [...chain.names, found.part_name], gp: chain.gp + gp });
           log(`Parts ${n}: ${found.part_name} — roll again (roll ${roll}${modStr})`);
-          setTableResult({
+          showTableResult({
             title: [...chain.names, found.part_name].join(" "),
             detail: "Roll again on the same Parts table.",
             note: "Roll a d100 and press the same Parts button again to finish the part.",
@@ -1264,7 +1277,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             source_table: `Parts ${n}`,
           });
           log(`🎒 ${name} added to your Item Backpack.`);
-          setTableResult({
+          showTableResult({
             title: name,
             detail: `${found.part_description ?? "Monster part"} — worth ${total} gp`,
             note: "Added to your Item Backpack.",
@@ -1294,7 +1307,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           nextRoll = rnd100();
         }
         appendRef("find_ref", entries.join("\n"));
-        setTableResult({
+        showTableResult({
           title: card.title,
           detail: card.detail,
           note: card.note || undefined,

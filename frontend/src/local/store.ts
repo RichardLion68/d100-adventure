@@ -78,6 +78,7 @@ const MUTABLE_TABLES = {
   map_areas: true,
   map_area_doors: true,
   rolls: true,
+  journal_entries: true,
 } as const;
 
 export type MutableTableName = keyof typeof MUTABLE_TABLES;

@@ -1,4 +1,5 @@
 /** Port of backend/api/routes/time_track.py */
+import { cycleElapsed } from "../journal";
 import { HttpError } from "../http";
 import { router } from "../router";
 import { table, type Row } from "../store";
@@ -69,6 +70,7 @@ r.post("{adventurer_id}/time-track/advance", ({ params, body }) => {
       events.push({ type: "food", slot: 12, d10_threshold: null });
       events.push({ type: "reset", slot: 12, d10_threshold: null });
       position = 0;
+      cycleElapsed(adv);
     } else if (position in TIME_TRACK_EVENTS) {
       for (const ev of TIME_TRACK_EVENTS[position]) {
         events.push({ type: ev.type, slot: position, d10_threshold: ev.d10_threshold ?? null });

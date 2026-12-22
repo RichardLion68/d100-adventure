@@ -9,6 +9,7 @@ import { SupplyShopModal } from "./SupplyShopModal";
 import { MarketShopModal } from "./MarketShopModal";
 import { TrainingModal } from "./TrainingModal";
 import { SellItemsModal } from "./SellItemsModal";
+import { journalEvent } from "./journalEvent";
 import "./TownPage.css";
 
 interface TownPageProps {
@@ -87,6 +88,7 @@ export const TownPage: React.FC<TownPageProps> = ({
             adventurer.characteristics.health_points_adjusted + hpToRestore,
         },
       });
+      journalEvent(adventurer.id, "heal");
       await onAdventurerUpdate();
     } catch (err) {
       console.error("Failed to heal:", err);
@@ -105,6 +107,7 @@ export const TownPage: React.FC<TownPageProps> = ({
         levers_count: 0,
       });
       await post(`/adventurers/${adventurer.id}/time-track/reset`);
+      journalEvent(adventurer.id, "refresh");
       await onAdventurerUpdate();
     } catch (err) {
       console.error("Failed to refresh tracks:", err);
@@ -175,6 +178,7 @@ export const TownPage: React.FC<TownPageProps> = ({
     _totalCost: number,
   ) => {
     await post(`/adventurers/${adventurer.id}/buy-market-items`, { purchases });
+    journalEvent(adventurer.id, "buy");
     await onAdventurerUpdate();
     setShowMarketModal(false);
   };
@@ -187,6 +191,7 @@ export const TownPage: React.FC<TownPageProps> = ({
     _totalCost: number,
   ) => {
     await post(`/adventurers/${adventurer.id}/buy-needed`, { purchases });
+    journalEvent(adventurer.id, "buy");
     await onAdventurerUpdate();
     setShowSupplyModal(false);
   };

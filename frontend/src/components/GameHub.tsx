@@ -4,6 +4,8 @@ import { CharacterDisplay } from "./CharacterDisplay";
 import { GamePlayPage } from "./GamePlayPage";
 import { CombatTrackPage } from "./CombatTrackPage";
 import { DungeonMapPage } from "./dungeon/DungeonMapPage";
+import { JournalPage } from "./JournalPage";
+import { journalEvent } from "./journalEvent";
 import { TownPage } from "./TownPage";
 import { QuestTrackPage } from "./QuestTrackPage";
 import { get } from "../api/client";
@@ -180,6 +182,7 @@ type TabType =
   | "adventurer"
   | "combat"
   | "dungeon"
+  | "journal"
   | "calendar"
   | "quests"
   | "town";
@@ -273,6 +276,7 @@ export const GameHub: React.FC<GameHubProps> = ({
     { id: "dungeon", label: "Dungeon" },
     { id: "calendar", label: "Calendar" },
     { id: "quests", label: "Quests" },
+    { id: "journal", label: "Journal" },
     { id: "town", label: "Town" },
   ];
 
@@ -349,7 +353,10 @@ export const GameHub: React.FC<GameHubProps> = ({
             adventurer={currentAdventurer}
             onAdventurerUpdate={refreshAdventurer}
             encounterModifier={encounterModifier}
-            onReturnToSurface={() => setActiveTab("town")}
+            onReturnToSurface={() => {
+              journalEvent(currentAdventurer.id, "surface");
+              setActiveTab("town");
+            }}
             onStartCombat={(encounter, roll) => {
               setPendingCombatFromDungeon({ encounter, roll });
             }}
@@ -375,6 +382,10 @@ export const GameHub: React.FC<GameHubProps> = ({
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === "journal" && (
+          <JournalPage adventurerId={currentAdventurer.id} />
         )}
 
         {activeTab === "quests" && (

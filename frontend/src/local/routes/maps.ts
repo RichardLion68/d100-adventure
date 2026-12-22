@@ -2,6 +2,7 @@
 import { HttpError } from "../http";
 import { router } from "../router";
 import { now, ref, table, type Row } from "../store";
+import { record } from "../journal";
 
 const maps = () => table("dungeon_maps");
 const areas = () => table("map_areas");
@@ -136,6 +137,8 @@ r.put("{map_id:int}/complete", ({ params, body }) => {
   if (!m) throw new HttpError(404, "Map not found");
   const b = requireBody(body);
   m.is_complete = req(b, "is_complete", "bool") as boolean;
+  const adv = table("adventurers").get(m.adventurer_id);
+  if (adv && m.is_complete) record(adv, "dungeon_complete", { name: m.name });
   return mapResponse(m);
 });
 
@@ -187,6 +190,12 @@ r.post("{map_id:int}/areas", ({ params, body }) => {
     notes: null,
     created_at: now(),
   });
+  // The first tile is the way in; every later one is worth a line in the journal.
+  const map = maps().get(mapId);
+  const adv = map && table("adventurers").get(map.adventurer_id);
+  if (adv && areas().filter((a) => a.map_id === mapId).length > 1) {
+    record(adv, "area", { color: tile.color_type });
+  }
   return areaResponse(area);
 });
 

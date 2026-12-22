@@ -35,6 +35,7 @@ import type { DragItem } from "../types/drag-item";
 import { CombatPanel } from "./gameplay/CombatPanel";
 import { CombatEndModal } from "./gameplay/CombatEndModal";
 import type { DeathKill } from "./gameplay/deathKill";
+import { journalEvent } from "./journalEvent";
 
 // ---------------------------------------------------------------------------
 // Reusable hook
@@ -771,6 +772,11 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           })
           .catch(() => {});
       }
+      journalEvent(adventurer.id, "combat", {
+        monster: monsterName,
+        outcome,
+        deathKill: deathKill ? { location: deathKill.location } : undefined,
+      });
       // Hide the combat panel immediately; modal takes over
       setIsCombatActive(false);
       setActiveCombatEncounter(null);

@@ -3,6 +3,7 @@ import { HttpError } from "../http";
 import { router } from "../router";
 import { now, ref, table, uuid, type Row } from "../store";
 import type { GearMods } from "../gearMods";
+import { record as journalRecord } from "../journal";
 
 function isInt(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v);
@@ -257,6 +258,10 @@ r.post("{adventurer_id}/item-backpack/{slot:int}/sell", ({ params, body }) => {
     s.quantity -= quantity;
   }
   adv.gold = (adv.gold ?? 0) + earned;
+  journalRecord(adv, "sell", {
+    item: `${quantity > 1 ? `${quantity} × ` : ""}${resp.item_name}`,
+    gold: earned,
+  });
   return { item_name: resp.item_name, quantity, gold_earned: earned, gold: adv.gold };
 });
 

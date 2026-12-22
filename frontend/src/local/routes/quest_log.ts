@@ -2,6 +2,7 @@
 import { HttpError } from "../http";
 import { router } from "../router";
 import { now, ref, table, type Row } from "../store";
+import { questFinished, questStarted } from "../journal";
 
 interface QuestReward {
   gold_change: number;
@@ -87,7 +88,7 @@ const stripNulls = (details: Row[]): Row[] =>
 
 function newEntry(adventurerId: string, quest: Row): Row {
   const details = stripNulls(quest.quest_details || []);
-  return table("quest_log").insert({
+  const entry = table("quest_log").insert({
     adventurer_id: adventurerId,
     quest_id: quest.id,
     quest_name: quest.quest_name,
@@ -98,6 +99,9 @@ function newEntry(adventurerId: string, quest: Row): Row {
     status: "active",
     created_at: now(),
   });
+  const adv = table("adventurers").get(adventurerId);
+  if (adv) questStarted(adv, entry);
+  return entry;
 }
 
 const findEntry = (adventurerId: string, entryId: number) =>
@@ -143,6 +147,11 @@ r.patch("{adventurer_id}/quest-log/{entry_id:int}/status", ({ params, body }) =>
   }
 
   entry.status = status;
+
+  if (wasActive && isTerminal) {
+    const adv = table("adventurers").get(adventurerId);
+    if (adv) questFinished(adv, entry, status);
+  }
 
   return { ...entry, rewards_applied: rewardsApplied };
 });
