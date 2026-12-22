@@ -81,7 +81,11 @@ r.get("{adventurer_id}/item-backpack", ({ params }) => {
       if (!(e instanceof HttpError)) throw e;
     }
   }
-  return result;
+  // Items found in play (parts, scrolls, treasure…) live in the custom slots
+  for (const c of customSlots().filter((x) => x.adventurer_id === id)) {
+    result.push(customResponse(c));
+  }
+  return result.sort((a, b) => a.slot - b.slot);
 });
 
 const SUPPLY_CAPS: Record<string, number> = { keys_count: 10, picks_count: 20 };
