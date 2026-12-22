@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { get, post } from "../api/client";
 import type { HeroPath, Skill, PrimaryCharacteristic } from "../types";
+import { SKILL_DESCRIPTIONS } from "./skillDescriptions";
 
 interface CharacteristicScores {
   strength: number;
@@ -904,6 +905,7 @@ export default function CharacterCreator({
                               key={skill}
                               value={skill}
                               disabled={skill === selectedFreeSkill2}
+                              title={SKILL_DESCRIPTIONS[skill]}
                             >
                               {skill}{" "}
                               {skill === selectedFreeSkill2
@@ -943,6 +945,7 @@ export default function CharacterCreator({
                               key={skill}
                               value={skill}
                               disabled={skill === selectedFreeSkill1}
+                              title={SKILL_DESCRIPTIONS[skill]}
                             >
                               {skill}{" "}
                               {skill === selectedFreeSkill1
@@ -952,6 +955,47 @@ export default function CharacterCreator({
                           ))}
                         </select>
                       </div>
+                    </div>
+                    <div
+                      style={{
+                        margin: "0 0 1rem",
+                        padding: "0.75rem 1rem",
+                        background: "rgba(15, 23, 42, 0.5)",
+                        border: "1px solid #3b4f6b",
+                        borderRadius: "6px",
+                        fontSize: "0.85rem",
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontWeight: "bold",
+                          marginBottom: "0.4rem",
+                          color: "#94a3b8",
+                        }}
+                      >
+                        What each skill does
+                      </div>
+                      {zeroRankSkills.map((skill) => {
+                        const picked =
+                          skill === selectedFreeSkill1 ||
+                          skill === selectedFreeSkill2;
+                        return (
+                          <div
+                            key={skill}
+                            style={{
+                              padding: "2px 6px",
+                              borderRadius: "4px",
+                              background: picked
+                                ? "rgba(23, 162, 184, 0.25)"
+                                : "transparent",
+                            }}
+                          >
+                            <strong>{skill}</strong> —{" "}
+                            {SKILL_DESCRIPTIONS[skill]}
+                          </div>
+                        );
+                      })}
                     </div>
                     <button
                       type="button"
