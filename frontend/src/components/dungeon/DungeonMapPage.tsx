@@ -347,9 +347,29 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     queryFn: () => dungeonMapsApi.listForAdventurer(adventurerId),
   });
 
+  // Returning to the Dungeon tab (e.g. after combat) lands on the dungeon in
+  // progress: the last one used if it is still open, otherwise the first open
+  // one. A completed dungeon is only chosen when no open dungeon exists.
+  const activeMapKey = dungeonStorageKey("activeMap", adventurerId);
   React.useEffect(() => {
-    if (!activeMapId && maps.length > 0) setActiveMapId(maps[0].id);
-  }, [maps, activeMapId]);
+    if (!activeMapId && maps.length > 0) {
+      const stored = readLocalStorage<number | null>(activeMapKey, null);
+      const pick =
+        maps.find((m) => m.id === stored && !m.is_complete) ??
+        maps.find((m) => !m.is_complete) ??
+        maps[0];
+      setActiveMapId(pick.id);
+    }
+  }, [maps, activeMapId, activeMapKey]);
+
+  React.useEffect(() => {
+    if (activeMapId === null) return;
+    try {
+      localStorage.setItem(activeMapKey, JSON.stringify(activeMapId));
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeMapId, activeMapKey]);
 
   const { data: activeMap } = useQuery<DungeonMap>({
     queryKey: ["dungeon-map", activeMapId],
