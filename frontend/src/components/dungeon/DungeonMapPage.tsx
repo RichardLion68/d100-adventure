@@ -1821,6 +1821,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             {doorError && <div className="door-error-msg">{doorError}</div>}
             {visibleDoorResult && (
               <div className="door-result-card">
+                <button
+                  className="result-close-btn"
+                  aria-label="Close door result"
+                  title="Close"
+                  onClick={() => persistDoorResult(null)}
+                >
+                  ×
+                </button>
                 <div className="door-result-code">{visibleDoorResult.code}</div>
                 <div className="door-result-type">{visibleDoorResult.door_type}</div>
                 <div className="door-result-desc">{visibleDoorResult.description}</div>
@@ -1830,6 +1838,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             {findError && <div className="door-error-msg">{findError}</div>}
             {findResult && (
               <div className="door-result-card">
+                <button
+                  className="result-close-btn"
+                  aria-label="Close find result"
+                  title="Close"
+                  onClick={() => persistFindResult(null)}
+                >
+                  ×
+                </button>
                 <div className="door-result-desc">{findResult.details}</div>
                 <div className="door-result-desc">
                   Time Effect: {findResult.time_modifier ?? lastD100Roll}
@@ -1840,6 +1856,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             {itemsError && <div className="door-error-msg">{itemsError}</div>}
             {itemsResult && (
               <div className="door-result-card">
+                <button
+                  className="result-close-btn"
+                  aria-label="Close item result"
+                  title="Close"
+                  onClick={() => persistItemsResult(null)}
+                >
+                  ×
+                </button>
                 <div className="door-result-desc">{itemsResult.name}</div>
                 <div className="door-result-desc">
                   {itemsResult.description}
@@ -1850,6 +1874,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             {tableError && <div className="door-error-msg">{tableError}</div>}
             {tableResult && (
               <div className="door-result-card">
+                <button
+                  className="result-close-btn"
+                  aria-label="Close table result"
+                  title="Close"
+                  onClick={() => setTableResult(null)}
+                >
+                  ×
+                </button>
                 <div className="door-result-code">{tableResult.title}</div>
                 <div className="door-result-desc">{tableResult.detail}</div>
                 {tableResult.note && (
@@ -1863,6 +1895,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             )}
             {geographicResult && (
               <div className="door-result-card">
+                <button
+                  className="result-close-btn"
+                  aria-label="Close geographic result"
+                  title="Close"
+                  onClick={() => persistGeographicResult(null)}
+                >
+                  ×
+                </button>
                 <div className="door-result-code">{geographicResult.name}</div>
                 <div className="door-result-desc">
                   {geographicResult.details}
@@ -1871,6 +1911,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             )}
             {isTrove && geographicResult && troveInfo?.mult && (
               <div className="door-result-card">
+                <button
+                  className="result-close-btn"
+                  aria-label="Close treasure trove"
+                  title="Close"
+                  onClick={() => persistGeographicResult(null)}
+                >
+                  ×
+                </button>
                 <div className="door-result-code">💰 Treasure Trove</div>
                 <button
                   className="game-button door-lookup-btn"
@@ -1930,6 +1978,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             )}
             {encounterResult && (
               <div className="encounter-card">
+                <button
+                  className="result-close-btn"
+                  aria-label="Close encounter"
+                  title="Close"
+                  onClick={() => persistEncounterResult(null)}
+                >
+                  ×
+                </button>
                 <div className="encounter-card-header">
                   <span className="encounter-card-monster">
                     {encounterResult.monster_name}

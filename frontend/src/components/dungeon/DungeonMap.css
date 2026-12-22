@@ -1437,6 +1437,28 @@
   font-size: 11px;
 }
 
+.door-result-card,
+.encounter-card {
+  position: relative;
+}
+
+.result-close-btn {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.result-close-btn:hover {
+  color: #fff;
+}
+
 .door-result-card {
   background: #1e3a5f;
   border: 1px solid #3b4f6b;
@@ -2020,6 +2042,7 @@
 }
 
 .encounter-card-header {
+  padding-right: 22px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
