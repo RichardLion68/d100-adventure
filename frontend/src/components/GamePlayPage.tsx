@@ -815,6 +815,16 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
     const { encounter, roll } = pendingCombatFromDungeon;
 
+    // A new fight always starts clean: drop any leftover state from an earlier combat
+    try {
+      const prefix = `combat-state-${adventurer.id}-`;
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith(prefix))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // ignore storage errors
+    }
+
     // Set the d100 roll and start combat
     setLastD100Roll(roll);
     setActiveCombatEncounter(encounter);
@@ -974,6 +984,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         {/* Combat Panel — active when combat is running */}
         {isCombatActive && activeCombatEncounter && (
           <CombatPanel
+            key={activeCombatEncounter.id}
             adventurer={adventurer}
             encounter={activeCombatEncounter}
             onCombatEnd={handleCombatEnd}
