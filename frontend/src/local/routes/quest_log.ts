@@ -144,31 +144,6 @@ r.patch("{adventurer_id}/quest-log/{entry_id:int}/status", ({ params, body }) =>
 
   entry.status = status;
 
-  if (status === "completed") {
-    const adventurer = table("adventurers").get(adventurerId);
-    if (adventurer && adventurer.use_intro_quest) {
-      let nextName: string | null = null;
-      let nextRoll: number | null = null;
-      if (entry.quest_name === "Dungeon Training 1") {
-        nextName = "Dungeon Training 2";
-        nextRoll = 3;
-      } else if (entry.quest_name === "Dungeon Training 2") {
-        nextName = "Dungeon Training 3";
-        nextRoll = 5;
-      }
-      if (nextName !== null && nextRoll !== null) {
-        const existing = table("quest_log").find(
-          (e) => e.adventurer_id === adventurerId && e.quest_name === nextName,
-        );
-        if (!existing) {
-          const roll = nextRoll;
-          const nextQuest = ref("quests").find((q) => q.d100_min <= roll && q.d100_max >= roll);
-          if (nextQuest) newEntry(adventurerId, nextQuest);
-        }
-      }
-    }
-  }
-
   return { ...entry, rewards_applied: rewardsApplied };
 });
 

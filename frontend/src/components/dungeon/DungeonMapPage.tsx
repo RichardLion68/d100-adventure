@@ -147,6 +147,8 @@ interface DungeonMapPageProps {
   encounterModifier?: number;
   /** Called when the user wants to start combat from the dungeon encounter card */
   onStartCombat?: (encounter: EncounterResult, roll: number) => void;
+  /** Called when the adventurer leaves the dungeon for the surface (Town) */
+  onReturnToSurface?: () => void;
 }
 
 // ── localStorage helpers ────────────────────────────────────────────────────
@@ -216,6 +218,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   onAdventurerUpdate,
   encounterModifier = 0,
   onStartCombat,
+  onReturnToSurface,
 }) => {
   const queryClient = useQueryClient();
   const [activeMapId, setActiveMapId] = useState<number | null>(null);
@@ -439,6 +442,27 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     : 0;
 
   const [timeAdvanceSignal, setTimeAdvanceSignal] = useState(0);
+  const [showSurfacePrompt, setShowSurfacePrompt] = useState(false);
+
+  // Arriving at the starting (surface) tile with the current quest completed
+  // offers a trip back to the surface.
+  const checkSurfaceReturn = async (areaId: number) => {
+    const areas = activeMap?.areas ?? [];
+    if (areas.length === 0 || areaId !== Math.min(...areas.map((a) => a.id)))
+      return;
+    try {
+      const log = await get<{ id: number; status: string }[]>(
+        `/adventurers/${adventurerId}/quest-log`,
+      );
+      const current = log.reduce<{ id: number; status: string } | null>(
+        (best, e) => (!best || e.id > best.id ? e : best),
+        null,
+      );
+      if (current?.status === "completed") setShowSurfacePrompt(true);
+    } catch {
+      // quest log unavailable — no prompt
+    }
+  };
 
   // Helper to set selected area with proper handling
   const setCurrentLocArea = (area: MapArea) => {
@@ -1395,7 +1419,10 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             area={selectedArea}
             mapId={activeMap.id}
             onClose={() => setSelectedArea(null)}
-            onSetCurrent={() => setTimeAdvanceSignal((n) => n + 1)}
+            onSetCurrent={() => {
+              setTimeAdvanceSignal((n) => n + 1);
+              void checkSurfaceReturn(selectedArea.id);
+            }}
             doorResult={
               visibleDoorResult?.rolled_area_id === selectedArea.id
                 ? visibleDoorResult
@@ -2071,6 +2098,34 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           </div>
         )}
       </div>
+      {showSurfacePrompt && (
+        <div className="surface-prompt-backdrop">
+          <div className="surface-prompt-card" role="dialog" aria-modal="true">
+            <div className="surface-prompt-title">⬆️ Quest Complete</div>
+            <p className="surface-prompt-desc">
+              You are back at the entrance and your quest is complete. Return
+              to the surface?
+            </p>
+            <div className="surface-prompt-actions">
+              <button
+                className="game-button"
+                onClick={() => {
+                  setShowSurfacePrompt(false);
+                  onReturnToSurface?.();
+                }}
+              >
+                Return to Town
+              </button>
+              <button
+                className="game-button secondary"
+                onClick={() => setShowSurfacePrompt(false)}
+              >
+                Stay in Dungeon
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

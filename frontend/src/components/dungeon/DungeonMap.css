@@ -2207,3 +2207,41 @@
   color: #e2e8f0;
   border-color: #64748b;
 }
+
+.surface-prompt-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.surface-prompt-card {
+  background: #0f172a;
+  border: 1px solid #475569;
+  border-radius: 10px;
+  padding: 20px;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+}
+
+.surface-prompt-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.surface-prompt-desc {
+  margin: 0;
+  font-size: 14px;
+}
+
+.surface-prompt-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

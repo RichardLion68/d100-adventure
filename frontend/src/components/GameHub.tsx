@@ -349,6 +349,7 @@ export const GameHub: React.FC<GameHubProps> = ({
             adventurer={currentAdventurer}
             onAdventurerUpdate={refreshAdventurer}
             encounterModifier={encounterModifier}
+            onReturnToSurface={() => setActiveTab("town")}
             onStartCombat={(encounter, roll) => {
               setPendingCombatFromDungeon({ encounter, roll });
             }}
