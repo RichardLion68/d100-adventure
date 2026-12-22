@@ -175,6 +175,8 @@ interface AreaDetailPanelProps {
   onAdventurerUpdate?: () => void;
   /** Called with the freshly-saved area after any successful update mutation. */
   onAreaUpdate?: (area: MapArea) => void;
+  /** Called after the area is successfully set as the current location */
+  onSetCurrent?: () => void;
 }
 
 export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
@@ -186,6 +188,7 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   adventurerId,
   onAdventurerUpdate,
   onAreaUpdate,
+  onSetCurrent,
 }) => {
   const queryClient = useQueryClient();
 
@@ -681,9 +684,14 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
           <button
             className={`quick-toggle ${area.is_current_location ? "active" : ""}`}
             onClick={() =>
-              updateMutation.mutate({
-                is_current_location: !area.is_current_location,
-              })
+              updateMutation.mutate(
+                { is_current_location: !area.is_current_location },
+                {
+                  onSuccess: () => {
+                    if (!area.is_current_location) onSetCurrent?.();
+                  },
+                },
+              )
             }
           >
             {area.is_current_location ? "★ Here" : "☆ Set as Current"}

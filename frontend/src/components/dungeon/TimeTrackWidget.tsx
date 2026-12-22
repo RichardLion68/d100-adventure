@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { timeTrackApi } from "@/api/time_track";
 import type { TimeTrackEvent } from "@/api/time_track";
@@ -58,6 +58,8 @@ interface Props {
   encounterModifier?: number;
   /** Called when the user wants to start combat from the wandering monster encounter card */
   onStartCombat?: (encounter: EncounterResult, roll: number) => void;
+  /** Increment to advance the track by 1 from outside the widget */
+  advanceSignal?: number;
 }
 
 export const TimeTrackWidget: React.FC<Props> = ({
@@ -65,6 +67,7 @@ export const TimeTrackWidget: React.FC<Props> = ({
   onAdventurerUpdate,
   encounterModifier = 0,
   onStartCombat,
+  advanceSignal = 0,
 }) => {
   const queryClient = useQueryClient();
   const [pendingEvents, setPendingEvents] = useState<TimeTrackEvent[]>([]);
@@ -104,6 +107,14 @@ export const TimeTrackWidget: React.FC<Props> = ({
       setEncounterResult(null);
     },
   });
+
+  const handledSignalRef = useRef(advanceSignal);
+  useEffect(() => {
+    if (advanceSignal === handledSignalRef.current) return;
+    handledSignalRef.current = advanceSignal;
+    advanceMutation.mutate(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [advanceSignal]);
 
   const oilSpentMutation = useMutation({
     mutationFn: () => timeTrackApi.oilSpent(adventurerId),

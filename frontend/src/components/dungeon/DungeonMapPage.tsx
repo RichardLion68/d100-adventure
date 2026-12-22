@@ -438,6 +438,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     ? (FIND_COLOR_MODIFIERS[currentLocationArea.color_type] ?? 0)
     : 0;
 
+  const [timeAdvanceSignal, setTimeAdvanceSignal] = useState(0);
+
   // Helper to set selected area with proper handling
   const setCurrentLocArea = (area: MapArea) => {
     setSelectedArea(area);
@@ -1393,6 +1395,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             area={selectedArea}
             mapId={activeMap.id}
             onClose={() => setSelectedArea(null)}
+            onSetCurrent={() => setTimeAdvanceSignal((n) => n + 1)}
             doorResult={
               visibleDoorResult?.rolled_area_id === selectedArea.id
                 ? visibleDoorResult
@@ -1470,6 +1473,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                     onAdventurerUpdate={onAdventurerUpdate}
                     encounterModifier={encounterModifier}
                     onStartCombat={onStartCombat}
+                    advanceSignal={timeAdvanceSignal}
                   />
                 </div>
               </div>
