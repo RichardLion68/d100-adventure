@@ -658,6 +658,8 @@ interface KillTableRowProps {
   onSetAdding: (index: number, v: boolean) => void;
   onSetAddedToInventory: (index: number, v: boolean) => void;
   onQuestProgress: (lootCategory: string) => void;
+  /** Another table was already chosen: only one of the listed tables may be rolled. */
+  locked?: boolean;
 }
 
 const KillTableRow: React.FC<KillTableRowProps> = ({
@@ -675,6 +677,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
   onSetAdding,
   onSetAddedToInventory,
   onQuestProgress,
+  locked = false,
 }) => {
   const label = TABLE_LABELS[killOption.table] ?? killOption.table;
   const modStr =
@@ -735,6 +738,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
         borderRadius: "8px",
         background: "var(--surface)",
         marginBottom: "0.75rem",
+        opacity: locked ? 0.45 : 1,
       }}
     >
       <div
@@ -756,14 +760,20 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
           {modStr}
         </span>
         {tableState.roll === null ? (
-          <button
-            className="game-button primary"
-            style={{ fontSize: "0.8rem" }}
-            onClick={handleRollClick}
-            disabled={tableState.isLoading}
-          >
-            {tableState.isLoading ? "Rolling..." : "Roll d100"}
-          </button>
+          locked ? (
+            <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)", fontStyle: "italic" }}>
+              Not chosen
+            </span>
+          ) : (
+            <button
+              className="game-button primary"
+              style={{ fontSize: "0.8rem" }}
+              onClick={handleRollClick}
+              disabled={tableState.isLoading}
+            >
+              {tableState.isLoading ? "Rolling..." : "Roll d100"}
+            </button>
+          )
         ) : (
           <span
             style={{
@@ -1079,6 +1089,8 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
 
   const cfg = outcomeConfig[outcome] ?? outcomeConfig.monster_escaped;
   const showKillTables = outcome === "victory" && killOptions.length > 0;
+  // The kill table options are alternatives: once one is rolled, the others are closed.
+  const chosenKillIndex = tableStates.findIndex((ts) => ts.roll !== null || ts.isLoading);
 
   return (
     <div
@@ -1178,11 +1190,18 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
                   marginBottom: "0.75rem",
                 }}
               >
-                Kill Table Loot — Roll d100 for each
+                {killOptions.length > 1
+                  ? "Kill Table Loot — choose ONE table and roll d100"
+                  : "Kill Table Loot — Roll d100"}
               </div>
               {killOptions.map((ko, i) => (
                 <KillTableRow
                   key={i}
+                  locked={
+                    killOptions.length > 1 &&
+                    chosenKillIndex !== -1 &&
+                    chosenKillIndex !== i
+                  }
                   killOption={ko}
                   index={i}
                   tableState={tableStates[i]}

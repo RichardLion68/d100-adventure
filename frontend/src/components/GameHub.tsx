@@ -7,6 +7,7 @@ import { DungeonMapPage } from "./dungeon/DungeonMapPage";
 import { TownPage } from "./TownPage";
 import { QuestTrackPage } from "./QuestTrackPage";
 import { get } from "../api/client";
+import { SettingsModal } from "./SettingsModal";
 import type { Adventurer } from "./CharacterDisplay";
 import "./dungeon/DungeonMap.css";
 
@@ -187,6 +188,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   adventurer: initialAdventurer,
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>("gameplay");
+  const [showSettings, setShowSettings] = useState(false);
   const [currentAdventurer, setCurrentAdventurer] =
     useState<Adventurer>(initialAdventurer);
   const queryClient = useQueryClient();
@@ -276,6 +278,7 @@ export const GameHub: React.FC<GameHubProps> = ({
 
   return (
     <div className="game-hub">
+      {showSettings && <SettingsModal inGame onClose={() => setShowSettings(false)} />}
       <div className="hub-header">
         <div className="hub-tabs">
           {tabs.map((tab) => (
@@ -289,6 +292,13 @@ export const GameHub: React.FC<GameHubProps> = ({
           ))}
         </div>
         <div className="hub-encounter-modifier">
+          <button
+            className="hub-tab"
+            onClick={() => setShowSettings(true)}
+            title="Save your progress to a file"
+          >
+            ⚙ Settings
+          </button>
           <QuestIndicator questLog={questLog} />
           <span className="modifier-badge">
             Encounter Mod:{" "}

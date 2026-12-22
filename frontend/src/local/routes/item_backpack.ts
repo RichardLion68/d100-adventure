@@ -2,6 +2,7 @@
 import { HttpError } from "../http";
 import { router } from "../router";
 import { now, ref, table, uuid, type Row } from "../store";
+import type { GearMods } from "../gearMods";
 
 function isInt(v: unknown): v is number {
   return typeof v === "number" && Number.isInteger(v);
@@ -203,4 +204,102 @@ r.patch("{adventurer_id}/consumables", ({ params, body }) => {
     food_count: adv.food_count,
     oil_count: adv.oil_count,
   };
+});
+
+// --- Move an Item Backpack entry to the Equipment Backpack ------------------------
+
+const PREFIX_BONUS: Record<string, number> = { Finer: 1, Greater: 2, Superior: 3 };
+const PREFIX_DEF: Record<string, number> = { Finer: 0.2, Greater: 0.4, Superior: 0.6 };
+
+/** Works out which weapon/armor (and Finer/Greater/Superior or Legend bonuses) an item's name describes. */
+function resolveGear(rawName: string): { kind: "weapon" | "armor"; id: number; mods: GearMods | null } | null {
+  let name = rawName.trim();
+  let prefix: string | undefined;
+  const pm = name.match(/^(Finer|Greater|Superior)\s+(.*)$/);
+  if (pm) {
+    prefix = pm[1];
+    name = pm[2];
+  }
+  // Longest base-item name that the remaining text starts with
+  const candidates: { kind: "weapon" | "armor"; id: number; base: string }[] = [
+    ...ref("weapons").all().map((t) => ({ kind: "weapon" as const, id: t.id, base: String(t.name).trim() })),
+    ...ref("armor").all().map((t) => ({ kind: "armor" as const, id: t.id, base: String(t.name).trim() })),
+  ].sort((a, b) => b.base.length - a.base.length);
+  const hit = candidates.find((c) => name === c.base || name.startsWith(`${c.base} of `));
+  if (!hit) return null;
+
+  const mods: GearMods = {};
+  if (prefix) {
+    if (hit.kind === "weapon") mods.dmg = PREFIX_BONUS[prefix];
+    else mods.def = PREFIX_DEF[prefix];
+    mods.prefix = prefix;
+  }
+  const rest = name.slice(hit.base.length).trim(); // "" | "of the Crab" | "of Fire Ball"
+  if (rest) {
+    const legend = ref("legends").find(
+      (l) => String(l.legends_name).replace(/^LEGEND/, "").trim() === rest,
+    );
+    if (legend) {
+      mods.legend = {
+        name: `${hit.base}${String(legend.legends_name).replace(/^LEGEND/, "")}`,
+        adjustment_number: legend.adjustment_number,
+        adjustment_value: legend.adjustment_value,
+        gp_value: legend.gp_value,
+        fix_cost: legend.fix_cost,
+      };
+    } else if (rest.startsWith("of ")) {
+      // Spell-imbued legend item, e.g. "Great Sword of Fire Ball"
+      mods.suffix = rest.slice(3);
+    }
+  }
+  return { kind: hit.kind, id: hit.id, mods: Object.keys(mods).length ? mods : null };
+}
+
+r.post("{adventurer_id}/item-backpack/{slot:int}/to-equipment", ({ params, body }) => {
+  const id = params.adventurer_id as string;
+  const b = (body && typeof body === "object" ? body : {}) as Row;
+  const fromSlot = params.slot as number;
+  const wanted = optInt(b, "equipment_slot");
+
+  const tmplRow = findSlot(id, fromSlot);
+  const customRow = tmplRow ? undefined : customSlots().find((c) => c.adventurer_id === id && c.slot === fromSlot);
+  if (!tmplRow && !customRow) throw new HttpError(404, "No item in that slot");
+  const itemName: string = tmplRow ? ref("items").get(tmplRow.item_template_id)?.name : customRow!.item_name;
+
+  const gear = resolveGear(itemName ?? "");
+  if (!gear) {
+    throw new HttpError(
+      400,
+      `${itemName} is not a specific weapon or armor, so it can't go in the Equipment Backpack.`,
+    );
+  }
+
+  const eq = table("equipment_backpack_items");
+  const used = new Set(eq.filter((e) => e.adventurer_id === id).map((e) => e.slot));
+  let target = wanted;
+  if (target !== null && (target < 1 || target > 10)) throw new HttpError(400, "Slot must be between 1 and 10");
+  if (target !== null && used.has(target)) throw new HttpError(400, `Equipment slot ${target} is already occupied`);
+  if (target === null) {
+    target = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => !used.has(n)) ?? null;
+  }
+  if (target === null) throw new HttpError(400, "Your equipment backpack is full");
+
+  eq.insert({
+    id: uuid(),
+    adventurer_id: id,
+    slot: target,
+    armor_template_id: gear.kind === "armor" ? gear.id : null,
+    weapon_template_id: gear.kind === "weapon" ? gear.id : null,
+    damage_tracks: 0,
+    mods: gear.mods,
+    created_at: now(),
+  });
+
+  // Take one off the Item Backpack stack
+  const row = (tmplRow ?? customRow)!;
+  if ((row.quantity ?? 1) > 1) row.quantity -= 1;
+  else if (tmplRow) slots().delete(tmplRow.id);
+  else customSlots().delete(customRow!.id);
+
+  return { message: `${itemName} moved to the Equipment Backpack`, equipment_slot: target };
 });

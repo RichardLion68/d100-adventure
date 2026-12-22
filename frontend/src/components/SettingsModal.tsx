@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { downloadSave, eraseAll, loadSave } from "@/local/saveFile";
+import { downloadSave, eraseAll, lastSavedAt, loadSave } from "@/local/saveFile";
 
-export function SettingsModal({ onClose }: { onClose: () => void }) {
+export function SettingsModal({ onClose, inGame = false }: { onClose: () => void; inGame?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(() => lastSavedAt());
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   const onFile = async (file: File | undefined) => {
@@ -35,10 +36,21 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
         <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           <p style={{ color: "var(--text)" }}>
             Your game is stored in this browser only. Save it to a file to back it up or move it to another browser.
+            {inGame && " Save before you close the browser or clear its data — your progress is not kept anywhere else."}
           </p>
-          <button className="game-button primary" onClick={() => { downloadSave(); setMessage({ text: "Save file downloaded." }); }}>
-            Save to file
+          <button
+            className="game-button primary"
+            onClick={() => {
+              downloadSave();
+              setSavedAt(lastSavedAt());
+              setMessage({ text: "Save file downloaded." });
+            }}
+          >
+            Save progress to file
           </button>
+          <p style={{ color: "var(--text)", fontSize: "0.85rem", margin: 0 }}>
+            {savedAt ? `Last saved to a file: ${new Date(savedAt).toLocaleString()}` : "Not saved to a file yet."}
+          </p>
           <button className="game-button" onClick={() => fileRef.current?.click()}>
             Load from file
           </button>
@@ -49,7 +61,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             style={{ display: "none" }}
             onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }}
           />
-          <button className="game-button" onClick={onErase}>Erase all data</button>
+          {!inGame && <button className="game-button" onClick={onErase}>Erase all data</button>}
           {message && (
             <p role="status" style={{ color: message.error ? "#e66" : "var(--text)" }}>{message.text}</p>
           )}

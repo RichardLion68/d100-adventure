@@ -107,6 +107,14 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
     }
     try {
       const data = JSON.parse(e.dataTransfer.getData("application/json"));
+      if (data.itemType === "item") {
+        // From the Item Backpack: only weapons and armor can move over
+        await post(`/adventurers/${adventurerId}/item-backpack/${data.slot}/to-equipment`, {
+          equipment_slot: targetSlot,
+        });
+        onRefresh();
+        return;
+      }
       const body: Record<string, unknown> = { slot: targetSlot };
       if (data.as_type === "weapon") {
         body.weapon_template_id = data.id;
@@ -123,8 +131,9 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
       }
 
       onRefresh();
-    } catch {
-      showNotif("error", "Failed to add item to backpack.");
+    } catch (err) {
+      const e = err as { detail?: string };
+      showNotif("error", e.detail ?? "Failed to add item to backpack.");
     }
   };
 
