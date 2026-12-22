@@ -638,8 +638,23 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       logMessage: (r) =>
         `Find: ${r.details} (roll ${roll}${findModifier !== 0 ? ` + ${findModifier} = ${modifiedRoll}` : ""})`,
       fallbackError: "Failed to fetch find result",
-      onResult: (r) =>
-        appendRef("find_ref", `F${modifiedRoll} ${findLabel(r.details)}`),
+      onResult: (r) => {
+        appendRef("find_ref", `F${modifiedRoll} ${findLabel(r.details)}`);
+        // "Shade 1 pip on the Lever Track": the lever goes onto the Adventure Sheet counter.
+        if (/Lever Track/i.test(r.details)) {
+          get<{ levers_count?: number }>(`/adventurers/${adventurerId}`)
+            .then((adv) =>
+              put(`/adventurers/${adventurerId}`, {
+                levers_count: Math.min(10, (adv.levers_count ?? 0) + 1),
+              }),
+            )
+            .then(() => {
+              addDungeonRollToActionLog(adventurerId, "🔧 +1 lever added to your Adventure Sheet.", "info");
+              onAdventurerUpdate?.();
+            })
+            .catch(() => {});
+        }
+      },
     });
   };
 

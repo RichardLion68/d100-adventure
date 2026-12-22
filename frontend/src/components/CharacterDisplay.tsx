@@ -577,7 +577,11 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
           onSkillExperienceChange={handleSkillExperienceChange}
         />
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <SuppliesDisplay inventory={adventurer} />
+          <SuppliesDisplay
+            inventory={adventurer}
+            adventurerId={adventurer.id}
+            onChange={onRefresh}
+          />
           <DiseasePoisonPanel
             poisonCount={poisonCount}
             diseaseCount={diseaseCount}

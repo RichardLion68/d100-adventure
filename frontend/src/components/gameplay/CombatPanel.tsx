@@ -26,6 +26,7 @@ import React, {
 } from "react";
 import { patch, post, put } from "../../api/client";
 import ChangeEquippedItemsCard from "./ChangeEquippedItemsCard";
+import ItemInfo from "../ItemInfo";
 import { lookupDeathKill, type DeathKill } from "./deathKill";
 
 /** d10 hit location rolls that target equipped items (damage tracks applied to the item) */
@@ -859,8 +860,23 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // Table K result of the killing blow; set the moment the monster dies so it is available
   // when the (possibly delayed) victory is reported.
   const deathKillRef = useRef<DeathKill | null>(null);
+  // A victory is reported once per fight. State updaters can run twice (React StrictMode), and
+  // several victory paths can overlap, so guard both the Combat Track entry and the hand-off.
+  const victoryReportedRef = useRef(false);
+  const killRecordedRef = useRef(false);
+  const recordKill = useCallback(() => {
+    if (killRecordedRef.current) return;
+    killRecordedRef.current = true;
+    post(`/adventurers/${adventurer.id}/combat-track`, {
+      encounter_id: encounter.id,
+    }).catch(() => {});
+  }, [adventurer.id, encounter.id]);
   const onCombatEnd = useCallback(
     (outcome: string, monsterName: string) => {
+      if (outcome === "victory") {
+        if (victoryReportedRef.current) return;
+        victoryReportedRef.current = true;
+      }
       if (outcome === "defeat" && (adventurer.life ?? 0) > 0) {
         setCs((prev) =>
           prev.phase === "combat_over" && prev.outcome === "defeat"
@@ -1889,9 +1905,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           xpSkillAlloc: {},
           log: [...prev.log, ...logs],
         }));
-        post(`/adventurers/${adventurer.id}/combat-track`, {
-          encounter_id: encounter.id,
-        }).catch(() => {});
+        recordKill();
         onCombatEnd("victory", encounter.monster_name);
       } else {
         logs.push(
@@ -1914,6 +1928,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }
     },
     [
+      recordKill,
       cs.round,
       cs.monsterHpList,
       cs.darkMagicEffect,
@@ -2593,9 +2608,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       });
 
       if (didWin) {
-        post(`/adventurers/${adventurer.id}/combat-track`, {
-          encounter_id: encounter.id,
-        }).catch(() => {});
+        recordKill();
         onCombatEnd("victory", encounter.monster_name);
         addToActionLog(`Victory! Defeated ${encounter.monster_name}.`, "info");
       } else if (blockedSnapshot && !checkResurrection) {
@@ -2603,7 +2616,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }
     },
     [
-      adventurer.id,
+      recordKill,
       cs.pendingAdvDmgRoll,
       cs.monsterHpList,
       cs.monsterBlockedThisRound,
@@ -2659,17 +2672,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           outcome: "victory",
           log: [...prev.log, ...logs],
         }));
-        post(`/adventurers/${adventurer.id}/combat-track`, {
-          encounter_id: encounter.id,
-        }).catch(() => {});
+        recordKill();
         onCombatEnd("victory", encounter.monster_name);
         addToActionLog(`Victory! Defeated ${encounter.monster_name}.`, "info");
       }
     },
     [
+      recordKill,
       cs.round,
       cs.monsterMaxHpList,
-      adventurer.id,
       encounter,
       onCombatEnd,
       addToActionLog,
@@ -2758,9 +2769,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           }
           if (prev.pendingDeathBlow) {
             // Death blow miss — monster is defeated, go to victory
-            post(`/adventurers/${adventurer.id}/combat-track`, {
-              encounter_id: encounter.id,
-            }).catch(() => {});
+            recordKill();
             setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
             return {
               ...prev,
@@ -2806,7 +2815,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }));
     },
     [
-      encounter.id,
+      recordKill,
       cs.round,
       cs.monsterAttackBonus,
       cs.darkMagicEffect,
@@ -3083,9 +3092,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           log: [...prev.log, ...logs, ...extraLogs],
         }));
         if (nextPhase === "combat_over" && cs.pendingDeathBlow) {
-          post(`/adventurers/${adventurer.id}/combat-track`, {
-            encounter_id: encounter.id,
-          }).catch(() => {});
+          recordKill();
           setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
         }
         if (nextPhase === "reaction_pending") setTimeout(nextRound, 0);
@@ -3196,13 +3203,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         .catch(() => {});
       if (nextPhase === "combat_over" && cs.pendingDeathBlow) {
         setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
-        post(`/adventurers/${adventurer.id}/combat-track`, {
-          encounter_id: encounter.id,
-        }).catch(() => {});
+        recordKill();
       }
       if (nextPhase === "reaction_pending") setTimeout(nextRound, 0);
     },
     [
+      recordKill,
       effMonDef,
       cs,
       hasDeathTouch,
@@ -3288,9 +3294,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         };
       });
       if (wins) {
-        post(`/adventurers/${adventurer.id}/combat-track`, {
-          encounter_id: encounter.id,
-        }).catch(() => {});
+        recordKill();
         setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
       }
 
@@ -3314,6 +3318,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }, 0);
     },
     [
+      recordKill,
       cs,
       adventurer.id,
       encounter,
@@ -3419,9 +3424,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       .then(onAdventurerUpdate)
       .catch(() => {});
     if (wins) {
-      post(`/adventurers/${adventurer.id}/combat-track`, {
-        encounter_id: encounter.id,
-      }).catch(() => {});
+      recordKill();
       setTimeout(() => onCombatEnd("victory", encounter.monster_name), 0);
     }
     setTimeout(() => {
@@ -3431,7 +3434,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       });
     }, 0);
   }, [
-    encounter.id,
+    recordKill,
     cs,
     adventurer.id,
     encounter.monster_name,
@@ -4399,14 +4402,19 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                   </button>
                 )}
                 {adventurer.belt_items.map((bi) => (
-                  <button
+                  <span
                     key={bi.id}
-                    className="game-button"
-                    style={{ fontSize: "0.82rem" }}
-                    onClick={() => handleUseBeltItem(bi.id, bi.item_name)}
+                    style={{ display: "inline-flex", alignItems: "center" }}
                   >
-                    🎒 {bi.item_name} (d10 {bi.d10_range})
-                  </button>
+                    <button
+                      className="game-button"
+                      style={{ fontSize: "0.82rem" }}
+                      onClick={() => handleUseBeltItem(bi.id, bi.item_name)}
+                    >
+                      🎒 {bi.item_name} (d10 {bi.d10_range})
+                    </button>
+                    <ItemInfo name={bi.item_name} />
+                  </span>
                 ))}
                 {(cs.fearFailed || cs.webBlockedThisRound) && (
                   <span

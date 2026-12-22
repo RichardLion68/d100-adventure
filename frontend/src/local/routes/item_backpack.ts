@@ -84,6 +84,29 @@ r.get("{adventurer_id}/item-backpack", ({ params }) => {
   return result;
 });
 
+const SUPPLY_CAPS: Record<string, number> = { keys_count: 10, picks_count: 20 };
+
+/** A found Key / Lock Picks item also raises the Keys / Picks counter on the Adventure Sheet. */
+function addFoundSupplies(adventurerId: string, itemTemplateId: number, quantity: number) {
+  const tmpl = ref("items").get(itemTemplateId);
+  if (!tmpl) return;
+  const desc = String(tmpl.description ?? "");
+  let field: string | null = null;
+  let amount = 0;
+  let m: RegExpMatchArray | null;
+  if ((m = desc.match(/shade in (\d+) pips? (?:on|to) the Key Track/i))) {
+    field = "keys_count";
+    amount = +m[1];
+  } else if ((m = desc.match(/add (\d+) picks? to the Supply/i))) {
+    field = "picks_count";
+    amount = +m[1];
+  }
+  if (!field) return;
+  const adv = table("adventurers").get(adventurerId);
+  if (!adv) return;
+  adv[field] = Math.min(SUPPLY_CAPS[field], (adv[field] ?? 0) + amount * quantity);
+}
+
 r.post("{adventurer_id}/item-backpack", ({ params, body }) => {
   const id = params.adventurer_id as string;
   const b = requireBody(body);
@@ -91,6 +114,9 @@ r.post("{adventurer_id}/item-backpack", ({ params, body }) => {
   const quantity = intWithDefault(b, "quantity", 1);
 
   if (!table("adventurers").get(id)) throw new HttpError(404, "Adventurer not found");
+
+  // Keys and Lock Picks also add to the Supplies counters on the Adventurer page.
+  addFoundSupplies(id, itemTemplateId, quantity);
 
   const existing = slots().find(
     (s) => s.adventurer_id === id && s.item_template_id === itemTemplateId,

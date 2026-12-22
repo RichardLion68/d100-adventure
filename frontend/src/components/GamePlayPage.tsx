@@ -14,7 +14,7 @@
  * - Collapsible sidebar panels for inventory, skills, backpacks
  * - Dynamic encounter, armor, and weapon generation from d100 rolls
  */
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { PartyPanel } from "./gameplay/PartyPanel";
 import { QuickEquipment } from "./gameplay/QuickEquipment";
 import { QuickBeltSlots } from "./gameplay/QuickBeltSlots";
@@ -812,9 +812,13 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   );
   const hasRecentRoll = effectiveD100Roll !== null;
 
+  const handledPendingCombatRef = useRef<unknown>(null);
   // ── Handle pending combat from Dungeon Map ──────────────────────────────
   useEffect(() => {
     if (!pendingCombatFromDungeon) return;
+    // StrictMode runs mount effects twice; start each Dungeon-initiated fight only once.
+    if (handledPendingCombatRef.current === pendingCombatFromDungeon) return;
+    handledPendingCombatRef.current = pendingCombatFromDungeon;
 
     const { encounter, roll } = pendingCombatFromDungeon;
 
