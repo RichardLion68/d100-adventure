@@ -37,6 +37,8 @@ export function describeItem(name: string): string | undefined {
     const row = ref(t).find((r) => norm(r.treasure_name) === n);
     if (row) return row.treasure_description;
   }
+  const need = ref("needed").find((r) => norm(r.item_name) === n);
+  if (need) return need.details;
   return undefined;
 }
 
@@ -48,11 +50,11 @@ export function parseConsumable(desc: string | undefined): Consumable | null {
   if ((m = desc.match(/remove up to (\d+) shaded pips on the Disease/i))) return { type: "disease", n: +m[1] };
   if ((m = desc.match(/gain (\d+) Fate Points?/i))) return { type: "fate", n: +m[1] };
   if ((m = desc.match(/gain (\d+) Life points?/i))) return { type: "life", n: +m[1] };
-  if ((m = desc.match(/gain (\d+) points? of Primary (Str\w*|Dex\w*|Int\w*|HP)/i))) {
+  if ((m = desc.match(/gai\w* (\d+) points? of Primary (Str\w*|Dex\w*|Int\w*|HP)/i))) {
     const s = m[2].toLowerCase();
     return { type: "primary", stat: s === "hp" ? "health" : statOf(s), n: +m[1] };
   }
-  if ((m = desc.match(/\+(\d+) (Str|Dex|Int) until you next shade/i)))
+  if ((m = desc.match(/\+(\d+) (Str|Dex|Int) until you next (?:shade|mark)/i)))
     return { type: "effect", kind: "stat_time", stat: statOf(m[2]), value: +m[1], until: "until the Time Track advances" };
   if ((m = desc.match(/\+(\d+) (Str|Dex|Int) to your next d100/i)))
     return { type: "effect", kind: "stat_roll", stat: statOf(m[2]), value: +m[1], until: "your next d100 roll" };
