@@ -3,7 +3,7 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CharacterCreator from "./components/CharacterCreator";
 import AdventurersTable from "./components/AdventurersTable";
@@ -11,7 +11,7 @@ import { GameHub } from "./components/GameHub";
 import type { Adventurer } from "./components/CharacterDisplay";
 import { get, del } from "./api/client";
 import { SettingsModal } from "./components/SettingsModal";
-import { requestPersistentStorage } from "./local/saveFile";
+import { requestPersistentStorage, loadSave } from "./local/saveFile";
 import "./App.css";
 
 const queryClient = new QueryClient();
@@ -89,6 +89,35 @@ const LoadGameModal = ({
     queryFn: () => get<Adventurer[]>("/adventurers"),
   });
 
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [fileMessage, setFileMessage] = useState<{
+    text: string;
+    error?: boolean;
+  } | null>(null);
+
+  const handleSaveFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (
+      adventurers &&
+      adventurers.length > 0 &&
+      !window.confirm(
+        "Loading a save file replaces ALL adventurers currently stored in this browser. Continue?",
+      )
+    ) {
+      return;
+    }
+    try {
+      const { adventurers: count } = loadSave(await file.text());
+      setFileMessage({ text: `Loaded ${count} adventurer(s). Reloading…` });
+      setTimeout(() => window.location.reload(), 600);
+    } catch (e) {
+      setFileMessage({
+        text: e instanceof Error ? e.message : "Failed to load save file.",
+        error: true,
+      });
+    }
+  };
+
   const [deleteTarget, setDeleteTarget] = useState<Adventurer | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -159,6 +188,33 @@ const LoadGameModal = ({
               </ul>
             </div>
           )}
+
+          <div className="modal-body">
+            <button
+              className="game-button"
+              onClick={() => fileRef.current?.click()}
+            >
+              📂 Load from file
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json,.json"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                void handleSaveFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            {fileMessage && (
+              <p
+                role="status"
+                style={{ color: fileMessage.error ? "#e66" : "var(--text)" }}
+              >
+                {fileMessage.text}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
