@@ -225,6 +225,37 @@ r.delete("{adventurer_id}/item-backpack/{slot:int}", ({ params }) => {
   return { message: "Item backpack slot removed successfully" };
 });
 
+// POST {adventurer_id}/item-backpack/{slot}/sell -> sell some or all of a stack for its gold value
+r.post("{adventurer_id}/item-backpack/{slot:int}/sell", ({ params, body }) => {
+  const id = params.adventurer_id as string;
+  const b = body === undefined || body === null ? {} : requireBody(body);
+  const adv = table("adventurers").get(id);
+  if (!adv) throw new HttpError(404, "Adventurer not found");
+
+  const std = findSlot(id, params.slot as number);
+  const custom = std
+    ? undefined
+    : customSlots().find((x) => x.adventurer_id === id && x.slot === params.slot);
+  const s = std ?? custom;
+  if (!s) throw new HttpError(404, "No item in that slot");
+
+  const quantity = intWithDefault(b, "quantity", s.quantity);
+  if (quantity < 1 || quantity > s.quantity)
+    throw new HttpError(400, `Quantity must be between 1 and ${s.quantity}`);
+
+  const resp = std ? buildResponse(std) : customResponse(custom as Row);
+  const unit = Number(resp.gold_value) || 0;
+  const earned = unit * quantity;
+
+  if (quantity >= s.quantity) {
+    (std ? slots() : customSlots()).delete(s.id);
+  } else {
+    s.quantity -= quantity;
+  }
+  adv.gold = (adv.gold ?? 0) + earned;
+  return { item_name: resp.item_name, quantity, gold_earned: earned, gold: adv.gold };
+});
+
 r.patch("{adventurer_id}/consumables", ({ params, body }) => {
   const b = requireBody(body);
   const picks = optInt(b, "picks");

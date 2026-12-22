@@ -8,6 +8,7 @@ import type { ArmorSlotKey, EquippedSlot } from "./BlacksmithModal";
 import { SupplyShopModal } from "./SupplyShopModal";
 import { MarketShopModal } from "./MarketShopModal";
 import { TrainingModal } from "./TrainingModal";
+import { SellItemsModal } from "./SellItemsModal";
 import "./TownPage.css";
 
 interface TownPageProps {
@@ -53,6 +54,7 @@ export const TownPage: React.FC<TownPageProps> = ({
   const [showSupplyModal, setShowSupplyModal] = useState(false);
   const [showMarketModal, setShowMarketModal] = useState(false);
   const [showTrainingModal, setShowTrainingModal] = useState(false);
+  const [showSellModal, setShowSellModal] = useState(false);
 
   // ── Healer ──────────────────────────────────────────────────────────
   const lostHP = Math.min(
@@ -242,6 +244,18 @@ export const TownPage: React.FC<TownPageProps> = ({
         </div>
 
         <div className="town-card">
+          <div className="town-card-icon">💰</div>
+          <h3>Sell Items</h3>
+          <p>Sell items from your Item Backpack to collect their gold value.</p>
+          <button
+            className="refresh-button"
+            onClick={() => setShowSellModal(true)}
+          >
+            Sell
+          </button>
+        </div>
+
+        <div className="town-card">
           <div className="town-card-icon">⚖️</div>
           <h3>Supply Trader</h3>
           <p>
@@ -326,6 +340,15 @@ export const TownPage: React.FC<TownPageProps> = ({
           onRepair={handleRepair}
           onSell={handleSell}
           onCancel={() => setShowBlacksmithModal(false)}
+        />
+      )}
+
+      {showSellModal && (
+        <SellItemsModal
+          adventurerId={String(adventurer.id)}
+          currentGold={adventurer.gold}
+          onSold={onAdventurerUpdate}
+          onCancel={() => setShowSellModal(false)}
         />
       )}
 
