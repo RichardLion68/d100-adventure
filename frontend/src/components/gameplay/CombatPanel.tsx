@@ -2153,11 +2153,19 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     async (beltItemId: string, itemName: string) => {
       let resultMsg = `🎒 Used: ${itemName}.`;
       try {
-        const res = await post<{ message: string }>(
-          `/adventurers/${adventurer.id}/use-item`,
-          { source: "belt", belt_item_id: beltItemId },
-        );
+        const res = await post<{
+          message: string;
+          adventurer?: { characteristics?: { health_points_adjusted?: number } };
+        }>(`/adventurers/${adventurer.id}/use-item`, {
+          source: "belt",
+          belt_item_id: beltItemId,
+        });
         resultMsg = `🧪 ${res.message}`;
+        // The combat panel tracks HP itself, so carry the healed value into it.
+        const healedHp = res.adventurer?.characteristics?.health_points_adjusted;
+        if (typeof healedHp === "number") {
+          setCs((prev) => ({ ...prev, adventurerHp: healedHp }));
+        }
         addToActionLog(`🧪 Consumed ${res.message}`, "info");
         onAdventurerUpdate();
       } catch (err) {
