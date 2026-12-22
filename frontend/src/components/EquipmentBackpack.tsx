@@ -105,6 +105,20 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
       showNotif("error", `Slot ${targetSlot} is already occupied.`);
       return;
     }
+    // From a Belt slot: only specific weapons/armor can move over
+    const beltId = e.dataTransfer.getData("application/x-belt-item");
+    if (beltId) {
+      try {
+        await post(`/adventurers/${adventurerId}/belt-items/${beltId}/to-equipment`, {
+          equipment_slot: targetSlot,
+        });
+        onRefresh();
+      } catch (err) {
+        const er = err as { detail?: string; message?: string };
+        showNotif("error", er.detail ?? er.message ?? "Failed to move belt item.");
+      }
+      return;
+    }
     try {
       const data = JSON.parse(e.dataTransfer.getData("application/json"));
       if (data.itemType === "item") {

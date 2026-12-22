@@ -316,3 +316,42 @@ r.post("{adventurer_id}/item-backpack/{slot:int}/to-equipment", ({ params, body 
 
   return { message: `${itemName} moved to the Equipment Backpack`, equipment_slot: target };
 });
+
+// Belt slot -> Equipment Backpack (the belt item is removed)
+r.post("{adventurer_id}/belt-items/{item_id}/to-equipment", ({ params, body }) => {
+  const id = params.adventurer_id as string;
+  const b = (body && typeof body === "object" ? body : {}) as Row;
+  const wanted = optInt(b, "equipment_slot");
+  const belt = table("belt_items");
+  const beltRow = belt.find((x) => x.id === params.item_id && x.adventurer_id === id);
+  if (!beltRow) throw new HttpError(404, "Belt item not found");
+  const itemName: string = beltRow.item_name;
+
+  const gear = resolveGear(itemName ?? "");
+  if (!gear) {
+    throw new HttpError(
+      400,
+      `${itemName} is not a specific weapon or armor, so it can't go in the Equipment Backpack.`,
+    );
+  }
+  const eq = table("equipment_backpack_items");
+  const used = new Set(eq.filter((e) => e.adventurer_id === id).map((e) => e.slot));
+  let target = wanted;
+  if (target !== null && (target < 1 || target > 10)) throw new HttpError(400, "Slot must be between 1 and 10");
+  if (target !== null && used.has(target)) throw new HttpError(400, `Equipment slot ${target} is already occupied`);
+  if (target === null) target = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => !used.has(n)) ?? null;
+  if (target === null) throw new HttpError(400, "Your equipment backpack is full");
+
+  eq.insert({
+    id: uuid(),
+    adventurer_id: id,
+    slot: target,
+    armor_template_id: gear.kind === "armor" ? gear.id : null,
+    weapon_template_id: gear.kind === "weapon" ? gear.id : null,
+    damage_tracks: 0,
+    mods: gear.mods,
+    created_at: now(),
+  });
+  belt.delete(beltRow.id);
+  return { message: `${itemName} moved to the Equipment Backpack`, equipment_slot: target };
+});

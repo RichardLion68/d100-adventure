@@ -82,6 +82,7 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
 
   const handleDragStart = (e: React.DragEvent, item: BeltItem) => {
     e.dataTransfer.setData("text/plain", item.id);
+    e.dataTransfer.setData("application/x-belt-item", item.id);
     e.dataTransfer.effectAllowed = "move";
   };
 
