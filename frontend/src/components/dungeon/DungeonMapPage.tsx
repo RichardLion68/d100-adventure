@@ -1369,7 +1369,9 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
           )}
 
           <ul className="map-list">
-            {maps.map((m) => (
+            {[...maps]
+              .sort((a, b) => Number(a.is_complete) - Number(b.is_complete))
+              .map((m) => (
               <li
                 key={m.id}
                 className={`map-list-item ${m.id === activeMapId ? "active" : ""}`}
