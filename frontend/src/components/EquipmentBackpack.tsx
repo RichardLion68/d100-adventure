@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ItemInfo from "./ItemInfo";
 import { post, del } from "../api/client";
 import StarRating from "./StarRating";
 
@@ -330,6 +331,7 @@ export const EquipmentBackpack: React.FC<EquipmentBackpackProps> = ({
                     }}
                   >
                     {item ? item.name : showDrop ? "Drop here" : "— empty —"}
+                    {item && <ItemInfo name={item.name} />}
                     {item?.mods_text && (
                       <span
                         style={{

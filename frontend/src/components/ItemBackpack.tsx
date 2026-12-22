@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import ItemInfo from "./ItemInfo";
 import { post, put, del } from "../api/client";
 import { isConsumable } from "../local/consumables";
 import { errorText, drinkItem } from "./useItem";
@@ -314,6 +315,7 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
                     }}
                   >
                     {s.item_name}
+                    <ItemInfo name={s.item_name} />
                   </td>
                   <td
                     style={{

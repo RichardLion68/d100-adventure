@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from "react";
+import ItemInfo from "./ItemInfo";
 import StarRating from "./StarRating";
 import { post } from "../api/client";
 
@@ -446,6 +447,7 @@ export const EquipmentSection: React.FC<EquipmentSectionProps> = ({
                   }}
                 >
                   {armor.name}
+                  <ItemInfo name={armor.name} />
                   {armor.mods_text && (
                     <div style={{ fontSize: "0.7rem", color: "var(--gold)", fontWeight: 700 }}>
                       {armor.mods_text}

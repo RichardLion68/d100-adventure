@@ -2143,6 +2143,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           { source: "belt", belt_item_id: beltItemId },
         );
         resultMsg = `🧪 ${res.message}`;
+        addToActionLog(`🧪 Consumed ${res.message}`, "info");
         onAdventurerUpdate();
       } catch (err) {
         const detail = (err as { message?: string })?.message;
@@ -2171,6 +2172,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }
     },
     [
+      addToActionLog,
       adventurer.id,
       cs.monsterBlockedThisRound,
       encounter.monster_name,
