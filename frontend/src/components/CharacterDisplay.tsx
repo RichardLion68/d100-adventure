@@ -7,7 +7,7 @@ import { BeltSection } from "./BeltSection";
 import { EquipmentBackpack } from "./EquipmentBackpack";
 import { ItemBackpack } from "./ItemBackpack";
 import { DiseasePoisonPanel } from "./DiseasePoisonPanel";
-import { del, put } from "../api/client";
+import { del, post, put } from "../api/client";
 
 import type { Armor, ArmorSlot } from "./EquipmentSection";
 import type { EquipmentBackpackItem } from "./EquipmentBackpack";
@@ -21,6 +21,7 @@ export interface AdventurerSkill {
 
 export interface Adventurer {
   id: string;
+  active_effects?: { id: string; name: string; kind: string; value: number; until: string }[];
   first_name: string;
   last_name?: string;
   descriptor?: string;
@@ -467,6 +468,40 @@ export const CharacterDisplay: React.FC<CharacterDisplayProps> = ({
           }}
         >
           {notification.message}
+        </div>
+      )}
+
+      {(adventurer.active_effects ?? []).length > 0 && (
+        <div
+          style={{ display: "flex", flexWrap: "wrap", gap: "6px", margin: "8px 0" }}
+        >
+          {(adventurer.active_effects ?? []).map((e) => (
+            <span
+              key={e.id}
+              title={`Lasts until ${e.until}`}
+              style={{
+                padding: "3px 10px",
+                borderRadius: "12px",
+                fontSize: "0.78rem",
+                border: "1px solid var(--accent, #888)",
+                background: "rgba(120,180,255,0.12)",
+              }}
+            >
+              🧪 {e.name} — until {e.until}{" "}
+              <button
+                aria-label={`Dismiss ${e.name}`}
+                onClick={async () => {
+                  await post(`/adventurers/${adventurer.id}/effects/consume`, {
+                    id: e.id,
+                  }).catch(() => {});
+                  onRefresh?.();
+                }}
+                style={{ background: "none", border: "none", cursor: "pointer" }}
+              >
+                ✕
+              </button>
+            </span>
+          ))}
         </div>
       )}
 

@@ -190,6 +190,7 @@ interface Adventurer {
   armor_legs_damage_tracks?: number;
   armor_feet_damage_tracks?: number;
   belt_items: BeltItem[];
+  active_effects?: { id: string; kind: string; value: number; name: string }[];
 }
 
 interface EncounterResult {
@@ -877,7 +878,26 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   // Derived stats
   const advAtkBase = getAdventurerAttackStat(adventurer);
-  const advWpnDmg = getWeaponDmgMod(adventurer);
+  const effectSum = (kind: string) =>
+    (adventurer.active_effects ?? [])
+      .filter((e) => e.kind === kind)
+      .reduce((a, e) => a + e.value, 0);
+  const effDmgBonus = effectSum("dmg");
+  const effMonDef = effectSum("monster_def");
+  const advWpnDmg = getWeaponDmgMod(adventurer) + effDmgBonus;
+  // Spend one-shot potion effects (kept in a ref so roll handlers can call it).
+  const spendEffectsRef = useRef<(kinds: string[]) => void>(() => {});
+  useEffect(() => {
+    spendEffectsRef.current = (kinds: string[]) => {
+      const have = (adventurer.active_effects ?? []).some((e) =>
+        kinds.includes(e.kind),
+      );
+      if (!have) return;
+      post(`/adventurers/${adventurer.id}/effects/consume`, { kinds })
+        .then(onAdventurerUpdate)
+        .catch(() => {});
+    };
+  });
 
   // FLY/PHASE: each makes the monster harder to hit (-10 AV each, cumulative)
   // FLY only hampers melee (Str) attacks; ranged (Dex) attacks ignore it.
@@ -1071,6 +1091,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Aware");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(roll, "intelligence", ["Aware"], adventurer);
       setCs((prev) => {
         const logs: CombatLogEntry[] = [
@@ -1262,12 +1283,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const dmgMod =
         encounter.damage_value + (cs.darkMagicEffect === "evil_touch" ? 2 : 0);
       const rawDmg = d6 + dmgMod + loc.modifier;
-      const armor = armorForHit(
-        adventurer,
-        loc.slot,
-        hasDeathTouch,
-        cs.frozenDefPenalty,
-      );
+      const armor =
+        armorForHit(
+          adventurer,
+          loc.slot,
+          hasDeathTouch,
+          cs.frozenDefPenalty,
+        ) + effMonDef;
+      spendEffectsRef.current(["monster_def"]);
       const afterDef = Math.max(0, rawDmg - armor);
       const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${armor}) = ${afterDef}`;
       const logs: CombatLogEntry[] = [
@@ -1391,6 +1414,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       }
     },
     [
+      effMonDef,
       cs.round,
       cs.pendingMonDmgRoll,
       cs.adventurerHp,
@@ -1514,6 +1538,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.intelligence - 10 + skillRank(adventurer, "Bravery");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(roll, "intelligence", ["Bravery"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -1750,6 +1775,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleKillRoll = useCallback(
     (roll: number) => {
       const hit = passesTest(roll, advAtk);
+      spendEffectsRef.current(["stat_roll"]);
       const primaryChar = getAttackChar(adventurer);
       const xp = buildPendingXP(roll, primaryChar, [], adventurer);
       const logs: CombatLogEntry[] = [
@@ -1808,6 +1834,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         encounter.defense_value +
         (cs.darkMagicEffect === "shadowy_cloak" ? 4 : 0);
       const dmg = Math.max(0, d6 + advWpnDmg + loc.modifier - monDef);
+      spendEffectsRef.current(["dmg"]);
       logs.push(
         logEntry(
           cs.round,
@@ -1880,6 +1907,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.strength - 10 + skillRank(adventurer, "Escape");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(roll, "strength", [], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -1992,6 +2020,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity - 10 + skillRank(adventurer, "Escape");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(
         roll,
         "dexterity",
@@ -2081,15 +2110,21 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   }, [encounter.monster_name, advAtk]);
 
   const handleUseBeltItem = useCallback(
-    (itemName: string) => {
+    async (beltItemId: string, itemName: string) => {
+      let resultMsg = `🎒 Used: ${itemName}.`;
+      try {
+        const res = await post<{ message: string }>(
+          `/adventurers/${adventurer.id}/use-item`,
+          { source: "belt", belt_item_id: beltItemId },
+        );
+        resultMsg = `🧪 ${res.message}`;
+        onAdventurerUpdate();
+      } catch (err) {
+        const detail = (err as { message?: string })?.message;
+        resultMsg = `🎒 Used: ${itemName}. ${detail ?? "Apply item effect manually."}`;
+      }
       setCs((prev) => {
-        const logs = [
-          logEntry(
-            prev.round,
-            `🎒 Used: ${itemName}. Apply item effect manually.`,
-            "player_attack",
-          ),
-        ];
+        const logs = [logEntry(prev.round, resultMsg, "player_attack")];
         if (prev.monsterBlockedThisRound) {
           return {
             ...prev,
@@ -2110,7 +2145,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         setTimeout(nextRound, 0);
       }
     },
-    [cs.monsterBlockedThisRound, encounter.monster_name, nextRound, startMonsterAttack],
+    [
+      adventurer.id,
+      cs.monsterBlockedThisRound,
+      encounter.monster_name,
+      nextRound,
+      onAdventurerUpdate,
+      startMonsterAttack,
+    ],
   );
 
   // ---------------------------------------------------------------------------
@@ -2171,6 +2213,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   const handleAdvAtkRoll = useCallback(
     (roll: number) => {
       const hit = passesTest(roll, advAtk);
+      spendEffectsRef.current(["stat_roll"]);
       const primaryChar = getAttackChar(adventurer);
       const xp = buildPendingXP(roll, primaryChar, [], adventurer);
       const logs = [
@@ -2395,6 +2438,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         (cs.darkMagicEffect === "shadowy_cloak" ? 4 : 0);
       const rawDmgSnapshot = d6Snapshot + advWpnDmg + loc.modifier;
       const finalDmgSnapshot = Math.max(0, rawDmgSnapshot - monDef);
+      spendEffectsRef.current(["dmg"]);
       const blockedSnapshot = cs.monsterBlockedThisRound;
 
       // Decided up front (not inside the state updater, which React may run later):
@@ -2889,12 +2933,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const dmgMod =
         encounter.damage_value + (cs.darkMagicEffect === "evil_touch" ? 2 : 0);
       const rawDmg = d6 + dmgMod + loc.modifier;
-      const armor = armorForHit(
-        adventurer,
-        loc.slot,
-        hasDeathTouch,
-        cs.frozenDefPenalty,
-      );
+      const armor =
+        armorForHit(
+          adventurer,
+          loc.slot,
+          hasDeathTouch,
+          cs.frozenDefPenalty,
+        ) + effMonDef;
+      spendEffectsRef.current(["monster_def"]);
       const afterDef = Math.max(0, rawDmg - armor);
       const modStr = `d6(${d6}) + DMG(${dmgMod}) + ${loc.name}(${loc.modifier >= 0 ? "+" : ""}${loc.modifier}) - Armor(${armor}) = ${afterDef}`;
 
@@ -3116,6 +3162,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       if (nextPhase === "reaction_pending") setTimeout(nextRound, 0);
     },
     [
+      effMonDef,
       cs,
       hasDeathTouch,
       adventurer,
@@ -3360,6 +3407,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.strength - 15 + skillRank(adventurer, "Dodge");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(roll, "strength", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -3428,6 +3476,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity - 5 + skillRank(adventurer, "Dodge");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -3524,6 +3573,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity + skillRank(adventurer, "Dodge");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -3624,6 +3674,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     (roll: number) => {
       const thr = adventurer.characteristics.dexterity + 20 + skillRank(adventurer, "Dodge");
       const ok = passesTest(roll, thr);
+      spendEffectsRef.current(["stat_roll"]);
       const xp = buildPendingXP(roll, "dexterity", ["Dodge"], adventurer);
       const logs: CombatLogEntry[] = [
         logEntry(
@@ -4311,7 +4362,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
                     key={bi.id}
                     className="game-button"
                     style={{ fontSize: "0.82rem" }}
-                    onClick={() => handleUseBeltItem(bi.item_name)}
+                    onClick={() => handleUseBeltItem(bi.id, bi.item_name)}
                   >
                     🎒 {bi.item_name} (d10 {bi.d10_range})
                   </button>

@@ -5,6 +5,7 @@
 import { HttpError, type Ctx } from "../http";
 import { router } from "../router";
 import { heroPaths, now, ref, table, uuid, type Row } from "../store";
+import { effectCharBonuses, describeItem, parseConsumable, type ActiveEffect } from "../consumables";
 import { legendCharBonuses, modCosts, modDef, modDmg, modName, modText, readMods } from "../gearMods";
 
 // --- Enums ------------------------------------------------------------------
@@ -392,7 +393,14 @@ function buildAdventurerResponse(a: Row, characteristics?: Chars): Row {
   const dt = (slot: string): number => equippedBySlot.get(slot)?.damage_tracks || 0;
   // Legends on equipped gear raise Str / Dex / Int / HP while worn. The stored values stay the
   // base ones; the bonus is added here and taken off again when the sheet is saved.
-  const gear = legendCharBonuses([...equippedBySlot.values()]);
+  const legend = legendCharBonuses([...equippedBySlot.values()]);
+  const temp = effectCharBonuses(a.active_effects);
+  const gear = {
+    strength: legend.strength + temp.strength,
+    dexterity: legend.dexterity + temp.dexterity,
+    intelligence: legend.intelligence + temp.intelligence,
+    health_points: legend.health_points,
+  };
   const baseChars = characteristics ?? charsFromRow(a);
   const effectiveChars: Chars = {
     ...baseChars,
@@ -413,6 +421,7 @@ function buildAdventurerResponse(a: Row, characteristics?: Chars): Row {
     hero_path: a.hero_path,
     characteristics: effectiveChars,
     gear_bonuses: gear,
+    active_effects: (a.active_effects as ActiveEffect[] | undefined) ?? [],
     skills: getSkillList(a.id),
     reputation: a.reputation,
     fate: a.fate,
@@ -755,7 +764,14 @@ r.put("{adventurer_id}", ({ params, body }) => {
 
   if (chars) {
     // The sheet shows base + gear (Legend) bonuses; store only the base part.
-    const gear = legendCharBonuses(table("equipped_items").filter((e) => e.adventurer_id === adventurer.id));
+    const legend = legendCharBonuses(table("equipped_items").filter((e) => e.adventurer_id === adventurer.id));
+    const temp = effectCharBonuses(adventurer.active_effects);
+    const gear = {
+      strength: legend.strength + temp.strength,
+      dexterity: legend.dexterity + temp.dexterity,
+      intelligence: legend.intelligence + temp.intelligence,
+      health_points: legend.health_points,
+    };
     const base = (v: number | null, bonus: number) => (v === null ? null : Math.max(1, v - bonus));
     if (chars.strength !== null) adventurer.strength = base(chars.strength, gear.strength);
     if (chars.dexterity !== null) adventurer.dexterity = base(chars.dexterity, gear.dexterity);
@@ -1415,4 +1431,120 @@ r.patch("{adventurer_id}/hp", ({ params, body }) => {
   newHp = Math.max(0, Math.min(newHp, adventurer.health_points));
   adventurer.health_points_adjusted = newHp;
   return buildAdventurerResponse(adventurer);
+});
+
+
+// --- Drinking potions, brews and elixirs -----------------------------------------
+
+/** Removes one of an item from the Item Backpack slot (standard or found-in-play). */
+function takeFromItemBackpack(adventurerId: string, slot: number): string {
+  const tmpl = table("item_backpack_slots").find((s) => s.adventurer_id === adventurerId && s.slot === slot);
+  const custom = tmpl
+    ? undefined
+    : table("custom_item_slots").find((s) => s.adventurer_id === adventurerId && s.slot === slot);
+  const row = tmpl ?? custom;
+  if (!row) throw new HttpError(404, "No item in that slot");
+  const name: string = tmpl ? ref("items").get(tmpl.item_template_id)?.name : custom!.item_name;
+  if ((row.quantity ?? 1) > 1) row.quantity -= 1;
+  else if (tmpl) table("item_backpack_slots").delete(tmpl.id);
+  else table("custom_item_slots").delete(custom!.id);
+  return name;
+}
+
+// POST {adventurer_id}/use-item   { source: "belt", belt_item_id } | { source: "backpack", slot }
+r.post("{adventurer_id}/use-item", ({ params, body }) => {
+  const o = bodyObj(body);
+  const adv = findAdventurer(params.adventurer_id);
+  const aid = adv.id as string;
+
+  let name: string;
+  if (o.source === "belt") {
+    const belt = table("belt_items").find((b) => b.id === o.belt_item_id && b.adventurer_id === aid);
+    if (!belt) throw new HttpError(404, "Belt item not found");
+    name = belt.item_name;
+  } else if (o.source === "backpack") {
+    const slot = o.slot as number;
+    const t = table("item_backpack_slots").find((s) => s.adventurer_id === aid && s.slot === slot);
+    const c = t ? undefined : table("custom_item_slots").find((s) => s.adventurer_id === aid && s.slot === slot);
+    if (!t && !c) throw new HttpError(404, "No item in that slot");
+    name = t ? ref("items").get(t.item_template_id)?.name : c!.item_name;
+  } else {
+    throw new HttpError(400, "source must be 'belt' or 'backpack'");
+  }
+
+  const effect = parseConsumable(describeItem(name));
+  if (!effect) throw new HttpError(400, `${name} can't be drunk or used.`);
+
+  let message: string;
+  switch (effect.type) {
+    case "heal": {
+      const cur = adv.health_points_adjusted ?? 0;
+      const next = Math.min(adv.health_points ?? cur, cur + effect.n);
+      adv.health_points_adjusted = next;
+      message = next > cur ? `restored ${next - cur} HP` : "you had no HP to restore";
+      break;
+    }
+    case "poison": {
+      const cur = adv.poison_count ?? 0;
+      adv.poison_count = Math.max(0, cur - effect.n);
+      message = `removed ${cur - adv.poison_count} Poison pip(s)`;
+      break;
+    }
+    case "disease": {
+      const cur = adv.disease_count ?? 0;
+      adv.disease_count = Math.max(0, cur - effect.n);
+      message = `removed ${cur - adv.disease_count} Disease pip(s)`;
+      break;
+    }
+    case "fate":
+      adv.fate = (adv.fate ?? 0) + effect.n;
+      message = `gained ${effect.n} Fate Point(s)`;
+      break;
+    case "life":
+      adv.life = (adv.life ?? 0) + effect.n;
+      message = `gained ${effect.n} Life point(s)`;
+      break;
+    case "primary":
+      if (effect.stat === "health") {
+        adv.health_points = (adv.health_points ?? 0) + effect.n;
+        adv.health_points_adjusted = (adv.health_points_adjusted ?? 0) + effect.n;
+        message = `Primary HP +${effect.n}`;
+      } else {
+        adv[effect.stat] = Math.min(80, (adv[effect.stat] ?? 0) + effect.n);
+        adv.primary_characteristic = setPrimaryCharacteristic({
+          strength: adv.strength,
+          dexterity: adv.dexterity,
+          intelligence: adv.intelligence,
+          primary_characteristic: adv.primary_characteristic,
+        } as Chars).primary_characteristic;
+        message = `Primary ${effect.stat} +${effect.n}`;
+      }
+      break;
+    case "effect": {
+      const list: ActiveEffect[] = [...((adv.active_effects as ActiveEffect[] | undefined) ?? [])];
+      list.push({ id: uuid(), kind: effect.kind, stat: effect.stat, value: effect.value, name, until: effect.until });
+      adv.active_effects = list;
+      message = `active ${effect.until}`;
+      break;
+    }
+  }
+
+  // Use it up
+  if (o.source === "belt") table("belt_items").delete(o.belt_item_id as string);
+  else takeFromItemBackpack(aid, o.slot as number);
+
+  return { message: `${name}: ${message}.`, adventurer: buildAdventurerResponse(adv) };
+});
+
+// POST {adventurer_id}/effects/consume   { kinds?: string[], id?: string }
+// Used up by play (a roll was made) or dismissed by hand.
+r.post("{adventurer_id}/effects/consume", ({ params, body }) => {
+  const o = bodyObj(body);
+  const adv = findAdventurer(params.adventurer_id);
+  const kinds = Array.isArray(o.kinds) ? (o.kinds as string[]) : [];
+  const list = ((adv.active_effects as ActiveEffect[] | undefined) ?? []).filter(
+    (e) => !(kinds.includes(e.kind) || e.id === o.id),
+  );
+  adv.active_effects = list;
+  return buildAdventurerResponse(adv);
 });

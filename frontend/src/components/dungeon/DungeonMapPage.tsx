@@ -1009,7 +1009,27 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
     const roll = rollOverride ?? effectiveD100Roll ?? lastD100Roll;
     if (roll === null) return;
     // A Treasure Trove supplies its own rolls, so the Find modifier doesn't apply.
-    const mod = rollOverride !== undefined ? 0 : tableMod;
+    let mod = rollOverride !== undefined ? 0 : tableMod;
+    // A Fate potion's "+N to the next table roll" is spent on this roll.
+    let boost = 0;
+    if (rollOverride === undefined) {
+      try {
+        const a = await get<{ active_effects?: { kind: string; value: number }[] }>(
+          `/adventurers/${adventurerId}`,
+        );
+        boost = (a.active_effects ?? [])
+          .filter((e) => e.kind === "table_roll")
+          .reduce((t, e) => t + e.value, 0);
+      } catch {
+        boost = 0;
+      }
+      if (boost > 0) {
+        mod += boost;
+        await post(`/adventurers/${adventurerId}/effects/consume`, { kinds: ["table_roll"] }).catch(() => {});
+        queryClient.invalidateQueries({ queryKey: ["adventurers"] });
+        log(`🧪 Fate boost: +${boost} to this table roll.`);
+      }
+    }
     const modified = Math.min(100, Math.max(1, roll + mod));
     const modStr = mod !== 0 ? ` ${mod > 0 ? "+" : ""}${mod} = ${modified}` : "";
 

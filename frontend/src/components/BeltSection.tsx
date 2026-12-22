@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { post, put, del } from "../api/client";
+import { isConsumable } from "../local/consumables";
+import { errorText, drinkItem } from "./useItem";
 
 interface BeltItem {
   id: string;
@@ -26,6 +28,16 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
   const [isAdding, setIsAdding] = useState(false);
   const [dragOverSlot, setDragOverSlot] = useState<number | null>(null);
   const [isMoving, setIsMoving] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+
+  const handleUse = async (itemId: string) => {
+    try {
+      setNotice({ text: await drinkItem(adventurerId, { source: "belt", belt_item_id: itemId }) });
+      onBeltChange?.();
+    } catch (err) {
+      setNotice({ text: errorText(err, "Could not use that item."), error: true });
+    }
+  };
 
   const handleAddItem = async () => {
     if (!itemInput.trim()) return;
@@ -158,6 +170,21 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
       >
         Belt Slots
       </h3>
+      {notice && (
+        <div
+          role="status"
+          style={{
+            margin: "0 0 12px",
+            padding: "8px 12px",
+            borderRadius: "6px",
+            fontSize: "0.85rem",
+            background: notice.error ? "var(--health-bg)" : "rgba(34,197,94,0.15)",
+            color: notice.error ? "var(--health)" : "var(--text-h)",
+          }}
+        >
+          {notice.text}
+        </div>
+      )}
 
       {/* Belt visualization */}
       <div
@@ -270,6 +297,25 @@ export const BeltSection: React.FC<BeltSectionProps> = ({
                   >
                     {item.item_name}
                   </div>
+                  {isConsumable(item.item_name) && (
+                    <button
+                      onClick={() => handleUse(item.id)}
+                      style={{
+                        marginTop: "4px",
+                        padding: "4px 10px",
+                        background: "transparent",
+                        border: "1px solid var(--accent)",
+                        borderRadius: "4px",
+                        color: "var(--accent)",
+                        fontSize: "0.7rem",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        alignSelf: "flex-start",
+                      }}
+                    >
+                      🧪 Drink
+                    </button>
+                  )}
                   <button
                     onClick={() => handleRemoveItem(item.id)}
                     style={{

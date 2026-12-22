@@ -173,15 +173,28 @@ r.put("{adventurer_id}/item-backpack/{slot:int}", ({ params, body }) => {
   const b = requireBody(body);
   const quantity = reqInt(b, "quantity");
   if (quantity < 1) throw new HttpError(400, "Quantity must be at least 1");
-  const s = findSlot(params.adventurer_id as string, params.slot as number);
-  if (!s) throw new HttpError(404, "No item in that slot");
+  const id = params.adventurer_id as string;
+  const s = findSlot(id, params.slot as number);
+  if (!s) {
+    // Items found in play (potions, rings, scrolls…) live in the custom slots
+    const c = customSlots().find((x) => x.adventurer_id === id && x.slot === params.slot);
+    if (!c) throw new HttpError(404, "No item in that slot");
+    c.quantity = quantity;
+    return customResponse(c);
+  }
   s.quantity = quantity;
   return buildResponse(s);
 });
 
 r.delete("{adventurer_id}/item-backpack/{slot:int}", ({ params }) => {
-  const s = findSlot(params.adventurer_id as string, params.slot as number);
-  if (!s) throw new HttpError(404, "No item in that slot");
+  const id = params.adventurer_id as string;
+  const s = findSlot(id, params.slot as number);
+  if (!s) {
+    const c = customSlots().find((x) => x.adventurer_id === id && x.slot === params.slot);
+    if (!c) throw new HttpError(404, "No item in that slot");
+    customSlots().delete(c.id);
+    return { message: "Item backpack slot removed successfully" };
+  }
   slots().delete(s.id);
   return { message: "Item backpack slot removed successfully" };
 });

@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { post, put, del } from "../api/client";
+import { isConsumable } from "../local/consumables";
+import { errorText, drinkItem } from "./useItem";
 
 export interface ItemBackpackSlot {
   id: string;
@@ -77,6 +79,16 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
     onRefresh();
   };
 
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const handleUse = async (slot: number) => {
+    try {
+      setNotice({ text: await drinkItem(adventurerId, { source: "backpack", slot }) });
+      onRefresh();
+    } catch (err) {
+      setNotice({ text: errorText(err, "Could not use that item."), error: true });
+    }
+  };
+
   const usedSlots = slots.length;
 
   return (
@@ -125,6 +137,21 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
           {usedSlots}/15 slots used
         </span>
       </h3>
+      {notice && (
+        <div
+          role="status"
+          style={{
+            margin: "0 0 12px",
+            padding: "8px 12px",
+            borderRadius: "6px",
+            fontSize: "0.85rem",
+            background: notice.error ? "var(--health-bg)" : "rgba(34,197,94,0.15)",
+            color: notice.error ? "var(--health)" : "var(--text-h)",
+          }}
+        >
+          {notice.text}
+        </div>
+      )}
 
       {notification && (
         <div
@@ -286,7 +313,26 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
                   >
                     {s.gold_value}
                   </td>
-                  <td style={{ padding: "8px" }}>
+                  <td style={{ padding: "8px", whiteSpace: "nowrap" }}>
+                    {isConsumable(s.item_name) && (
+                      <button
+                        onClick={() => handleUse(s.slot)}
+                        title="Drink / use"
+                        style={{
+                          padding: "2px 8px",
+                          marginRight: "4px",
+                          fontSize: "0.65rem",
+                          fontWeight: 700,
+                          border: "1px solid var(--accent)",
+                          borderRadius: "4px",
+                          background: "transparent",
+                          color: "var(--accent)",
+                          cursor: "pointer",
+                        }}
+                      >
+                        🧪 Drink
+                      </button>
+                    )}
                     <button
                       onClick={() => handleRemove(s.slot)}
                       style={{

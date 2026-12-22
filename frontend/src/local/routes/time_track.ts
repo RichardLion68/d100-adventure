@@ -77,6 +77,10 @@ r.post("{adventurer_id}/time-track/advance", ({ params, body }) => {
   }
 
   adv.time_track_position = position;
+  // "Until you next shade a Time Track pip": those potions wear off
+  adv.active_effects = ((adv.active_effects as { kind: string }[] | undefined) ?? []).filter(
+    (e) => e.kind !== "stat_time",
+  );
   return buildState(adv, events);
 });
 
