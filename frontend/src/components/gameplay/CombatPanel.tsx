@@ -26,6 +26,7 @@ import React, {
 } from "react";
 import { patch, post, put } from "../../api/client";
 import ChangeEquippedItemsCard from "./ChangeEquippedItemsCard";
+import { lookupDeathKill, type DeathKill } from "./deathKill";
 
 /** d10 hit location rolls that target equipped items (damage tracks applied to the item) */
 
@@ -126,6 +127,7 @@ interface CombatState {
   pendingNat1: boolean; // whether the last monster d6 roll was a nat 1
   pendingXP: PendingXP | null; // XP opportunity from a ≤10 natural roll
   xpSkillAlloc: Record<string, number>; // tokens allocated to each skill (for pick-and-click UI)
+  deathKill?: DeathKill | null; // Table K result for the killing blow (bonus to the loot table)
   pendingDeathBlow: boolean; // monster reduced to 0 HP but gets one last attack before dying
   // Perfect Aim: stores the d10 rolls so the player can compare and choose
   perfectAimFirstLocRoll: number | null;
@@ -338,7 +340,7 @@ const DecisionCard: React.FC<{
 export interface CombatPanelProps {
   adventurer: Adventurer;
   encounter: EncounterResult;
-  onCombatEnd: (outcome: string, monsterName: string) => void;
+  onCombatEnd: (outcome: string, monsterName: string, deathKill?: DeathKill) => void;
   onAdventurerUpdate: () => void;
   addToActionLog: (
     msg: string,
@@ -577,6 +579,14 @@ function applyDmgToMonsters(
     allDead,
     summary: updated.map((hp) => Math.max(0, hp)).join("/"),
   };
+}
+
+function deathKillLog(round: number, dk: DeathKill): CombatLogEntry {
+  return logEntry(
+    round,
+    `☠️ DEATH KILL! ${dk.location} — ${dk.excess} excess damage: ${dk.description} (+${dk.bonus} to the loot table roll)`,
+    "outcome",
+  );
 }
 
 function makeId(): string {
@@ -820,6 +830,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       pendingXP: null,
       xpSkillAlloc: {},
       pendingDeathBlow: false,
+      deathKill: null,
       perfectAimFirstLocRoll: null,
       perfectAimSecondLocRoll: null,
     };
@@ -845,6 +856,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
 
   // A defeat is intercepted while the adventurer still has Life points: they may spend one to
   // cheat death and the fight resumes (see handleSpendLife). Otherwise the defeat stands.
+  // Table K result of the killing blow; set the moment the monster dies so it is available
+  // when the (possibly delayed) victory is reported.
+  const deathKillRef = useRef<DeathKill | null>(null);
   const onCombatEnd = useCallback(
     (outcome: string, monsterName: string) => {
       if (outcome === "defeat" && (adventurer.life ?? 0) > 0) {
@@ -867,7 +881,11 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         );
         return;
       }
-      onCombatEndProp(outcome, monsterName);
+      onCombatEndProp(
+        outcome,
+        monsterName,
+        outcome === "victory" ? (deathKillRef.current ?? undefined) : undefined,
+      );
     },
     [adventurer.life, onCombatEndProp],
   );
@@ -1848,6 +1866,12 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         hasPack,
       );
       if (allDead) {
+        const dk = lookupDeathKill(
+          locRoll,
+          dmg - cs.monsterHpList.reduce((a, h) => a + Math.max(0, h), 0),
+        );
+        deathKillRef.current = dk;
+        if (dk) logs.push(deathKillLog(cs.round, dk));
         logs.push(
           logEntry(
             cs.round,
@@ -1857,6 +1881,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         );
         setCs((prev) => ({
           ...prev,
+          deathKill: dk,
           phase: "combat_over",
           outcome: "victory",
           monsterHpList: updatedHp,
@@ -2440,6 +2465,15 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       const finalDmgSnapshot = Math.max(0, rawDmgSnapshot - monDef);
       spendEffectsRef.current(["dmg"]);
       const blockedSnapshot = cs.monsterBlockedThisRound;
+      // Table K: excess damage of 10+ on the killing blow is a Death Kill.
+      const killsNow = applyDmgToMonsters(finalDmgSnapshot, cs.monsterHpList, hasPack).allDead;
+      const deathKillNow = killsNow
+        ? lookupDeathKill(
+            roll,
+            finalDmgSnapshot - cs.monsterHpList.reduce((a, h) => a + Math.max(0, h), 0),
+          )
+        : null;
+      deathKillRef.current = deathKillNow;
 
       // Decided up front (not inside the state updater, which React may run later):
       // a blocked monster that dies gets no last attack, so this is an immediate victory.
@@ -2473,11 +2507,13 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ];
 
         if (allDead) {
+          if (deathKillNow) logs.push(deathKillLog(prev.round, deathKillNow));
           if (hasResurrection) {
             const d10thr = `Roll d10 — if 1 the monster resurrects!`;
             return {
               ...prev,
               phase: "resurrection_check",
+              deathKill: deathKillNow,
               monsterHpList: updatedHp,
               pendingAdvDmgRoll: null,
               damagedLastRound: finalDmgSnapshot > 0,
@@ -2506,6 +2542,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
               {
                 ...prev,
                 monsterHpList: updatedHp,
+                deathKill: deathKillNow,
                 damagedLastRound: finalDmgSnapshot > 0,
                 pendingAdvDmgRoll: null,
                 pendingDeathBlow: true,
@@ -2517,6 +2554,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
             ...prev,
             phase: "combat_over",
             outcome: "victory",
+            deathKill: deathKillNow,
             monsterHpList: updatedHp,
             pendingAdvDmgRoll: null,
             log: [
@@ -2599,8 +2637,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
           ),
         );
         setCs((prev) => {
+          deathKillRef.current = null;
           return startMonsterAttack(
-            { ...prev, monsterHpList: [...fullHp] },
+            { ...prev, monsterHpList: [...fullHp], deathKill: null },
             logs,
           );
         });

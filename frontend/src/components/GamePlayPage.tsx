@@ -34,6 +34,7 @@ import type { DieType } from "./gameplay/DiceRollerPanel";
 import type { DragItem } from "../types/drag-item";
 import { CombatPanel } from "./gameplay/CombatPanel";
 import { CombatEndModal } from "./gameplay/CombatEndModal";
+import type { DeathKill } from "./gameplay/deathKill";
 
 // ---------------------------------------------------------------------------
 // Reusable hook
@@ -506,6 +507,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     outcome: "victory" | "defeat" | "escaped" | "monster_escaped";
     monsterName: string;
     killOptions: KillOption[];
+    deathKill?: DeathKill | null;
   } | null>(null);
   // Persist action log
   useEffect(() => {
@@ -757,7 +759,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
    */
   const queryClient = useQueryClient();
   const handleCombatEnd = useCallback(
-    (outcome: string, monsterName: string) => {
+    (outcome: string, monsterName: string, deathKill?: DeathKill) => {
       const killOptions = activeCombatEncounter?.kill_options ?? [];
       // Every fight is listed under Encounter on the dungeon tile, even if the
       // creature fled (that gets a note).
@@ -793,6 +795,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           | "monster_escaped",
         monsterName,
         killOptions: outcome === "victory" ? killOptions : [],
+        deathKill: outcome === "victory" ? (deathKill ?? null) : null,
       });
     },
     [activeCombatEncounter, adventurer.id, queryClient, setActiveCombatEncounter, setIsCombatActive],
@@ -1791,6 +1794,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           outcome={combatEndData.outcome}
           monsterName={combatEndData.monsterName}
           killOptions={combatEndData.killOptions}
+          deathKill={combatEndData.deathKill}
           adventurerId={adventurer.id}
           currentEquipmentBackpack={adventurer.equipment_backpack ?? []}
           onDismiss={handleModalDismiss}

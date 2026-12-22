@@ -355,3 +355,37 @@ r.post("{adventurer_id}/belt-items/{item_id}/to-equipment", ({ params, body }) =
   belt.delete(beltRow.id);
   return { message: `${itemName} moved to the Equipment Backpack`, equipment_slot: target };
 });
+
+// Belt slot -> Item Backpack (the belt item is removed)
+r.post("{adventurer_id}/belt-items/{item_id}/to-item-backpack", ({ params }) => {
+  const id = params.adventurer_id as string;
+  const belt = table("belt_items");
+  const beltRow = belt.find((x) => x.id === params.item_id && x.adventurer_id === id);
+  if (!beltRow) throw new HttpError(404, "Belt item not found");
+  const name: string = beltRow.item_name;
+
+  const tmpl = ref("items").all().find((i: Row) => i.name === name);
+  const used = new Set<number>([
+    ...slots().filter((s) => s.adventurer_id === id).map((s) => s.slot as number),
+    ...customSlots().filter((s) => s.adventurer_id === id).map((s) => s.slot as number),
+  ]);
+  const existing = tmpl
+    ? slots().find((s) => s.adventurer_id === id && s.item_template_id === tmpl.id)
+    : customSlots().find((s) => s.adventurer_id === id && s.item_name === name);
+  if (existing) {
+    existing.quantity += 1;
+  } else {
+    const slot = Array.from({ length: 15 }, (_, i) => i + 1).find((n) => !used.has(n));
+    if (slot === undefined) throw new HttpError(400, "All 15 item backpack slots are full");
+    if (tmpl) {
+      slots().insert({ id: uuid(), adventurer_id: id, slot, item_template_id: tmpl.id, quantity: 1, created_at: now() });
+    } else {
+      customSlots().insert({
+        id: uuid(), adventurer_id: id, slot, item_name: name, source_table: "belt",
+        gp_value: 0, quantity: 1, created_at: now(),
+      });
+    }
+  }
+  belt.delete(beltRow.id);
+  return { message: `${name} moved to the Item Backpack` };
+});

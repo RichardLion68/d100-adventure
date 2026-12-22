@@ -7,6 +7,8 @@ import { recordLoot } from "../dungeon/recordEncounter";
 // Types
 // ---------------------------------------------------------------------------
 
+import type { DeathKill } from "./deathKill";
+
 interface KillOption {
   table: string;
   modifier: number;
@@ -108,6 +110,8 @@ export interface CombatEndModalProps {
   outcome: "victory" | "defeat" | "escaped" | "monster_escaped";
   monsterName: string;
   killOptions: KillOption[];
+  /** Table K result of the killing blow: its bonus is added to the kill table roll. */
+  deathKill?: DeathKill | null;
   adventurerId: string;
   currentEquipmentBackpack: Array<{ slot: number }>;
   onDismiss: (logMessages: string[]) => void;
@@ -660,6 +664,8 @@ interface KillTableRowProps {
   onQuestProgress: (lootCategory: string) => void;
   /** Another table was already chosen: only one of the listed tables may be rolled. */
   locked?: boolean;
+  /** Death Kill bonus (Table K) added to this table's first roll. */
+  deathKillBonus?: number;
 }
 
 const KillTableRow: React.FC<KillTableRowProps> = ({
@@ -678,16 +684,15 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
   onSetAddedToInventory,
   onQuestProgress,
   locked = false,
+  deathKillBonus = 0,
 }) => {
   const label = TABLE_LABELS[killOption.table] ?? killOption.table;
-  const modStr =
-    killOption.modifier !== 0
-      ? ` (${killOption.modifier > 0 ? "+" : ""}${killOption.modifier})`
-      : "";
+  const totalMod = killOption.modifier + deathKillBonus;
+  const modStr = totalMod !== 0 ? ` (${totalMod > 0 ? "+" : ""}${totalMod})` : "";
 
   const handleRollClick = useCallback(async () => {
     const rawRoll = Math.floor(Math.random() * 100) + 1;
-    const adjusted = clampRoll(rawRoll + killOption.modifier);
+    const adjusted = clampRoll(rawRoll + killOption.modifier + deathKillBonus);
     onRoll(index, rawRoll, adjusted);
 
     const apiPath = TABLE_API[killOption.table];
@@ -708,7 +713,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
     } finally {
       onSetLoading(index, false);
     }
-  }, [killOption, index, onRoll, onResult, onError, onSetLoading]);
+  }, [killOption, index, deathKillBonus, onRoll, onResult, onError, onSetLoading]);
 
   // "Roll again" results (Uncommon/Scarce/Rare parts): roll the same table again
   // before anything is added, so the final item is the one actually found.
@@ -784,7 +789,7 @@ const KillTableRow: React.FC<KillTableRowProps> = ({
             }}
           >
             Roll: {tableState.roll}
-            {killOption.modifier !== 0 && ` → ${tableState.adjustedRoll}`}
+            {totalMod !== 0 && ` → ${tableState.adjustedRoll}`}
           </span>
         )}
       </div>
@@ -839,6 +844,7 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
   outcome,
   monsterName,
   killOptions,
+  deathKill,
   adventurerId,
   currentEquipmentBackpack,
   onDismiss,
@@ -1017,6 +1023,11 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
       outcomeMessages[outcome] ?? `Combat ended vs ${monsterName}.`,
     ];
     const lootEntries: string[] = [];
+    if (outcome === "victory" && deathKill) {
+      msgs.push(
+        `☠️ Death Kill (${deathKill.location}, ${deathKill.excess} excess damage, +${deathKill.bonus} to the loot table): ${deathKill.description}`,
+      );
+    }
 
     // Log any kill table results
     tableStates.forEach((ts, i) => {
@@ -1054,6 +1065,7 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
     monsterName,
     tableStates,
     killOptions,
+    deathKill,
     inventoryMessages,
     adventurerId,
     queryClient,
@@ -1177,6 +1189,26 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
 
         {/* Body */}
         <div style={{ padding: "1.25rem 1.5rem" }}>
+          {outcome === "victory" && deathKill && (
+            <div
+              style={{
+                marginBottom: "1rem",
+                padding: "0.75rem 1rem",
+                borderRadius: "8px",
+                border: "1px solid var(--health)",
+                background: "rgba(196,30,58,0.08)",
+              }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: "0.25rem" }}>
+                ☠️ Death Kill! — {deathKill.location} ({deathKill.excess} excess
+                damage) · +{deathKill.bonus} to the loot table roll
+              </div>
+              <div style={{ fontStyle: "italic", fontSize: "0.9rem" }}>
+                {deathKill.description}
+              </div>
+            </div>
+          )}
+
           {/* Kill tables section — victory only */}
           {showKillTables && (
             <div>
@@ -1197,6 +1229,7 @@ export const CombatEndModal: React.FC<CombatEndModalProps> = ({
               {killOptions.map((ko, i) => (
                 <KillTableRow
                   key={i}
+                  deathKillBonus={deathKill?.bonus ?? 0}
                   locked={
                     killOptions.length > 1 &&
                     chosenKillIndex !== -1 &&

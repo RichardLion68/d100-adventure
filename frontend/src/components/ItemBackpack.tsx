@@ -44,6 +44,17 @@ export const ItemBackpack: React.FC<ItemBackpackProps> = ({
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
+    const beltId = e.dataTransfer.getData("application/x-belt-item");
+    if (beltId) {
+      try {
+        await post(`/adventurers/${adventurerId}/belt-items/${beltId}/to-item-backpack`, {});
+        onRefresh();
+      } catch (err) {
+        const er = err as { detail?: string; message?: string };
+        showNotif(er.detail ?? er.message ?? "Failed to move belt item.");
+      }
+      return;
+    }
     try {
       const data = JSON.parse(
         e.dataTransfer.getData("application/json"),
