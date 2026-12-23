@@ -4,6 +4,8 @@
  * else is templated. Entries are plain rows the player can edit freely.
  */
 import names from "./data/worldbuilder_names.json";
+import townNames from "./data/town_names.json";
+import fantasyNames from "./data/fantasy_names.json";
 import { now, table, type Row } from "./store";
 
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
@@ -85,14 +87,29 @@ const isAfternoon = (adv: Row): boolean => (adv.journal_cycles ?? 0) % 2 === 1;
 
 // --- names --------------------------------------------------------------------
 
-const prefixes = names.prefix as string[];
-const suffixes = names.suffix as string[];
+const towns = townNames as string[];
 const persons = names.persons as { role: string; cents: number }[];
 
-export const randomTown = (): string =>
-  cap(pick(prefixes).toLowerCase()) + pick(suffixes).toLowerCase();
+export const randomTown = (): string => pick(towns);
 export const randomPerson = (): string => pick(persons).role;
-const personPhrase = (role: string) => `${article(role)} ${role}`;
+const maleNames = fantasyNames.male as string[];
+const femaleNames = fantasyNames.female as string[];
+/** Pick male or female at random, then a random name from that list. */
+export const randomPersonName = (): string => pick(Math.random() < 0.5 ? maleNames : femaleNames);
+
+/**
+ * How a quest giver is written up. The role and name are chosen once and stored
+ * on the quest so every entry about it agrees. `full` is "a Scout, Ilarion";
+ * `short` is just "Ilarion" for later mentions.
+ */
+function giverOf(quest: Row): { full: string; short: string } {
+  quest.giver ??= randomPerson();
+  quest.giver_name ??= randomPersonName();
+  return {
+    full: `${article(quest.giver)} ${quest.giver}, ${quest.giver_name}`,
+    short: quest.giver_name,
+  };
+}
 const SETTLEMENT = ["village", "town", "city"];
 
 // --- storage ------------------------------------------------------------------
@@ -127,7 +144,7 @@ export function ensureOpening(adv: Row, quest?: Row): void {
     table("quest_log")
       .filter((e) => e.adventurer_id === adv.id)
       .sort((a, b) => a.id - b.id)[0];
-  const giver = q ? personPhrase(q.giver ?? (q.giver = randomPerson())) : null;
+  const giver = q ? giverOf(q).full : null;
   const kind = pick(SETTLEMENT);
   let text = fill(
     `Here begins the adventuring career of {name}, ${article(adv.race)} ${adv.race} ${adv.hero_path}, departing from the ${kind} of ${adv.journal_town} on the ${dateLabel(dayOf(adv))}.`,
@@ -463,7 +480,7 @@ export function questStarted(adv: Row, quest: Row): void {
     ensureOpening(adv, quest);
     return;
   }
-  const giver = personPhrase(quest.giver ?? (quest.giver = randomPerson()));
+  const giver = giverOf(quest).full;
   addEntry(
     adv,
     "quest",
@@ -476,18 +493,18 @@ export function questStarted(adv: Row, quest: Row): void {
 
 export function questFinished(adv: Row, quest: Row, status: string): void {
   if (!adv.journal_started) ensureOpening(adv, quest);
-  const giver = personPhrase(quest.giver ?? (quest.giver = randomPerson()));
+  const giver = giverOf(quest).short;
   const text =
     status === "completed"
       ? fill(
           pick([
             `The quest "${quest.quest_name}" was done. {name} returned to ${giver} and was paid for the work, and the road home felt shorter than the road out.`,
-            `"${quest.quest_name}" was complete. ${cap(giver)} was grateful, and word of {name}'s deed began to spread.`,
+            `"${quest.quest_name}" was complete. ${giver} was grateful, and word of {name}'s deed began to spread.`,
           ]),
           adv,
         )
       : fill(
-          `{name} failed "${quest.quest_name}". ${cap(giver)} had little to say, and {s} {was} left to nurse a wounded pride.`,
+          `{name} failed "${quest.quest_name}". ${giver} had little to say, and {s} {was} left to nurse a wounded pride.`,
           adv,
         );
   addEntry(adv, "quest", text);

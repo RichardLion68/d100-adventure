@@ -1,0 +1,43 @@
+{
+  "male": [
+    "Aedric", "Alaric", "Aldren", "Ansel", "Aric", "Arlen", "Ashford", "Asher",
+    "Aten", "Baldric", "Bastian", "Bellamy", "Caelum", "Calder", "Caspian", "Cedric",
+    "Darian", "Darius", "Daven", "Deimos", "Eamon", "Eddric", "Eldric", "Elias",
+    "Elian", "Emeric", "Eridan", "Ezra", "Falkor", "Fenrir", "Gareth", "Gavriel",
+    "Gideon", "Grayson", "Hadrian", "Hale", "Jareth", "Jaspar", "Kaelen", "Kallum",
+    "Kane", "Kieren", "Lachlan", "Lucan", "Lucian", "Luther", "Lysander", "Maddox",
+    "Magnus", "Malakai", "Marcus", "Marius", "Mathias", "Nathanael", "Neric", "Nicolas",
+    "Orion", "Perrin", "Quillon", "Rafe", "Ragnar", "Ravyn", "Raynor", "Ronan",
+    "Rowan", "Rurik", "Silas", "Sorren", "Thalion", "Theron", "Torin", "Tristan",
+    "Valen", "Varek", "Xander", "Xavian", "Zephyr", "Auren", "Brennan", "Caius",
+    "Cassian", "Damon", "Darion", "Daxx", "Eirik", "Evander", "Finley", "Galen",
+    "Garrick", "Hector", "Ilarion", "Jovian", "Kyran", "Leander", "Lorcan", "Mael",
+    "Niall", "Oren", "Phineas", "Roderic", "Sage", "Sterling", "Tavian", "Tiberius",
+    "Valerius", "Vaughn", "Xenon", "Zarek", "Zephan", "Zephyris", "Zorin", "Brom",
+    "Cullen", "Draven", "Eldon", "Eryx", "Garrett", "Halvor", "Ivor", "Jaxon",
+    "Keldric", "Lorin", "Marek", "Nash", "Orin", "Rhett", "Soren", "Talon",
+    "Ulric", "Viktor", "Wulfric", "Yoren", "Zane", "Alistair", "Brandon", "Corin",
+    "Duncan", "Evren", "Faelan", "Kellan", "Logan", "Riven", "Sven", "Thorne",
+    "Vaelin", "Weston"
+  ],
+  "female": [
+    "Aeliana", "Aerith", "Aiyana", "Alessia", "Althea", "Amara", "Anastasia", "Aria",
+    "Aurelia", "Brynn", "Celestra", "Celine", "Cerys", "Chaela", "Dahlia", "Delara",
+    "Delyndra", "Elara", "Elowen", "Elspeth", "Ember", "Emilia", "Eretria", "Faye",
+    "Freya", "Genevieve", "Giselle", "Ilyana", "Isolde", "Ivania", "Jadis", "Kara",
+    "Kaida", "Liora", "Lirien", "Lyra", "Mabry", "Maris", "Mireille", "Nerida",
+    "Nyssa", "Octavia", "Ophelia", "Ravenna", "Rhiannon", "Seraphina", "Sienna", "Soraya",
+    "Stella", "Tamsin", "Thalia", "Thea", "Vespera", "Vivienne", "Xanthe", "Zara",
+    "Aisling", "Aoife", "Briseis", "Calista", "Cassia", "Eira", "Elowyn", "Indira",
+    "Ione", "Katarina", "Lavinia", "Maelys", "Niamh", "Odessa", "Paloma", "Quinn",
+    "Rosalind", "Selene", "Sylvara", "Talia", "Valeria", "Ysabel", "Adelina", "Belladonna",
+    "Cassandra", "Cordelia", "Damaris", "Elysia", "Enya", "Fiora", "Galadriel", "Helena",
+    "Jocelyn", "Leliana", "Livia", "Melisande", "Mirabelle", "Nerissa", "Oriana", "Persephone",
+    "Ravena", "Rowena", "Sabrina", "Seren", "Soleil", "Teresa", "Ursula", "Vallora",
+    "Winora", "Yvette", "Zinnia", "Adria", "Arwen", "Astrid", "Beatrix", "Calia",
+    "Elira", "Elyndra", "Izel", "Juniper", "Korina", "Liliana", "Morwen", "Nayeli",
+    "Phoenix", "Selvara", "Twyla", "Valencia", "Ysolde", "Zelene", "Akira", "Clarissa",
+    "Evangeline", "Imogen", "Jorah", "Kiera", "Lunara", "Marigold", "Nolana", "Saoirse",
+    "Tabitha", "Viona", "Wren", "Xylia", "Zorina"
+  ]
+}
