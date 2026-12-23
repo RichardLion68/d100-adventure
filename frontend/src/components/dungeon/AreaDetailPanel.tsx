@@ -1003,6 +1003,15 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
           >
             Remove Tile
           </button>
+          {removeMutation.isError && (
+            <div style={{ marginTop: 6, color: "#fca5a5", fontSize: 13 }}>
+              ⚠ Could not remove the tile:{" "}
+              {(removeMutation.error as { detail?: string; message?: string })
+                ?.detail ??
+                (removeMutation.error as { message?: string })?.message ??
+                "unknown error"}
+            </div>
+          )}
         </div>
       </div>
     </>
