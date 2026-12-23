@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import InfoTooltip from "../InfoTooltip";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { mapAreasApi, mapDoorsApi } from "@/api/maps";
-import { get, post } from "@/api/client";
+import { get, post, put } from "@/api/client";
 import { MapTileSprite } from "./MapTileSprite";
 import { TilePreviewModal } from "./TilePreviewModal";
 import type { MapArea, ExitState, ColorType, MapAreaDoor } from "@/types/map";
@@ -77,6 +77,7 @@ interface AdventurerResponse {
   id: string;
   characteristics: AdventurerCharacteristics;
   skills?: Array<{ skill: string; rank: number }>;
+  levers_count?: number;
 }
 
 const MAGIC_DOOR_TOOLTIP =
@@ -177,6 +178,8 @@ interface AreaDetailPanelProps {
   onAreaUpdate?: (area: MapArea) => void;
   /** Called after the area is successfully set as the current location */
   onSetCurrent?: () => void;
+  /** Called after a Lever was spent to open a door (for the Action Log / Journal). */
+  onLeverUsed?: (info: { code: string; remaining: number }) => void;
 }
 
 export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
@@ -189,6 +192,7 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   onAdventurerUpdate,
   onAreaUpdate,
   onSetCurrent,
+  onLeverUsed,
 }) => {
   const queryClient = useQueryClient();
 
@@ -240,8 +244,19 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
   useEffect(() => {
     if (!activeDoorCheck) {
       setAdventurerData(null);
+      setLeverPromptDismissed(false);
     }
   }, [activeDoorCheck]);
+
+  // LEVER doors: if the adventurer is carrying a Lever, offer to spend one instead of rolling.
+  const [leverPromptDismissed, setLeverPromptDismissed] = useState(false);
+  const [isUsingLever, setIsUsingLever] = useState(false);
+  const leverCount = adventurerData?.levers_count ?? 0;
+  const showLeverPrompt =
+    activeDoorCheck?.doorLookup?.door_type === "LEVER" &&
+    leverCount > 0 &&
+    !leverPromptDismissed &&
+    !checkResult;
 
   // Derive target value from adventurer characteristics and door check details
   const computedTargetValue = (() => {
@@ -453,6 +468,33 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
     }
   };
 
+  /// Spend one Lever from the Adventure Sheet to open the LEVER door without a check.
+  const handleUseLever = async () => {
+    if (!activeDoorCheck || !adventurerId || isUsingLever) return;
+    setIsUsingLever(true);
+    setCheckError(null);
+    try {
+      await put(`/adventurers/${adventurerId}`, {
+        levers_count: Math.max(0, leverCount - 1),
+      });
+      toggleDoorMutation.mutate({
+        doorId: activeDoorCheck.doorId,
+        isOpened: true,
+      });
+      const code = activeDoorCheck.doorLookup?.code ?? "lever";
+      setActiveDoorCheck(null);
+      setCheckResult(null);
+      setCheckRollInput("");
+      onAdventurerUpdate?.();
+      onLeverUsed?.({ code, remaining: Math.max(0, leverCount - 1) });
+    } catch (err: unknown) {
+      const apiErr = err as { message?: string; detail?: string };
+      setCheckError(apiErr.detail ?? apiErr.message ?? "Failed to use the lever");
+    } finally {
+      setIsUsingLever(false);
+    }
+  };
+
   /// Handle clicking "Roll Check" — auto-generates a d100 roll
   const handleRollCheck = () => {
     if (!activeDoorCheck?.doorLookup || !adventurerId) return;
@@ -573,7 +615,32 @@ export const AreaDetailPanel: React.FC<AreaDetailPanelProps> = ({
                   </div>
                 </div>
 
-                {!checkResult && (
+                {showLeverPrompt && (
+                  <div className="door-lever-prompt">
+                    <div className="door-lever-prompt-text">
+                      🔧 You have {leverCount} Lever{leverCount === 1 ? "" : "s"}.
+                      Use one to open this door?
+                    </div>
+                    <div className="door-check-inline-button-row">
+                      <button
+                        className="game-button primary door-check-btn"
+                        onClick={handleUseLever}
+                        disabled={isUsingLever}
+                      >
+                        {isUsingLever ? "Opening..." : "Use a Lever"}
+                      </button>
+                      <button
+                        className="game-button door-check-btn"
+                        onClick={() => setLeverPromptDismissed(true)}
+                        disabled={isUsingLever}
+                      >
+                        No, roll the check
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {!checkResult && !showLeverPrompt && (
                   <div className="door-check-inline-form">
                     <div className="door-check-inline-button-row">
                       <button

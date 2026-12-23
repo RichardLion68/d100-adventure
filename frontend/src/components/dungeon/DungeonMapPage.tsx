@@ -1499,6 +1499,14 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             }
             adventurerId={adventurerId}
             onAdventurerUpdate={onAdventurerUpdate}
+            onLeverUsed={({ code, remaining }) => {
+              addDungeonRollToActionLog(
+                adventurerId,
+                `🔧 Used a Lever to open the ${code} door (${remaining} left).`,
+                "info",
+              );
+              journalEvent(adventurerId, "lever", { code });
+            }}
             onAreaUpdate={(updatedArea) => setSelectedArea(updatedArea)}
           />
         )}

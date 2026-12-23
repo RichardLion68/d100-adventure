@@ -250,6 +250,12 @@ const COLOR_ROOM: Record<string, string[]> = {
   ],
 };
 
+const LEVER_LINES = [
+  "{name} found a lever and threw it. Somewhere in the stone a mechanism groaned, and the {code} door ground open.",
+  "With a grunt, {s} hauled on a lever, and the {code} door swung wide.",
+  "{name} put a lever to use, and the stubborn {code} door gave way without a fight.",
+];
+
 const DOOR_LINES = [
   "{name} tested the door ({kind}). {desc}",
   "A door barred the way ({kind}). {desc}",
@@ -327,6 +333,8 @@ export function proseFor(adv: Row, type: string, d: Ev): string | null {
       const c = str(d.color, "yellow");
       return personal(adv, pick(COLOR_ROOM[c] ?? COLOR_ROOM.yellow));
     }
+    case "lever":
+      return personal(adv, pick(LEVER_LINES), { code: str(d.code, "lever") });
     case "door":
       return personal(adv, pick(DOOR_LINES), {
         kind: str(d.door_type, "door").toLowerCase(),

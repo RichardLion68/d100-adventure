@@ -2330,3 +2330,20 @@
   position: static;
   padding: 0 4px;
 }
+
+/* LEVER door: offer to spend a Lever instead of rolling the check */
+.door-lever-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid #b7791f;
+  border-radius: 6px;
+  background: rgba(183, 121, 31, 0.12);
+}
+.door-lever-prompt-text {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fbd38d;
+}
