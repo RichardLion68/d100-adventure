@@ -70,12 +70,24 @@ const parseTrove = (details: string) => {
   return { mult: isNaN(mult) ? null : mult, options };
 };
 
+/** Outcome of a trap test (POST /geographic/{id}/trap-check), kept on the result card. */
+interface TrapTestResult {
+  success: boolean;
+  name: string;
+  d100_roll: number;
+  target_value: number;
+  hp_lost: number;
+  other_effects: string[];
+  message: string;
+}
+
 interface GeographicResult {
   id: number;
   name: string;
   d100_min: number;
   d100_max: number;
   details: string;
+  trap_result?: TrapTestResult;
   detail_effects: Array<{
     traps?: Array<{
       trap_type: string;
@@ -822,6 +834,72 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         appendRef("feature_ref", `G${roll} ${r.name}`, { feature_used: false });
       },
     });
+  };
+
+  // --- Trap test (Fire Trap, Pit Trap, ...): "Test <trap> the first time the Adventurer enters the Area" ---
+  const trapTest = geographicResult
+    ? geographicResult.detail_effects
+        ?.flatMap((e) => e.traps ?? [])
+        .find((t) => t.check_required && t.success_effect === "avoid")
+    : undefined;
+  const trapNeedsTest = !!trapTest && !geographicResult?.trap_result;
+  const { data: trapAdv } = useQuery({
+    queryKey: ["trap-test-adventurer", adventurerId, geographicResult?.id],
+    queryFn: () =>
+      get<{
+        characteristics: Record<string, number | null>;
+        skills?: Array<{ skill: string; rank: number }>;
+      }>(`/adventurers/${adventurerId}`),
+    enabled: trapNeedsTest,
+  });
+  // Preview of the target: characteristic + modifier + the best single listed skill.
+  const trapPreview = (() => {
+    if (!trapTest || !trapAdv) return null;
+    const stat = trapAdv.characteristics[trapTest.check_required ?? ""] ?? 0;
+    const listed = (trapTest.skills_affected ?? []).map((x) => x.toLowerCase());
+    let bonus = 0;
+    let skill: string | null = null;
+    for (const sk of trapAdv.skills ?? []) {
+      if (listed.includes(sk.skill.toLowerCase()) && sk.rank > bonus) {
+        bonus = sk.rank;
+        skill = sk.skill;
+      }
+    }
+    return {
+      stat,
+      bonus,
+      skill,
+      target: stat + (trapTest.check_modifier ?? 0) + bonus,
+    };
+  })();
+  const [isTestingTrap, setIsTestingTrap] = useState(false);
+  const handleTrapTest = async () => {
+    if (!geographicResult || !trapTest || isTestingTrap) return;
+    setIsTestingTrap(true);
+    setGeographicError(null);
+    try {
+      const res = await post<TrapTestResult>(
+        `/geographic/${geographicResult.id}/trap-check`,
+        {
+          adventurer_id: adventurerId,
+          d100_roll: Math.floor(Math.random() * 100) + 1,
+        },
+      );
+      persistGeographicResult({ ...geographicResult, trap_result: res });
+      addDungeonRollToActionLog(
+        adventurerId,
+        `${res.success ? "🛡️" : "🔥"} ${res.message}${
+          res.other_effects.length ? ` Also: ${res.other_effects.join(", ")}.` : ""
+        }`,
+        res.success ? "roll" : "error",
+      );
+      onAdventurerUpdate?.();
+    } catch (err) {
+      const e = err as { detail?: string; message?: string };
+      setGeographicError(e.detail ?? e.message ?? "Failed to test the trap");
+    } finally {
+      setIsTestingTrap(false);
+    }
   };
 
   const troveInfo = geographicResult ? parseTrove(geographicResult.details) : null;
@@ -2089,6 +2167,40 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                 <div className="door-result-desc">
                   {geographicResult.details}
                 </div>
+                {trapTest && !geographicResult.trap_result && (
+                  <>
+                    <div className="door-result-desc">
+                      {trapPreview
+                        ? `Roll d100 — target ≤ ${trapPreview.target} (${(trapTest.check_required ?? "").slice(0, 3).toUpperCase()} ${trapPreview.stat}${
+                            trapTest.check_modifier
+                              ? ` ${trapTest.check_modifier > 0 ? "+" : "−"}${Math.abs(trapTest.check_modifier)}`
+                              : ""
+                          }${trapPreview.bonus > 0 ? ` +${trapPreview.bonus} ${trapPreview.skill}` : ""}). Best of ${(trapTest.skills_affected ?? []).join(" / ")} applies.`
+                        : "Loading adventurer..."}
+                    </div>
+                    <button
+                      className="game-button door-lookup-btn"
+                      onClick={handleTrapTest}
+                      disabled={isTestingTrap || !trapPreview}
+                    >
+                      {isTestingTrap ? "Testing..." : `🎲 Test ${geographicResult.name}`}
+                    </button>
+                  </>
+                )}
+                {geographicResult.trap_result && (
+                  <div
+                    className="door-result-desc"
+                    style={{
+                      fontWeight: 600,
+                      color: geographicResult.trap_result.success ? "#68d391" : "#fc8181",
+                    }}
+                  >
+                    {geographicResult.trap_result.success ? "✓ " : "✗ "}
+                    {geographicResult.trap_result.message}
+                    {geographicResult.trap_result.other_effects.length > 0 &&
+                      ` Also resolve: ${geographicResult.trap_result.other_effects.join(", ")}.`}
+                  </div>
+                )}
               </div>
             )}
             {isTrove && geographicResult && troveInfo?.mult && (

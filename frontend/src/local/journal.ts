@@ -250,6 +250,17 @@ const COLOR_ROOM: Record<string, string[]> = {
   ],
 };
 
+const TRAP_AVOIDED = [
+  "{name} sensed the {trap} just in time and slipped clear of it.",
+  "A faint click gave the {trap} away, and {name} stepped aside before it could spring.",
+  "The {trap} sprang, but {name} was quicker and came through untouched.",
+];
+const TRAP_SPRUNG = [
+  "The {trap} caught {name} off guard.",
+  "{name} never saw the {trap} until it was too late.",
+  "The {trap} went off just as {s} crossed the chamber.",
+];
+
 const LEVER_LINES = [
   "{name} found a lever and threw it. Somewhere in the stone a mechanism groaned, and the {code} door ground open.",
   "With a grunt, {s} hauled on a lever, and the {code} door swung wide.",
@@ -335,6 +346,13 @@ export function proseFor(adv: Row, type: string, d: Ev): string | null {
     }
     case "lever":
       return personal(adv, pick(LEVER_LINES), { code: str(d.code, "lever") });
+    case "trap": {
+      const trap = str(d.name, "trap");
+      if (d.success)
+        return personal(adv, pick(TRAP_AVOIDED), { trap });
+      const hp = Number(d.hp_lost) || 0;
+      return personal(adv, pick(TRAP_SPRUNG), { trap }) + (hp ? personal(adv, ` {S} lost ${hp} health.`) : "");
+    }
     case "door":
       return personal(adv, pick(DOOR_LINES), {
         kind: str(d.door_type, "door").toLowerCase(),

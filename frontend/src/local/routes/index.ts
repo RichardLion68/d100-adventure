@@ -11,3 +11,4 @@ import "./maps";
 import "./time_track";
 import "./doors";
 import "./journal";
+import "./trap_check";
