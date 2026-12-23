@@ -982,6 +982,7 @@
   background: #16213e;
   border-bottom: 1px solid #2d3748;
   flex-shrink: 0;
+  position: relative; /* anchors .dungeon-complete-warning overlay */
 }
 
 .dungeon-map-header-row {
@@ -2301,19 +2302,31 @@
 
 /* Shown when completing a dungeon is refused (e.g. unapplied Combat Track rewards) */
 .dungeon-complete-warning {
+  position: absolute;
+  top: 100%;
+  left: 16px;
+  right: 16px;
+  margin-top: 4px;
+  z-index: 30;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 4px 8px;
   background: #3a2a12;
   border: 1px solid #b7791f;
   border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
   color: #fbd38d;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
 }
 .dungeon-complete-warning > span {
   flex: 1;
 }
+.dungeon-complete-warning .cancel-link {
+  white-space: nowrap;
+}
 .dungeon-complete-warning .result-close-btn {
   position: static;
+  padding: 0 4px;
 }
