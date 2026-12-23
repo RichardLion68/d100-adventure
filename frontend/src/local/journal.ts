@@ -6,7 +6,7 @@
 import names from "./data/worldbuilder_names.json";
 import townNames from "./data/town_names.json";
 import fantasyNames from "./data/fantasy_names.json";
-import { now, table, type Row } from "./store";
+import { now, ref, table, type Row } from "./store";
 
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -109,6 +109,16 @@ function giverOf(quest: Row): { full: string; short: string } {
     full: `${article(quest.giver)} ${quest.giver}, ${quest.giver_name}`,
     short: quest.giver_name,
   };
+}
+/** Name of the weapon in the adventurer's Main Hand (lower-cased for mid-sentence use), or null. */
+function mainHandWeapon(adv: Row): string | null {
+  const eq = adv.armor_main_hand_id
+    ? table("equipped_items").get(adv.armor_main_hand_id)
+    : null;
+  if (!eq) return null;
+  if (eq.custom_name) return String(eq.custom_name);
+  const w = eq.weapon_template_id ? ref("weapons").get(eq.weapon_template_id) : null;
+  return w?.name ? String(w.name).toLowerCase() : null;
 }
 const SETTLEMENT = ["village", "town", "city"];
 
@@ -293,22 +303,22 @@ type Line = { text: string; needs?: Trait[]; not?: Trait[] };
 
 const VICTORY: Line[] = [
   {
-    text: "{S} met the {monster} in the gloom and, after a bitter struggle, stood alone among the fallen.",
+    text: "{S} met the {monster} in the gloom with {p} {weapon} in hand and, after a bitter struggle, stood alone among the fallen.",
   },
   {
-    text: "Steel rang against claw and fang as {name} fought the {monster}. When the dust cleared, {s} {was} still standing.",
+    text: "Claw and fang met {name}'s {weapon} as {s} fought the {monster}. When the dust cleared, {s} {was} still standing.",
     needs: ["beast"],
     not: ["undead"],
   },
   {
-    text: "Steel rang against steel as {name} traded blows with the {monster}. When the dust cleared, {s} {was} victorious.",
+    text: "{name}'s {weapon} rang against steel as {s} traded blows with the {monster}. When the dust cleared, {s} {was} victorious.",
     needs: ["armed"],
   },
   {
-    text: "The {monster} came out of the dark, but {name} had not come this far to turn back. The fight was hard and the victory was {p}.",
+    text: "The {monster} came out of the dark, but {name} and {p} {weapon} had not come this far to turn back. The fight was hard and the victory was {p}.",
   },
   {
-    text: "{name} cut down the {monster} and wiped {p} blade clean, listening for more.",
+    text: "{name} cut down the {monster} and wiped {p} {weapon} clean, listening for more.",
   },
 ];
 const WOUNDED = [
@@ -347,7 +357,9 @@ export function proseFor(adv: Row, type: string, d: Ev): string | null {
         return personal(adv, pick(ESCAPED), { monster });
       if (outcome === "monster_escaped")
         return personal(adv, pick(MONSTER_FLED), { monster });
-      let t = personal(adv, pickFor(VICTORY, monster));
+      let t = personal(adv, pickFor(VICTORY, monster), {
+        weapon: mainHandWeapon(adv) ?? "weapon",
+      });
       const dk = d.deathKill as { location?: string } | undefined;
       if (dk?.location)
         t += personal(
