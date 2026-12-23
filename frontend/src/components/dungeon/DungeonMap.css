@@ -2298,3 +2298,22 @@
   display: inline-flex;
   gap: 4px;
 }
+
+/* Shown when completing a dungeon is refused (e.g. unapplied Combat Track rewards) */
+.dungeon-complete-warning {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: #3a2a12;
+  border: 1px solid #b7791f;
+  border-radius: 4px;
+  color: #fbd38d;
+  font-size: 0.85rem;
+}
+.dungeon-complete-warning > span {
+  flex: 1;
+}
+.dungeon-complete-warning .result-close-btn {
+  position: static;
+}

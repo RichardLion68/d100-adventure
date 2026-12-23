@@ -357,6 +357,7 @@ export const GameHub: React.FC<GameHubProps> = ({
               journalEvent(currentAdventurer.id, "surface");
               setActiveTab("town");
             }}
+            onOpenCombatTrack={() => setActiveTab("combat")}
             onStartCombat={(encounter, roll) => {
               setPendingCombatFromDungeon({ encounter, roll });
             }}

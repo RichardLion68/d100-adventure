@@ -10,7 +10,8 @@ const doors = () => table("map_area_doors");
 
 // --- validation helpers -------------------------------------------------------
 
-const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+const isInt = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v);
 
 function requireBody(body: unknown): Row {
   if (body === undefined || body === null || typeof body !== "object") {
@@ -26,14 +27,20 @@ const KIND_MSG: Record<Kind, string> = {
   bool: "value could not be parsed to a boolean",
 };
 function check(v: unknown, kind: Kind): boolean {
-  return kind === "int" ? isInt(v) : kind === "str" ? typeof v === "string" : typeof v === "boolean";
+  return kind === "int"
+    ? isInt(v)
+    : kind === "str"
+      ? typeof v === "string"
+      : typeof v === "boolean";
 }
 
 /** Required field. */
 function req(b: Row, field: string, kind: Kind): unknown {
   const v = b[field];
-  if (v === undefined || v === null) throw new HttpError(422, `body.${field}: field required`);
-  if (!check(v, kind)) throw new HttpError(422, `body.${field}: ${KIND_MSG[kind]}`);
+  if (v === undefined || v === null)
+    throw new HttpError(422, `body.${field}: field required`);
+  if (!check(v, kind))
+    throw new HttpError(422, `body.${field}: ${KIND_MSG[kind]}`);
   return v;
 }
 
@@ -41,7 +48,8 @@ function req(b: Row, field: string, kind: Kind): unknown {
 function opt(b: Row, field: string, kind: Kind): unknown {
   const v = b[field];
   if (v === undefined) return undefined;
-  if (v !== null && !check(v, kind)) throw new HttpError(422, `body.${field}: ${KIND_MSG[kind]}`);
+  if (v !== null && !check(v, kind))
+    throw new HttpError(422, `body.${field}: ${KIND_MSG[kind]}`);
   return v;
 }
 
@@ -106,7 +114,10 @@ const findDoor = (areaId: number, doorId: number) =>
 /** A completed dungeon is view-only: exploring it (tiles, doors, location) is refused. */
 function assertOpen(mapId: number) {
   if (maps().get(mapId)?.is_complete === true)
-    throw new HttpError(409, "This dungeon is complete. Move on to another dungeon.");
+    throw new HttpError(
+      409,
+      "This dungeon is complete. Move on to another dungeon.",
+    );
 }
 
 const r = router("/maps");
@@ -114,8 +125,13 @@ const r = router("/maps");
 r.post("", ({ body }) => {
   const b = requireBody(body);
   const adventurerId = req(b, "adventurer_id", "str") as string;
-  const name = b.name === undefined ? "Dungeon Map" : (req(b, "name", "str") as string);
-  const created = maps().insert({ adventurer_id: adventurerId, name, created_at: now() });
+  const name =
+    b.name === undefined ? "Dungeon Map" : (req(b, "name", "str") as string);
+  const created = maps().insert({
+    adventurer_id: adventurerId,
+    name,
+    created_at: now(),
+  });
   return mapResponse(created);
 });
 
@@ -137,6 +153,21 @@ r.put("{map_id:int}/complete", ({ params, body }) => {
   if (!m) throw new HttpError(404, "Map not found");
   const b = requireBody(body);
   m.is_complete = req(b, "is_complete", "bool") as boolean;
+  if (m.is_complete) {
+    const pending = table("combat_tracks").filter(
+      (ct) =>
+        ct.adventurer_id === m.adventurer_id && ct.reward && !ct.reward_applied,
+    );
+    if (pending.length)
+      throw new HttpError(
+        409,
+        `You have ${pending.length} pending combat reward${pending.length > 1 ? "s" : ""} that have not been applied. Apply them on the Combat Track tab first.`,
+      );
+    table("combat_tracks").deleteWhere(
+      (ct) =>
+        ct.adventurer_id === m.adventurer_id && ct.reward_applied === true,
+    );
+  }
   const adv = table("adventurers").get(m.adventurer_id);
   if (adv && m.is_complete) record(adv, "dungeon_complete", { name: m.name });
   return mapResponse(m);
@@ -145,7 +176,11 @@ r.put("{map_id:int}/complete", ({ params, body }) => {
 r.delete("{map_id:int}", ({ params }) => {
   const m = maps().get(params.map_id as number);
   if (!m) throw new HttpError(404, "Map not found");
-  const areaIds = new Set(areas().filter((a) => a.map_id === m.id).map((a) => a.id));
+  const areaIds = new Set(
+    areas()
+      .filter((a) => a.map_id === m.id)
+      .map((a) => a.id),
+  );
   doors().deleteWhere((d) => areaIds.has(d.area_id));
   areas().deleteWhere((a) => a.map_id === m.id);
   maps().delete(m.id);
@@ -159,13 +194,18 @@ r.post("{map_id:int}/areas", ({ params, body }) => {
   const gridX = req(b, "grid_x", "int") as number;
   const gridY = req(b, "grid_y", "int") as number;
   const tileNumber = req(b, "tile_number", "int") as number;
-  const rotation = b.rotation === undefined ? 0 : (req(b, "rotation", "int") as number);
+  const rotation =
+    b.rotation === undefined ? 0 : (req(b, "rotation", "int") as number);
 
   if (!maps().get(mapId)) throw new HttpError(404, "Map not found");
   const tile = ref("map_tiles").find((t) => t.tile_number === tileNumber);
   if (!tile) throw new HttpError(404, `Tile ${tileNumber} not found`);
 
-  if (areas().find((a) => a.map_id === mapId && a.grid_x === gridX && a.grid_y === gridY)) {
+  if (
+    areas().find(
+      (a) => a.map_id === mapId && a.grid_x === gridX && a.grid_y === gridY,
+    )
+  ) {
     throw new HttpError(409, "A tile already exists at that position");
   }
 
@@ -231,7 +271,8 @@ r.put("{map_id:int}/areas/{area_id:int}", ({ params, body }) => {
 
   if (update.is_current_location === true) {
     for (const other of areas().all()) {
-      if (other.map_id === mapId && other.id !== areaId) other.is_current_location = false;
+      if (other.map_id === mapId && other.id !== areaId)
+        other.is_current_location = false;
     }
   }
   Object.assign(area, update);
@@ -268,31 +309,38 @@ r.post("{map_id:int}/areas/{area_id:int}/doors", ({ params, body }) => {
     created_at: now(),
   });
   // Python setattr on a non-column name is a silent no-op, so only real exits are stored.
-  if (["north", "south", "east", "west"].includes(direction)) area[`exit_${direction}`] = "door";
+  if (["north", "south", "east", "west"].includes(direction))
+    area[`exit_${direction}`] = "door";
   return doorResponse(door);
 });
 
-r.put("{map_id:int}/areas/{area_id:int}/doors/{door_id:int}", ({ params, body }) => {
-  assertOpen(params.map_id as number);
-  const b = requireBody(body);
-  const isOpened = opt(b, "is_opened", "bool");
-  const doorRef = opt(b, "door_ref", "str");
-  const door = findDoor(params.area_id as number, params.door_id as number);
-  if (!door) throw new HttpError(404, "Door not found");
-  if (isOpened !== undefined) door.is_opened = isOpened;
-  if (doorRef !== undefined) door.door_ref = doorRef;
-  return doorResponse(door);
-});
+r.put(
+  "{map_id:int}/areas/{area_id:int}/doors/{door_id:int}",
+  ({ params, body }) => {
+    assertOpen(params.map_id as number);
+    const b = requireBody(body);
+    const isOpened = opt(b, "is_opened", "bool");
+    const doorRef = opt(b, "door_ref", "str");
+    const door = findDoor(params.area_id as number, params.door_id as number);
+    if (!door) throw new HttpError(404, "Door not found");
+    if (isOpened !== undefined) door.is_opened = isOpened;
+    if (doorRef !== undefined) door.door_ref = doorRef;
+    return doorResponse(door);
+  },
+);
 
-r.delete("{map_id:int}/areas/{area_id:int}/doors/{door_id:int}", ({ params }) => {
-  assertOpen(params.map_id as number);
-  const areaId = params.area_id as number;
-  const door = findDoor(areaId, params.door_id as number);
-  if (!door) throw new HttpError(404, "Door not found");
-  const area = areas().get(areaId);
-  if (area && ["north", "south", "east", "west"].includes(door.direction)) {
-    area[`exit_${door.direction}`] = "open";
-  }
-  doors().delete(door.id);
-  return undefined;
-});
+r.delete(
+  "{map_id:int}/areas/{area_id:int}/doors/{door_id:int}",
+  ({ params }) => {
+    assertOpen(params.map_id as number);
+    const areaId = params.area_id as number;
+    const door = findDoor(areaId, params.door_id as number);
+    if (!door) throw new HttpError(404, "Door not found");
+    const area = areas().get(areaId);
+    if (area && ["north", "south", "east", "west"].includes(door.direction)) {
+      area[`exit_${door.direction}`] = "open";
+    }
+    doors().delete(door.id);
+    return undefined;
+  },
+);

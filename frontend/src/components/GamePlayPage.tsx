@@ -431,6 +431,16 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     null,
   );
 
+  const [, setLastD10Roll] = useLocalStorageState<number | null>(
+    `${storagePrefix}-lastD10Roll`,
+    null,
+  );
+
+  const [, setLastD6Roll] = useLocalStorageState<number | null>(
+    `${storagePrefix}-lastD6Roll`,
+    null,
+  );
+
   // effectiveD100Roll applies any active quest encounter modifier to the raw roll.
   // Most lookups use this adjusted value; the raw roll is kept for display purposes.
   const [effectiveD100Roll, setEffectiveD100Roll] = useState<number | null>(
@@ -567,7 +577,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         addActionLogEntry(`Rolled d6: ${result}${suffix}`, "roll");
       }
     },
-    [addActionLogEntry, isCombatActive, setLastD100Roll, setRolledArmor, setRolledEncounter, setRolledItem, setRolledWeapon],
+    [
+      addActionLogEntry,
+      isCombatActive,
+      setLastD100Roll,
+      setLastD10Roll,
+      setLastD6Roll,
+      setRolledArmor,
+      setRolledEncounter,
+      setRolledItem,
+      setRolledWeapon,
+    ],
   );
 
   /** Fetches an encounter record matching the current d100 roll, applying any active quest modifier first. */
@@ -606,7 +626,13 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     } finally {
       setIsFetchingEncounter(false);
     }
-  }, [effectiveD100Roll, lastD100Roll, encounterModifier, addActionLogEntry, setRolledEncounter]);
+  }, [
+    effectiveD100Roll,
+    lastD100Roll,
+    encounterModifier,
+    addActionLogEntry,
+    setRolledEncounter,
+  ]);
 
   /** Fetches an armor item for the current roll. Starting damage tracks are rolled (d6 ÷ 2, rounded up). */
   const handleGetArmor = useCallback(async () => {
@@ -765,7 +791,11 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       // Every fight is listed under Encounter on the dungeon tile, even if the
       // creature fled (that gets a note).
       {
-        recordEncounter(adventurer.id, monsterName, outcome === "monster_escaped")
+        recordEncounter(
+          adventurer.id,
+          monsterName,
+          outcome === "monster_escaped",
+        )
           .then((updated) => {
             if (updated)
               queryClient.invalidateQueries({ queryKey: ["dungeon-map"] });
@@ -804,7 +834,13 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         deathKill: outcome === "victory" ? (deathKill ?? null) : null,
       });
     },
-    [activeCombatEncounter, adventurer.id, queryClient, setActiveCombatEncounter, setIsCombatActive],
+    [
+      activeCombatEncounter,
+      adventurer.id,
+      queryClient,
+      setActiveCombatEncounter,
+      setIsCombatActive,
+    ],
   );
 
   const handleModalDismiss = useCallback(

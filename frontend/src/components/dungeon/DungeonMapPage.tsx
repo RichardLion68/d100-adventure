@@ -150,6 +150,8 @@ interface DungeonMapPageProps {
   onStartCombat?: (encounter: EncounterResult, roll: number) => void;
   /** Called when the adventurer leaves the dungeon for the surface (Town) */
   onReturnToSurface?: () => void;
+  /** Called when the user asks to open the Combat Track tab (e.g. to apply pending rewards) */
+  onOpenCombatTrack?: () => void;
 }
 
 // ── localStorage helpers ────────────────────────────────────────────────────
@@ -220,6 +222,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   encounterModifier = 0,
   onStartCombat,
   onReturnToSurface,
+  onOpenCombatTrack,
 }) => {
   const queryClient = useQueryClient();
   const [activeMapId, setActiveMapId] = useState<number | null>(null);
@@ -419,6 +422,8 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         setPendingTile(null);
       }
     },
+    // e.g. 409 "unapplied Combat Track rewards": collapse Yes/No and show the message below
+    onError: () => setConfirmComplete(false),
   });
 
   const deleteMapMutation = useMutation({
@@ -1614,6 +1619,32 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                   />
                 </div>}
               </div>
+              {completeMapMutation.isError && (
+                <div className="dungeon-complete-warning" role="alert">
+                  <span>
+                    {(completeMapMutation.error as { message?: string })
+                      ?.message ?? "Could not complete this dungeon."}
+                  </span>
+                  {onOpenCombatTrack && (
+                    <button
+                      className="cancel-link"
+                      onClick={() => {
+                        completeMapMutation.reset();
+                        onOpenCombatTrack();
+                      }}
+                    >
+                      Open Combat Track
+                    </button>
+                  )}
+                  <button
+                    className="result-close-btn"
+                    aria-label="Dismiss"
+                    onClick={() => completeMapMutation.reset()}
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
               <div className="dungeon-legend">
                 <span className="legend-dot yellow" /> Nothing
                 <span className="legend-dot red" /> Encounter

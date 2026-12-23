@@ -12,7 +12,7 @@ interface Entry {
 }
 
 interface JournalData {
-  pronoun: "he" | "she" | "they";
+  pronoun: "he" | "she";
   town: string | null;
   entries: Entry[];
 }
@@ -62,9 +62,14 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
   const addEntry = () =>
     run(async () => {
       if (!newText.trim()) return;
-      await post(`/adventurers/${adventurerId}/journal/entries`, { text: newText });
+      await post(`/adventurers/${adventurerId}/journal/entries`, {
+        text: newText,
+      });
       setNewText("");
-      setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+      setTimeout(
+        () => endRef.current?.scrollIntoView({ behavior: "smooth" }),
+        100,
+      );
     });
 
   const settings = (body: Record<string, unknown>) =>
@@ -81,8 +86,23 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 820 }}>
-      <div style={{ ...card, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 16,
+        maxWidth: 820,
+      }}
+    >
+      <div
+        style={{
+          ...card,
+          display: "flex",
+          gap: 12,
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
         <h2 style={{ margin: 0, flex: 1 }}>📖 Character Journal</h2>
         <label style={{ fontSize: 13 }}>
           Home town:{" "}
@@ -90,7 +110,10 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
             defaultValue={data.town ?? ""}
             key={data.town ?? ""}
             style={{ width: 130 }}
-            onBlur={(e) => e.target.value.trim() !== (data.town ?? "") && settings({ town: e.target.value })}
+            onBlur={(e) =>
+              e.target.value.trim() !== (data.town ?? "") &&
+              settings({ town: e.target.value })
+            }
           />
         </label>
         <button
@@ -103,10 +126,12 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
         </button>
         <label style={{ fontSize: 13 }}>
           Pronouns:{" "}
-          <select value={data.pronoun} onChange={(e) => settings({ pronoun: e.target.value })}>
+          <select
+            value={data.pronoun}
+            onChange={(e) => settings({ pronoun: e.target.value })}
+          >
             <option value="he">he / his</option>
             <option value="she">she / her</option>
-            <option value="they">they / their</option>
           </select>
         </label>
       </div>
@@ -121,7 +146,11 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
           {g.entries.map((e) => (
             <div
               key={e.id}
-              style={{ marginBottom: 12, paddingBottom: 12, borderBottom: "1px dashed var(--border)" }}
+              style={{
+                marginBottom: 12,
+                paddingBottom: 12,
+                borderBottom: "1px dashed var(--border)",
+              }}
             >
               {editingId === e.id ? (
                 <>
@@ -133,18 +162,40 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
                     autoFocus
                   />
                   <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
-                    <button className="game-button" onClick={() => saveEdit(e.id)}>
+                    <button
+                      className="game-button"
+                      onClick={() => saveEdit(e.id)}
+                    >
                       Save
                     </button>
-                    <button className="game-button" onClick={() => setEditingId(null)}>
+                    <button
+                      className="game-button"
+                      onClick={() => setEditingId(null)}
+                    >
                       Cancel
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <p style={{ margin: 0, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{e.text}</p>
-                  <div style={{ display: "flex", gap: 10, marginTop: 4, fontSize: 12, opacity: 0.7 }}>
+                  <p
+                    style={{
+                      margin: 0,
+                      lineHeight: 1.6,
+                      whiteSpace: "pre-wrap",
+                    }}
+                  >
+                    {e.text}
+                  </p>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 10,
+                      marginTop: 4,
+                      fontSize: 12,
+                      opacity: 0.7,
+                    }}
+                  >
                     <span>{e.afternoon ? "afternoon" : "morning"}</span>
                     {e.edited && <span>✎ edited</span>}
                     <button
@@ -162,7 +213,9 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
                       style={{ fontSize: 11, padding: "1px 8px" }}
                       onClick={() => {
                         if (window.confirm("Delete this journal entry?"))
-                          void run(() => del(`/adventurers/${adventurerId}/journal/${e.id}`));
+                          void run(() =>
+                            del(`/adventurers/${adventurerId}/journal/${e.id}`),
+                          );
                       }}
                     >
                       Delete
@@ -184,7 +237,12 @@ export function JournalPage({ adventurerId }: { adventurerId: string }) {
           placeholder="Write a note about your adventurer's story…"
           style={{ width: "100%", boxSizing: "border-box" }}
         />
-        <button className="game-button" style={{ marginTop: 6 }} onClick={addEntry} disabled={!newText.trim()}>
+        <button
+          className="game-button"
+          style={{ marginTop: 6 }}
+          onClick={addEntry}
+          disabled={!newText.trim()}
+        >
           Add entry
         </button>
       </div>

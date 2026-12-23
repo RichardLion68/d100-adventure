@@ -6,24 +6,31 @@
 import names from "./data/worldbuilder_names.json";
 import { now, table, type Row } from "./store";
 
-const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const article = (w: string) => (/^[aeiou]/i.test(w) ? "an" : "a");
 
 // --- pronouns -----------------------------------------------------------------
 
-export type Pronoun = "he" | "she" | "they";
+export type Pronoun = "he" | "she";
 const PRON: Record<Pronoun, Record<string, string>> = {
   he: { s: "he", o: "him", p: "his", r: "himself", was: "was" },
   she: { s: "she", o: "her", p: "her", r: "herself", was: "was" },
-  they: { s: "they", o: "them", p: "their", r: "themself", was: "were" },
 };
 
 /** Fill {name} {s} {S} {o} {p} {P} {r} {was} plus any extra vars. */
-function fill(tpl: string, adv: Row, extra: Record<string, string> = {}): string {
+function fill(
+  tpl: string,
+  adv: Row,
+  extra: Record<string, string> = {},
+): string {
   const pr = PRON[(adv.journal_pronoun as Pronoun) ?? "he"] ?? PRON.he;
-  const vars: Record<string, string> = { name: adv.first_name, ...pr, ...extra };
+  const vars: Record<string, string> = {
+    name: adv.first_name,
+    ...pr,
+    ...extra,
+  };
   return tpl.replace(/\{(\w+)\}/g, (_, k: string) => {
     if (k in vars) return vars[k];
     const lower = k.toLowerCase();
@@ -35,20 +42,34 @@ function fill(tpl: string, adv: Row, extra: Record<string, string> = {}): string
 // --- dates --------------------------------------------------------------------
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "Thawmarch",
+  "Greenspell",
+  "Blossomereach",
+  "Goldseed",
+  "Sunwake",
+  "Brightmere",
+  "Kindlewane",
+  "Ashlight",
+  "Reapveil",
+  "Embercall",
+  "Frostmere",
+  "Dusktide",
 ];
-const DAYS_IN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const DAYS_IN = [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
 
 const ordinal = (n: number) => {
   const v = n % 100;
-  const suf = v >= 11 && v <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  const suf =
+    v >= 11 && v <= 13
+      ? "th"
+      : (({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ??
+        "th");
   return `${n}${suf}`;
 };
 
-/** Day 1 is the 1st of January. */
+/** Day 1 is the 1st of Thawmarch. */
 export function dateLabel(day: number): string {
-  let d = ((day - 1) % 365 + 365) % 365;
+  let d = (((day - 1) % 360) + 360) % 360;
   let m = 0;
   while (d >= DAYS_IN[m]) {
     d -= DAYS_IN[m];
@@ -58,7 +79,8 @@ export function dateLabel(day: number): string {
 }
 
 /** Two Time Track cycles (12 hours each) make a day. */
-export const dayOf = (adv: Row): number => 1 + Math.floor((adv.journal_cycles ?? 0) / 2);
+export const dayOf = (adv: Row): number =>
+  1 + Math.floor((adv.journal_cycles ?? 0) / 2);
 const isAfternoon = (adv: Row): boolean => (adv.journal_cycles ?? 0) % 2 === 1;
 
 // --- names --------------------------------------------------------------------
@@ -67,7 +89,8 @@ const prefixes = names.prefix as string[];
 const suffixes = names.suffix as string[];
 const persons = names.persons as { role: string; cents: number }[];
 
-export const randomTown = (): string => cap(pick(prefixes).toLowerCase()) + pick(suffixes).toLowerCase();
+export const randomTown = (): string =>
+  cap(pick(prefixes).toLowerCase()) + pick(suffixes).toLowerCase();
 export const randomPerson = (): string => pick(persons).role;
 const personPhrase = (role: string) => `${article(role)} ${role}`;
 const SETTLEMENT = ["village", "town", "city"];
@@ -99,7 +122,11 @@ export function ensureOpening(adv: Row, quest?: Row): void {
   adv.journal_pronoun ??= "he";
   adv.journal_town ??= randomTown();
   adv.journal_cycles ??= 0;
-  const q = quest ?? table("quest_log").filter((e) => e.adventurer_id === adv.id).sort((a, b) => a.id - b.id)[0];
+  const q =
+    quest ??
+    table("quest_log")
+      .filter((e) => e.adventurer_id === adv.id)
+      .sort((a, b) => a.id - b.id)[0];
   const giver = q ? personPhrase(q.giver ?? (q.giver = randomPerson())) : null;
   const kind = pick(SETTLEMENT);
   let text = fill(
@@ -112,18 +139,46 @@ export function ensureOpening(adv: Row, quest?: Row): void {
       adv,
     );
   }
-  text += fill(` With a full pack, a flask of oil and a head full of stories, {s} set out for the dungeon.`, adv);
+  text += fill(
+    ` With a full pack, a flask of oil and a head full of stories, {s} set out for the dungeon.`,
+    adv,
+  );
   addEntry(adv, "opening", text);
 }
 
 /** Book text speaks of "the Adventurer" in the present tense; a journal looks back. */
 const PAST: Record<string, string> = {
-  moves: "moved", finds: "found", sees: "saw", discovers: "discovered", notices: "noticed",
-  spots: "spotted", opens: "opened", hears: "heard", takes: "took", feels: "felt",
-  has: "had", is: "was", are: "were", must: "had to", can: "could", may: "might",
-  gains: "gained", loses: "lost", enters: "entered", steps: "stepped", pulls: "pulled",
-  searches: "searched", digs: "dug", picks: "picked", comes: "came", gets: "got",
-  trips: "tripped", falls: "fell", stumbles: "stumbled", looks: "looked", reaches: "reached",
+  moves: "moved",
+  finds: "found",
+  sees: "saw",
+  discovers: "discovered",
+  notices: "noticed",
+  spots: "spotted",
+  opens: "opened",
+  hears: "heard",
+  takes: "took",
+  feels: "felt",
+  has: "had",
+  is: "was",
+  are: "were",
+  must: "had to",
+  can: "could",
+  may: "might",
+  gains: "gained",
+  loses: "lost",
+  enters: "entered",
+  steps: "stepped",
+  pulls: "pulled",
+  searches: "searched",
+  digs: "dug",
+  picks: "picked",
+  comes: "came",
+  gets: "got",
+  trips: "tripped",
+  falls: "fell",
+  stumbles: "stumbled",
+  looks: "looked",
+  reaches: "reached",
 };
 function lookBack(adv: Row, text: string): string {
   const named = text.replace(/\b[Tt]he Adventurer\b/g, "{name}");
@@ -131,6 +186,36 @@ function lookBack(adv: Row, text: string): string {
   const out = fill(past, adv);
   return out.startsWith(String(adv.first_name)) ? out : lowerFirst(out);
 }
+
+function pickFor(lines: Line[], monster: string): string {
+  const t = traitsOf(monster);
+  const ok = lines.filter(
+    (l) =>
+      (!l.needs || l.needs.some((n) => t.has(n))) &&
+      !(l.not && l.not.some((n) => t.has(n))),
+  );
+  return pick(ok.length ? ok : lines.filter((l) => !l.needs)).text;
+}
+
+type Trait = "beast" | "humanoid" | "demon" | "undead" | "armed";
+
+const TRAIT_WORDS: Record<Trait, RegExp> = {
+  beast:
+    /\b(rats?|bats?|ants?)\b|spider|bear|boar|lizard|hound|worm|scorpion|dragon|troll|minotaur|wyrm|ghoul|gargoyle/i,
+  humanoid: /ogre|\bgiants?$\b|warlock|cultist|necromancer/i,
+  demon: /\bdemon\b|devil|\bimps?\b|tricksters?/i,
+  undead:
+    /zombie|skeleton|ghoul|wight|wraith|ghost|mummy|lich|vampire|werewolf/i,
+  armed:
+    /goblinoids|goblin|archer|ratmen|ratman|goatman(?! priest)|orc|kobold|\bknights?\b|\bguards?\b|bandit/i,
+};
+
+const traitsOf = (monster: string): Set<Trait> =>
+  new Set(
+    (Object.keys(TRAIT_WORDS) as Trait[]).filter((t) =>
+      TRAIT_WORDS[t].test(monster),
+    ),
+  );
 
 // --- event prose --------------------------------------------------------------
 
@@ -170,11 +255,27 @@ const DOOR_LINES = [
   "A door barred the way ({kind}). {desc}",
 ];
 
-const VICTORY = [
-  "{S} met the {monster} in the gloom and, after a bitter struggle, stood alone among the fallen.",
-  "Steel rang against claw and fang as {name} fought the {monster}. When the dust cleared, {s} {was} still standing.",
-  "The {monster} came out of the dark, but {name} had not come this far to turn back. The fight was hard and the victory was {p}.",
-  "{name} cut down the {monster} and wiped {p} blade clean, listening for more.",
+type Line = { text: string; needs?: Trait[]; not?: Trait[] };
+
+const VICTORY: Line[] = [
+  {
+    text: "{S} met the {monster} in the gloom and, after a bitter struggle, stood alone among the fallen.",
+  },
+  {
+    text: "Steel rang against claw and fang as {name} fought the {monster}. When the dust cleared, {s} {was} still standing.",
+    needs: ["beast"],
+    not: ["undead"],
+  },
+  {
+    text: "Steel rang against steel as {name} traded blows with the {monster}. When the dust cleared, {s} {was} victorious.",
+    needs: ["armed"],
+  },
+  {
+    text: "The {monster} came out of the dark, but {name} had not come this far to turn back. The fight was hard and the victory was {p}.",
+  },
+  {
+    text: "{name} cut down the {monster} and wiped {p} blade clean, listening for more.",
+  },
 ];
 const WOUNDED = [
   " The victory came at a price; {s} {was} barely on {p} feet.",
@@ -208,12 +309,17 @@ export function proseFor(adv: Row, type: string, d: Ev): string | null {
       const monster = str(d.monster, "creature");
       const outcome = str(d.outcome);
       if (outcome === "defeat") return personal(adv, pick(DEFEAT), { monster });
-      if (outcome === "escaped") return personal(adv, pick(ESCAPED), { monster });
-      if (outcome === "monster_escaped") return personal(adv, pick(MONSTER_FLED), { monster });
-      let t = personal(adv, pick(VICTORY), { monster });
+      if (outcome === "escaped")
+        return personal(adv, pick(ESCAPED), { monster });
+      if (outcome === "monster_escaped")
+        return personal(adv, pick(MONSTER_FLED), { monster });
+      let t = personal(adv, pickFor(VICTORY, monster));
       const dk = d.deathKill as { location?: string } | undefined;
       if (dk?.location)
-        t += personal(adv, ` A single devastating strike to the ${dk.location.toLowerCase()} ended it at once.`);
+        t += personal(
+          adv,
+          ` A single devastating strike to the ${dk.location.toLowerCase()} ended it at once.`,
+        );
       else if (hurt) t += personal(adv, pick(WOUNDED));
       return t;
     }
@@ -236,54 +342,91 @@ export function proseFor(adv: Row, type: string, d: Ev): string | null {
     }
     case "geographic": {
       const n = str(d.name);
-      return n ? personal(adv, `Ahead lay ${article(n)} ${n}. `) + cap(lookBack(adv, str(d.details))) : null;
+      return n
+        ? personal(adv, `Ahead lay ${article(n)} ${n}. `) +
+            cap(lookBack(adv, str(d.details)))
+        : null;
     }
     case "table": {
       const t = str(d.title);
-      return t ? personal(adv, `{name} found ${t}. `) + cap(lookBack(adv, str(d.detail))) : null;
+      return t
+        ? personal(adv, `{name} found ${t}. `) +
+            cap(lookBack(adv, str(d.detail)))
+        : null;
     }
     case "potion":
-      return personal(adv, pick([
-        "{S} uncorked a vial and drank deep. {detail}",
-        "Needing every advantage, {name} downed a draught. {detail}",
-      ]), { detail: str(d.message) });
+      return personal(
+        adv,
+        pick([
+          "{S} uncorked a vial and drank deep. {detail}",
+          "Needing every advantage, {name} downed a draught. {detail}",
+        ]),
+        { detail: str(d.message) },
+      );
     case "sell": {
       const item = str(d.item);
       const gold = Number(d.gold) || 0;
-      return personal(adv, pick([
-        `{name} haggled with a merchant in ${adv.journal_town ?? "town"} and sold ${item} for ${gold} gold.`,
-        `In the market, {s} parted with ${item}, and the coin purse grew ${gold} gold heavier.`,
-      ]));
+      return personal(
+        adv,
+        pick([
+          `{name} haggled with a merchant in ${adv.journal_town ?? "town"} and sold ${item} for ${gold} gold.`,
+          `In the market, {s} parted with ${item}, and the coin purse grew ${gold} gold heavier.`,
+        ]),
+      );
     }
     case "heal":
-      return personal(adv, pick([
-        "{name} visited the healer to tend {p} wounds, and left feeling more like {r}.",
-        "A day in the healer's care patched {o} up and set {o} right again.",
-      ]));
+      return personal(
+        adv,
+        pick([
+          "{name} visited the healer to tend {p} wounds, and left feeling more like {r}.",
+          "A day in the healer's care patched {o} up and set {o} right again.",
+        ]),
+      );
     case "train": {
       const what = str(d.what);
-      return personal(adv, what ? `{name} spent time in the training hall working on ${what}.` : "{name} trained hard under a master's eye.");
+      return personal(
+        adv,
+        what
+          ? `{name} spent time in the training hall working on ${what}.`
+          : "{name} trained hard under a master's eye.",
+      );
     }
     case "buy":
-      return personal(adv, pick([
-        "{name} restocked in the market, spending good coin on supplies.",
-        "With gold in {p} pocket, {s} bought what a dungeon delver needs.",
-      ]));
+      return personal(
+        adv,
+        pick([
+          "{name} restocked in the market, spending good coin on supplies.",
+          "With gold in {p} pocket, {s} bought what a dungeon delver needs.",
+        ]),
+      );
     case "refresh":
-      return personal(adv, "{name} rested and put {p} gear in order, ready to face the dungeon fresh.");
+      return personal(
+        adv,
+        "{name} rested and put {p} gear in order, ready to face the dungeon fresh.",
+      );
     case "surface":
-      return personal(adv, pick([
-        "{name} climbed the long stair to the surface, blinking in daylight, and returned to town.",
-        "The dungeon behind {o}, {s} made {p} way back up to the surface and home to {town}.",
-      ]), { town: adv.journal_town ?? "town" });
+      return personal(
+        adv,
+        pick([
+          "{name} climbed the long stair to the surface, blinking in daylight, and returned to town.",
+          "The dungeon behind {o}, {s} made {p} way back up to the surface and home to {town}.",
+        ]),
+        { town: adv.journal_town ?? "town" },
+      );
     case "dungeon_complete":
-      return personal(adv, `{name} closed the book on "${str(d.name, "the dungeon")}". There was nothing more to take from it, and {s} turned to new horizons.`);
+      return personal(
+        adv,
+        `{name} closed the book on "${str(d.name, "the dungeon")}". There was nothing more to take from it, and {s} turned to new horizons.`,
+      );
     case "day":
-      return personal(adv, pick([
-        "Another night passed in the dark, and {name} woke stiff but rested.",
-        "A new day dawned, and {name} {was} on the move again.",
-        "Morning came, whether the dungeon cared or not.",
-      ]));
+      return personal(
+        adv,
+        pick([
+          "Another night passed in the dark, and {name} woke stiff but rested.",
+          "A new day dawned, and {name} {was} on the move again.",
+          "Morning came, whether the dungeon cared or not.",
+        ]),
+      );
     default:
       return null;
   }
@@ -298,7 +441,10 @@ export function questStarted(adv: Row, quest: Row): void {
   addEntry(
     adv,
     "quest",
-    fill(`A new commission came {name}'s way from ${giver}: "${quest.quest_name}". ${quest.quest_description}`, adv),
+    fill(
+      `A new commission came {name}'s way from ${giver}: "${quest.quest_name}". ${quest.quest_description}`,
+      adv,
+    ),
   );
 }
 
