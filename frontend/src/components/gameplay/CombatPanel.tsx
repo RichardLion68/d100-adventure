@@ -365,10 +365,113 @@ const DecisionCard: React.FC<{
   </div>
 );
 
+/** Colour of each combat log line type. */
+const LOG_COLORS: Record<string, string> = {
+  system: "var(--text-secondary)",
+  reaction: "var(--accent)",
+  escape: "var(--dex-color)",
+  player_attack: "var(--str-color)",
+  monster_attack: "var(--health)",
+  damage: "var(--health)",
+  outcome: "var(--text-h)",
+  ability: "#9b59b6",
+};
+
+/** The finished fight's log, kept on screen after the panel closes until the player dismisses it. */
+export interface CombatLogSnapshot {
+  monsterName: string;
+  outcome: string;
+  round: number;
+  log: CombatLogEntry[];
+}
+
+const OUTCOME_LABEL: Record<string, string> = {
+  victory: "🎉 Victory!",
+  defeat: "☠️ Defeated",
+  escaped: "🏃 You escaped",
+  monster_escaped: "🏃 Monster escaped",
+};
+
+export const CombatLogCard: React.FC<{
+  snapshot: CombatLogSnapshot;
+  onDismiss: () => void;
+}> = ({ snapshot, onDismiss }) => (
+  <div
+    style={{
+      border: "2px solid var(--health)",
+      borderRadius: "10px",
+      overflow: "hidden",
+      marginTop: "1rem",
+    }}
+  >
+    <div
+      style={{
+        background: "var(--health)",
+        padding: "0.6rem 1rem",
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: "0.5rem",
+        flexWrap: "wrap",
+      }}
+    >
+      <span style={{ color: "white", fontWeight: 700 }}>
+        ⚔️ Combat Log — {snapshot.monsterName} ·{" "}
+        {OUTCOME_LABEL[snapshot.outcome] ?? snapshot.outcome} · {snapshot.round}{" "}
+        {snapshot.round === 1 ? "round" : "rounds"}
+      </span>
+      <button
+        className="game-button"
+        style={{ fontSize: "0.78rem", padding: "2px 10px" }}
+        onClick={onDismiss}
+      >
+        Dismiss
+      </button>
+    </div>
+    <div
+      style={{
+        maxHeight: "320px",
+        overflowY: "auto",
+        padding: "0.5rem 0.75rem",
+        display: "flex",
+        flexDirection: "column",
+        gap: "3px",
+      }}
+    >
+      {snapshot.log.map((e) => (
+        <div
+          key={e.id}
+          style={{
+            fontSize: "0.8rem",
+            padding: "3px 6px",
+            borderRadius: "4px",
+            borderLeft: `3px solid ${LOG_COLORS[e.type] ?? "var(--border)"}`,
+            background: "var(--surface-raised)",
+            color: LOG_COLORS[e.type] ?? "var(--text-h)",
+          }}
+        >
+          <span
+            style={{
+              color: "var(--text-secondary)",
+              fontSize: "0.7rem",
+              marginRight: "6px",
+            }}
+          >
+            R{e.round}
+          </span>
+          {e.message}
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 export interface CombatPanelProps {
   adventurer: Adventurer;
   encounter: EncounterResult;
   onCombatEnd: (outcome: string, monsterName: string, deathKill?: DeathKill) => void;
+  /** Called with the final log whenever the fight reaches its end, so it can outlive the panel. */
+  onFinished?: (snapshot: CombatLogSnapshot) => void;
   onAdventurerUpdate: () => void;
   addToActionLog: (
     msg: string,
@@ -726,6 +829,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   adventurer,
   encounter,
   onCombatEnd: onCombatEndProp,
+  onFinished,
   onAdventurerUpdate,
   addToActionLog,
 }) => {
@@ -3879,6 +3983,23 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
     return () => clearTimeout(timer);
   }, [autoResolve, cs.phase, cs.log.length]);
 
+  // When the fight ends, hand the final log to the page. GamePlayPage closes this panel the
+  // moment combat ends, but keeps the log on screen until the player dismisses it. (React flushes
+  // this effect before the panel unmounts, so the snapshot is always the complete log.)
+  const onFinishedRef = useRef(onFinished);
+  useEffect(() => {
+    onFinishedRef.current = onFinished;
+  });
+  useEffect(() => {
+    if (cs.phase !== "combat_over" || !cs.outcome) return;
+    onFinishedRef.current?.({
+      monsterName: encounter.monster_name,
+      outcome: cs.outcome,
+      round: cs.round,
+      log: cs.log,
+    });
+  }, [cs.phase, cs.outcome, cs.round, cs.log, encounter.monster_name]);
+
   const handleClaimCharXP = useCallback(async () => {
     if (!cs.pendingXP) return;
     const {
@@ -4097,16 +4218,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
       : []),
   ];
 
-  const logColors: Record<string, string> = {
-    system: "var(--text-secondary)",
-    reaction: "var(--accent)",
-    escape: "var(--dex-color)",
-    player_attack: "var(--str-color)",
-    monster_attack: "var(--health)",
-    damage: "var(--health)",
-    outcome: "var(--text-h)",
-    ability: "#9b59b6",
-  };
+  const logColors = LOG_COLORS;
 
   // Active ability badges for current round
   const activeBadges: string[] = [];

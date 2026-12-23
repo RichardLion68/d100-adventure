@@ -32,7 +32,11 @@ import { recordEncounter } from "./dungeon/recordEncounter";
 import type { Armor } from "./EquipmentSection";
 import type { DieType } from "./gameplay/DiceRollerPanel";
 import type { DragItem } from "../types/drag-item";
-import { CombatPanel } from "./gameplay/CombatPanel";
+import {
+  CombatPanel,
+  CombatLogCard,
+  type CombatLogSnapshot,
+} from "./gameplay/CombatPanel";
 import { CombatEndModal } from "./gameplay/CombatEndModal";
 import type { DeathKill } from "./gameplay/deathKill";
 import { journalEvent } from "./journalEvent";
@@ -514,6 +518,13 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       null,
     );
 
+  // The finished fight's log stays up (even across tab switches and reloads) until dismissed.
+  const [finishedCombatLog, setFinishedCombatLog] =
+    useLocalStorageState<CombatLogSnapshot | null>(
+      `${storagePrefix}-finishedCombatLog`,
+      null,
+    );
+
   const [combatEndData, setCombatEndData] = useState<{
     outcome: "victory" | "defeat" | "escaped" | "monster_escaped";
     monsterName: string;
@@ -848,10 +859,22 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       logMessages.forEach((msg) => addActionLogEntry(msg, "info"));
       setCombatEndData(null);
       onAdventurerUpdate();
-      onCombatFinished?.();
+      // No jump back to the Dungeon here: the combat log stays up until the player dismisses it.
     },
-    [addActionLogEntry, onAdventurerUpdate, onCombatFinished],
+    [addActionLogEntry, onAdventurerUpdate],
   );
+
+  const handleDismissCombatLog = useCallback(() => {
+    setFinishedCombatLog(null);
+    // onCombatFinished switches tabs and unmounts this page before the state's own persist
+    // effect could clear the saved copy, so remove it here or the log would come back.
+    try {
+      localStorage.removeItem(`${storagePrefix}-finishedCombatLog`);
+    } catch {
+      // ignore storage errors
+    }
+    onCombatFinished?.();
+  }, [setFinishedCombatLog, onCombatFinished, storagePrefix]);
   const hasRecentRoll = effectiveD100Roll !== null;
 
   const handledPendingCombatRef = useRef<unknown>(null);
@@ -1037,8 +1060,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
             adventurer={adventurer}
             encounter={activeCombatEncounter}
             onCombatEnd={handleCombatEnd}
+            onFinished={setFinishedCombatLog}
             onAdventurerUpdate={onAdventurerUpdate}
             addToActionLog={addActionLogEntry}
+          />
+        )}
+
+        {/* The finished fight's log — stays until the player dismisses it */}
+        {!isCombatActive && finishedCombatLog && (
+          <CombatLogCard
+            snapshot={finishedCombatLog}
+            onDismiss={handleDismissCombatLog}
           />
         )}
       </div>
