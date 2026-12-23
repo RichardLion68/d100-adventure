@@ -161,7 +161,9 @@ r.put("{map_id:int}/complete", ({ params, body }) => {
     if (pending.length)
       throw new HttpError(
         409,
-        `You have ${pending.length} pending combat reward${pending.length > 1 ? "s" : ""} that have not been applied. Apply them on the Combat Track tab first.`,
+        pending.length === 1
+          ? "You have 1 pending Combat Track reward that has not been applied. Apply it on the Combat Track tab first."
+          : `You have ${pending.length} pending Combat Track rewards that have not been applied. Apply them on the Combat Track tab first.`,
       );
     table("combat_tracks").deleteWhere(
       (ct) =>
