@@ -23,6 +23,8 @@ import React, {
   useEffect,
   useRef,
   useMemo,
+  useContext,
+  createContext,
 } from "react";
 import { patch, post, put } from "../../api/client";
 import ChangeEquippedItemsCard from "./ChangeEquippedItemsCard";
@@ -130,6 +132,10 @@ interface CombatState {
   xpSkillAlloc: Record<string, number>; // tokens allocated to each skill (for pick-and-click UI)
   deathKill?: DeathKill | null; // Table K result for the killing blow (bonus to the loot table)
   pendingDeathBlow: boolean; // monster reduced to 0 HP but gets one last attack before dying
+  // Log slices used by the "Last round" recap card (indexes into `log`)
+  roundLogStart?: number; // where the current round's entries begin
+  prevRoundLogStart?: number; // the previous round's entries: [start, end)
+  prevRoundLogEnd?: number;
   // Perfect Aim: stores the d10 rolls so the player can compare and choose
   perfectAimFirstLocRoll: number | null;
   perfectAimSecondLocRoll: number | null;
@@ -239,6 +245,9 @@ const SKILL_MAX_VALUE = 20;
  * Card used for phases that require a single die roll.
  * Shows the roll context (target, modifiers) and one prominent "Roll" button.
  */
+/** True while auto-resolve is on: roll cards show a compact "rolling" line instead of a button. */
+const AutoRollContext = createContext(false);
+
 const RollCard: React.FC<{
   icon: string;
   title: string;
@@ -255,7 +264,24 @@ const RollCard: React.FC<{
   accentColor = "var(--accent)",
   onRoll,
   dieLabel,
-}) => (
+}) => {
+  const auto = useContext(AutoRollContext);
+  if (auto)
+    return (
+      <div
+        style={{
+          border: `1px solid ${accentColor}`,
+          borderRadius: "8px",
+          padding: "0.4rem 0.75rem",
+          fontSize: "0.85rem",
+          fontWeight: 600,
+          color: "var(--text-h)",
+        }}
+      >
+        🎲 {icon} {title}…
+      </div>
+    );
+  return (
   <div
     style={{
       border: `1px solid ${accentColor}`,
@@ -301,7 +327,8 @@ const RollCard: React.FC<{
       </button>
     </div>
   </div>
-);
+  );
+};
 
 /**
  * Card used for phases that require a player decision (multiple choice buttons).
@@ -945,7 +972,14 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   // ---------------------------------------------------------------------------
   // nextRound helper
   // ---------------------------------------------------------------------------
+  // Several handlers schedule nextRound from inside a setCs updater, which React StrictMode
+  // (dev) runs twice - that would start two rounds back to back and skip a reaction roll.
+  // Real round changes are always far apart, so ignore a repeat call in the same instant.
+  const lastNextRoundAtRef = useRef(0);
   const nextRound = useCallback(() => {
+    const t = Date.now();
+    if (t - lastNextRoundAtRef.current < 80) return;
+    lastNextRoundAtRef.current = t;
     setCs((prev) => {
       if (prev.phase === "combat_over") return prev;
       const r = prev.round + 1;
@@ -1018,6 +1052,9 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         pendingNat1: false,
         perfectAimFirstLocRoll: null,
         perfectAimSecondLocRoll: null,
+        prevRoundLogStart: prev.roundLogStart ?? 0,
+        prevRoundLogEnd: prev.log.length,
+        roundLogStart: prev.log.length,
         log: [...prev.log, ...logs],
       };
     });
@@ -3775,6 +3812,73 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
    * If star is shaded → 2 pips instead of 1.
    * If the track completes (reaches 10) → +5 to characteristic, reset track.
    */
+  // ---------------------------------------------------------------------------
+  // Auto-resolve: when on, every pure dice-roll phase rolls itself a moment after it
+  // appears, using the same handlers the Roll buttons call. The player is only stopped
+  // for real decisions (action choice, fight/escape, Perfect Aim, damage deflection,
+  // Life Save, Change Items, monster-escape choice), after which the round carries on.
+  // ---------------------------------------------------------------------------
+  const [autoResolve, setAutoResolve] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("combat-auto-resolve") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const toggleAutoResolve = useCallback((on: boolean) => {
+    setAutoResolve(on);
+    try {
+      localStorage.setItem("combat-auto-resolve", String(on));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const autoRollers: Partial<Record<CombatPhase, () => void>> = {
+    surprise_test_roll: () => handleSurpriseRoll(genD100()),
+    surprise_free_atk_roll: () => handleSurpriseFreeAtkRoll(genD100()),
+    surprise_free_atk_dmg_roll: () => handleSurpriseFreeAtkDmgRoll(genD6()),
+    surprise_free_atk_loc_roll: () => handleSurpriseFreeAtkLocRoll(genD10()),
+    dark_magic_roll: () => handleDarkMagicRoll(genD10()),
+    fear_test_roll: () => handleFearRoll(genD100()),
+    reaction_pending: () => handleReactionRoll(genD10()),
+    monster_escape_kill_roll: () => handleKillRoll(genD100()),
+    monster_escape_block_roll: () => handleBlockRoll(genD100()),
+    adventurer_escape_roll: () => handleAdvEscapeRoll(genD100()),
+    adventurer_attack_roll: () => handleAdvAtkRoll(genD100()),
+    adventurer_damage_roll: () => handleAdvDmgRoll(genD6()),
+    adventurer_mighty_blow_roll: () => handleMightyBlowRoll(genD6()),
+    adventurer_hit_location_roll: () => handleAdvLocRoll(genD10()),
+    resurrection_check: () => handleResurrectionCheck(genD10()),
+    monster_attack_roll: () => handleMonAtkRoll(genD100()),
+    monster_damage_roll: () => handleMonDmgRoll(genD6()),
+    monster_hit_location_roll: () => handleMonLocRoll(genD10()),
+    dazed_test_roll: () => handleDazedTestRoll(genD100()),
+    avoid_fire_roll: () => handleAvoidFireRoll(genD100()),
+    avoid_freeze_roll: () => handleAvoidFreezeRoll(genD100()),
+    avoid_web_roll: () => handleAvoidWebRoll(genD100()),
+  };
+  // Always call the handlers from the latest render (they close over current state).
+  const autoRollersRef = useRef(autoRollers);
+  useEffect(() => {
+    autoRollersRef.current = autoRollers;
+  });
+  // Safety net: a stuck phase can never auto-roll forever.
+  const autoStepsRef = useRef(0);
+  useEffect(() => {
+    if (!autoResolve) return;
+    if (!autoRollersRef.current[cs.phase]) {
+      autoStepsRef.current = 0; // stopped at a decision (or the fight ended)
+      return;
+    }
+    if (autoStepsRef.current >= 60) return;
+    const timer = setTimeout(() => {
+      autoStepsRef.current += 1;
+      autoRollersRef.current[cs.phase]?.();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [autoResolve, cs.phase, cs.log.length]);
+
   const handleClaimCharXP = useCallback(async () => {
     if (!cs.pendingXP) return;
     const {
@@ -4024,6 +4128,7 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
   if (hasDeathTouch) activeBadges.push("💀 Death Touch (-2 DEF)");
 
   return (
+    <AutoRollContext.Provider value={autoResolve}>
     <div
       style={{
         border: "2px solid var(--health)",
@@ -4048,6 +4153,24 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         <span style={{ color: "white", fontWeight: 700, fontSize: "1rem" }}>
           ⚔️ Combat — Round {cs.round}
         </span>
+        <label
+          style={{
+            color: "rgba(255,255,255,0.9)",
+            fontSize: "0.78rem",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "0.3rem",
+            cursor: "pointer",
+          }}
+          title="Roll attacks, damage, hit locations and tests automatically; only stop for real choices"
+        >
+          <input
+            type="checkbox"
+            checked={autoResolve}
+            onChange={(e) => toggleAutoResolve(e.target.checked)}
+          />
+          Auto-resolve rounds
+        </label>
         <div style={{ display: "flex", gap: "1.5rem" }}>
           <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.85rem" }}>
             You:{" "}
@@ -4154,6 +4277,70 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         ))}
         <div ref={logEndRef} />
       </div>
+
+      {/* ── Last-round recap (auto-resolve): what the previous round did, at the next choice ── */}
+      {autoResolve &&
+        cs.prevRoundLogEnd !== undefined &&
+        (cs.phase === "adventurer_action_choice" ||
+          cs.phase === "adventurer_escape_decision" ||
+          cs.phase === "monster_escape_decision") &&
+        (() => {
+          const lines = cs.log
+            .slice(cs.prevRoundLogStart ?? 0, cs.prevRoundLogEnd)
+            // Drop the prompts ("Roll d100…", "Do you want to…"); keep results.
+            .filter(
+              (e) =>
+                !/^(Roll (a )?d\d+|Do you want to|You choose to fight|Hit! Roll d|.+ attacks\. Roll d\d+)/i.test(
+                  e.message,
+                ),
+            );
+          if (!lines.length) return null;
+          return (
+            <details
+              open
+              style={{
+                margin: "0.5rem 1rem 0",
+                border: "1px solid var(--border-light)",
+                borderRadius: "8px",
+                background: "var(--surface-raised)",
+              }}
+            >
+              <summary
+                style={{
+                  cursor: "pointer",
+                  padding: "0.35rem 0.75rem",
+                  fontSize: "0.8rem",
+                  fontWeight: 700,
+                  color: "var(--text-h)",
+                }}
+              >
+                📜 Last round (Round {cs.round - 1})
+              </summary>
+              <div
+                style={{
+                  maxHeight: "150px",
+                  overflowY: "auto",
+                  padding: "0 0.75rem 0.5rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "2px",
+                }}
+              >
+                {lines.map((e) => (
+                  <div
+                    key={e.id}
+                    style={{
+                      fontSize: "0.78rem",
+                      color: logColors[e.type] ?? "var(--text-h)",
+                    }}
+                  >
+                    {e.message}
+                  </div>
+                ))}
+              </div>
+            </details>
+          );
+        })()}
 
       {/* ── Action area — each phase renders its own roll or decision card ── */}
       {cs.phase !== "combat_over" && (
@@ -5026,5 +5213,6 @@ export const CombatPanel: React.FC<CombatPanelProps> = ({
         </div>
       )}
     </div>
+    </AutoRollContext.Provider>
   );
 };
