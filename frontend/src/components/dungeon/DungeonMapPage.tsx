@@ -466,6 +466,12 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       setSelectedArea(newArea);
     },
   });
+  const placeError = placeAreaMutation.isError
+    ? ((placeAreaMutation.error as { detail?: string; message?: string })
+        ?.detail ??
+      (placeAreaMutation.error as { message?: string })?.message ??
+      "Could not place the tile.")
+    : null;
 
   const handleCellClick = (x: number, y: number) => {
     if (!pendingTile || !activeMapId || activeMap?.is_complete) return;
@@ -1602,6 +1608,11 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
             >
               cancel
             </button>
+            {placeError && (
+              <div style={{ marginTop: 4, color: "#fecaca" }}>
+                ⚠ Could not place the tile: {placeError}
+              </div>
+            )}
           </div>
         )}
 
