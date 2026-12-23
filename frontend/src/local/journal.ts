@@ -111,14 +111,16 @@ function giverOf(quest: Row): { full: string; short: string } {
   };
 }
 /** Name of the weapon in the adventurer's Main Hand (lower-cased for mid-sentence use), or null. */
-function mainHandWeapon(adv: Row): string | null {
+function mainHandWeapon(adv: Row): { name: string; kind: "melee" | "ranged" } | null {
   const eq = adv.armor_main_hand_id
     ? table("equipped_items").get(adv.armor_main_hand_id)
     : null;
-  if (!eq) return null;
-  if (eq.custom_name) return String(eq.custom_name);
-  const w = eq.weapon_template_id ? ref("weapons").get(eq.weapon_template_id) : null;
-  return w?.name ? String(w.name).toLowerCase() : null;
+  const w = eq?.weapon_template_id ? ref("weapons").get(eq.weapon_template_id) : null;
+  if (!eq || !w) return null;
+  return {
+    name: eq.custom_name ? String(eq.custom_name) : String(w.name).toLowerCase(),
+    kind: w.combat_type === "ranged" ? "ranged" : "melee",
+  };
 }
 const SETTLEMENT = ["village", "town", "city"];
 
@@ -214,8 +216,9 @@ function lookBack(adv: Row, text: string): string {
   return out.startsWith(String(adv.first_name)) ? out : lowerFirst(out);
 }
 
-function pickFor(lines: Line[], monster: string): string {
+function pickFor(lines: Line[], monster: string, extra: Trait[] = []): string {
   const t = traitsOf(monster);
+  for (const e of extra) t.add(e);
   const ok = lines.filter(
     (l) =>
       (!l.needs || l.needs.some((n) => t.has(n))) &&
@@ -224,9 +227,18 @@ function pickFor(lines: Line[], monster: string): string {
   return pick(ok.length ? ok : lines.filter((l) => !l.needs)).text;
 }
 
-type Trait = "beast" | "humanoid" | "demon" | "undead" | "armed";
+// "melee" / "ranged" describe the adventurer's weapon, not the monster; they are
+// passed to pickFor separately and never matched by TRAIT_WORDS.
+type Trait =
+  | "beast"
+  | "humanoid"
+  | "demon"
+  | "undead"
+  | "armed"
+  | "melee"
+  | "ranged";
 
-const TRAIT_WORDS: Record<Trait, RegExp> = {
+const TRAIT_WORDS: Record<Exclude<Trait, "melee" | "ranged">, RegExp> = {
   beast:
     /\b(rats?|bats?|ants?)\b|spider|bear|boar|lizard|hound|worm|scorpion|dragon|troll|minotaur|wyrm|ghoul|gargoyle/i,
   humanoid: /ogre|\bgiants?$\b|warlock|cultist|necromancer/i,
@@ -239,7 +251,7 @@ const TRAIT_WORDS: Record<Trait, RegExp> = {
 
 const traitsOf = (monster: string): Set<Trait> =>
   new Set(
-    (Object.keys(TRAIT_WORDS) as Trait[]).filter((t) =>
+    (Object.keys(TRAIT_WORDS) as (keyof typeof TRAIT_WORDS)[]).filter((t) =>
       TRAIT_WORDS[t].test(monster),
     ),
   );
@@ -308,17 +320,27 @@ const VICTORY: Line[] = [
   {
     text: "Claw and fang met {name}'s {weapon} as {s} fought the {monster}. When the dust cleared, {s} {was} still standing.",
     needs: ["beast"],
-    not: ["undead"],
+    not: ["undead", "ranged"],
   },
   {
     text: "{name}'s {weapon} rang against steel as {s} traded blows with the {monster}. When the dust cleared, {s} {was} victorious.",
     needs: ["armed"],
+    not: ["ranged"],
   },
   {
     text: "The {monster} came out of the dark, but {name} and {p} {weapon} had not come this far to turn back. The fight was hard and the victory was {p}.",
   },
   {
     text: "{name} cut down the {monster} and wiped {p} {weapon} clean, listening for more.",
+    not: ["ranged"],
+  },
+  {
+    text: "{name} loosed {p} {weapon} from the shadows, and the {monster} fell before it could close the distance.",
+    needs: ["ranged"],
+  },
+  {
+    text: "Shot after shot from {p} {weapon} found the {monster}, until nothing in the dark moved but {name}.",
+    needs: ["ranged"],
   },
 ];
 const WOUNDED = [
@@ -357,9 +379,12 @@ export function proseFor(adv: Row, type: string, d: Ev): string | null {
         return personal(adv, pick(ESCAPED), { monster });
       if (outcome === "monster_escaped")
         return personal(adv, pick(MONSTER_FLED), { monster });
-      let t = personal(adv, pickFor(VICTORY, monster), {
-        weapon: mainHandWeapon(adv) ?? "weapon",
-      });
+      const wpn = mainHandWeapon(adv);
+      let t = personal(
+        adv,
+        pickFor(VICTORY, monster, wpn ? [wpn.kind] : []),
+        { weapon: wpn?.name ?? "weapon" },
+      );
       const dk = d.deathKill as { location?: string } | undefined;
       if (dk?.location)
         t += personal(
