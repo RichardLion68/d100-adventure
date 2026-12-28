@@ -1,0 +1,575 @@
+{
+  "format": "d100-save",
+  "version": 2,
+  "saved_at": "2026-12-28T16:55:59.716Z",
+  "data": {
+    "adventurers": {
+      "rows": [
+        {
+          "id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "first_name": "Stefan",
+          "last_name": "Harkness",
+          "descriptor": "Tall, lithe warrior with black hair and beard. Brown eyes.",
+          "race": "Human",
+          "hero_path": "Warrior",
+          "reputation": 1,
+          "fate": 3,
+          "life": 3,
+          "lawless_points": 0,
+          "guild": false,
+          "dual_wield": false,
+          "gold": 150,
+          "rolls": [],
+          "created_at": "2026-12-28T16:21:21.072Z",
+          "use_intro_quest": true,
+          "time_track_position": 4,
+          "time_track_modifier": 0,
+          "oil_penalty_active": false,
+          "oil_count": 19,
+          "food_count": 10,
+          "picks_count": 15,
+          "keys_count": 0,
+          "levers_count": 0,
+          "poison_count": 0,
+          "disease_count": 0,
+          "strength": 60,
+          "dexterity": 35,
+          "intelligence": 25,
+          "primary_characteristic": "strength",
+          "health_points": 20,
+          "health_points_adjusted": 19,
+          "strength_experience_tracks": 0,
+          "dexterity_experience_tracks": 0,
+          "intelligence_experience_tracks": 0,
+          "mighty_blow_enabled": true,
+          "perfect_aim_enabled": false,
+          "spell_caster_enabled": false,
+          "armor_head_id": null,
+          "armor_back_id": null,
+          "armor_torso_id": "4485b5b2-5cdb-4c3f-9b80-5b7a0895e76c",
+          "armor_arms_id": null,
+          "armor_hands_id": "0bba86b2-a8c0-41bf-8e79-b4e3274dc89c",
+          "armor_main_hand_id": "6aac1489-b679-4d00-b7d1-439ffd59c807",
+          "armor_off_hand_id": "f8a82c2e-8dcc-4faa-a231-8be7a6de07b4",
+          "armor_waist_id": null,
+          "armor_legs_id": null,
+          "armor_feet_id": null,
+          "journal_started": true,
+          "journal_pronoun": "he",
+          "journal_town": "Longshadow",
+          "journal_cycles": 0,
+          "active_effects": []
+        }
+      ],
+      "nextId": 1
+    },
+    "adventurer_skills": {
+      "rows": [
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "skill": "Escape",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 1
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "skill": "Bravery",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 2
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "skill": "Locks",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 3
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "skill": "Dodge",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 4
+        }
+      ],
+      "nextId": 5
+    },
+    "belt_items": {
+      "rows": [
+        {
+          "id": "e6dac642-2e38-4a5b-a1bf-01e7d38cba62",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": 1,
+          "item_name": "Potion of Lesser Healing",
+          "created_at": "2026-12-28T16:21:21.072Z"
+        },
+        {
+          "id": "4dc2bc18-fc9c-46ed-91ae-66c7e754aa54",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": 2,
+          "item_name": "Potion of Lesser Healing",
+          "created_at": "2026-12-28T16:21:21.072Z"
+        },
+        {
+          "id": "359fbec5-ec26-4573-9521-69a50ab1733c",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": 3,
+          "item_name": "Potion of Lesser Healing",
+          "created_at": "2026-12-28T16:21:21.072Z"
+        }
+      ],
+      "nextId": 1
+    },
+    "equipped_items": {
+      "rows": [
+        {
+          "id": "6aac1489-b679-4d00-b7d1-439ffd59c807",
+          "armor_template_id": null,
+          "weapon_template_id": 15,
+          "damage_tracks": 0,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-28T16:21:21.072Z",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": "Main Hand"
+        },
+        {
+          "id": "4485b5b2-5cdb-4c3f-9b80-5b7a0895e76c",
+          "armor_template_id": 25,
+          "weapon_template_id": null,
+          "damage_tracks": 0,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-28T16:21:21.072Z",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": "Torso"
+        },
+        {
+          "id": "f8a82c2e-8dcc-4faa-a231-8be7a6de07b4",
+          "armor_template_id": 30,
+          "weapon_template_id": null,
+          "damage_tracks": 0,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-28T16:21:21.072Z",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": "Off Hand"
+        },
+        {
+          "id": "0bba86b2-a8c0-41bf-8e79-b4e3274dc89c",
+          "armor_template_id": 5,
+          "weapon_template_id": null,
+          "damage_tracks": 0,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-28T16:21:21.072Z",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": "Hands"
+        }
+      ],
+      "nextId": 1
+    },
+    "equipment_backpack_items": {
+      "rows": [
+        {
+          "id": "d9f9b7fe-d70e-43ad-8cb4-a902d6936a04",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": 1,
+          "armor_template_id": null,
+          "weapon_template_id": 27,
+          "damage_tracks": 3,
+          "mods": null,
+          "created_at": "2026-12-28T16:27:22.666Z"
+        }
+      ],
+      "nextId": 1
+    },
+    "item_backpack_slots": {
+      "rows": [],
+      "nextId": 1
+    },
+    "custom_item_slots": {
+      "rows": [
+        {
+          "id": "6576ba29-2a9b-46e1-a468-b867006f2c58",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": 1,
+          "item_name": "Spell: Skilled",
+          "source_table": "Spells",
+          "gp_value": 0,
+          "quantity": 1,
+          "created_at": "2026-12-28T16:23:44.497Z"
+        },
+        {
+          "id": "ccc5f748-e4f6-448b-a3fd-41459ffe82fc",
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "slot": 2,
+          "item_name": "Spell: Magic Armour",
+          "source_table": "Spells",
+          "gp_value": 0,
+          "quantity": 1,
+          "created_at": "2026-12-28T16:23:56.239Z"
+        }
+      ],
+      "nextId": 1
+    },
+    "combat_tracks": {
+      "rows": [
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "encounter_id": 7,
+          "encounter_name": "Goblin Archers",
+          "attack_value": "25",
+          "defense_value": 1,
+          "damage_value": -1,
+          "health_points": "2/3/3",
+          "kill_table": "A / I / W",
+          "abilities": "Pack, Surprise",
+          "reward": "+100 gp",
+          "reward_applied": true,
+          "created_at": "2026-12-28T16:27:12.962Z",
+          "id": 1
+        }
+      ],
+      "nextId": 2
+    },
+    "quest_log": {
+      "rows": [
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "quest_id": 1,
+          "quest_name": "Dungeon Training 1",
+          "quest_description": "Enter the dungeon and Loot 3 Parts from the Monsters there.",
+          "encounter_modifier": -40,
+          "quest_details": [
+            {
+              "quest_type": "loot",
+              "item_type": [
+                "parts"
+              ],
+              "quantity": 3,
+              "success_gold": 50,
+              "failure_gold": "lose_half_gold"
+            }
+          ],
+          "quest_progress": [
+            0
+          ],
+          "status": "active",
+          "created_at": "2026-12-28T16:21:21.073Z",
+          "id": 1,
+          "giver": "Half Giant",
+          "giver_name": "Faelan"
+        }
+      ],
+      "nextId": 2
+    },
+    "dungeon_maps": {
+      "rows": [
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "name": "Quest 1 Map",
+          "created_at": "2026-12-28T16:22:07.800Z",
+          "id": 1
+        }
+      ],
+      "nextId": 2
+    },
+    "map_areas": {
+      "rows": [
+        {
+          "map_id": 1,
+          "grid_x": 0,
+          "grid_y": 0,
+          "tile_number": 43,
+          "color_type": "yellow",
+          "rotation": 0,
+          "exit_north": "wall",
+          "exit_south": "open",
+          "exit_east": "open",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "F85 Spell Book\nS52 Spell: Skilled\nS31 Spell: Magic Armour",
+          "notes": "Found spell book with the 2 spells inside.",
+          "created_at": "2026-12-28T16:22:43.946Z",
+          "id": 2
+        },
+        {
+          "map_id": 1,
+          "grid_x": 1,
+          "grid_y": 0,
+          "tile_number": 84,
+          "color_type": "red",
+          "rotation": 90,
+          "exit_north": "wall",
+          "exit_south": "wall",
+          "exit_east": "open",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": "E39 Goblin Archers",
+          "encounter_escaped": false,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "W54 Bow",
+          "notes": null,
+          "created_at": "2026-12-28T16:24:52.825Z",
+          "id": 3
+        },
+        {
+          "map_id": 1,
+          "grid_x": 2,
+          "grid_y": 0,
+          "tile_number": 72,
+          "color_type": "red",
+          "rotation": 90,
+          "exit_north": "open",
+          "exit_south": "door",
+          "exit_east": "open",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-28T16:28:03.993Z",
+          "id": 4
+        },
+        {
+          "map_id": 1,
+          "grid_x": 2,
+          "grid_y": -1,
+          "tile_number": 51,
+          "color_type": "green",
+          "rotation": 0,
+          "exit_north": "wall",
+          "exit_south": "open",
+          "exit_east": "wall",
+          "exit_west": "door",
+          "is_current_location": true,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": "G48 Trapped Chest",
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-28T16:28:43.328Z",
+          "id": 5
+        },
+        {
+          "map_id": 1,
+          "grid_x": 1,
+          "grid_y": -1,
+          "tile_number": 12,
+          "color_type": "red",
+          "rotation": 0,
+          "exit_north": "open",
+          "exit_south": "open",
+          "exit_east": "open",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-28T16:35:31.535Z",
+          "id": 6
+        }
+      ],
+      "nextId": 8
+    },
+    "map_area_doors": {
+      "rows": [
+        {
+          "area_id": 4,
+          "direction": "south",
+          "door_ref": "O",
+          "is_opened": true,
+          "created_at": "2026-12-28T16:28:13.479Z",
+          "id": 1
+        },
+        {
+          "area_id": 5,
+          "direction": "west",
+          "door_ref": "O",
+          "is_opened": true,
+          "created_at": "2026-12-28T16:28:53.622Z",
+          "id": 2
+        }
+      ],
+      "nextId": 3
+    },
+    "rolls": {
+      "rows": [],
+      "nextId": 1
+    },
+    "journal_entries": {
+      "rows": [
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "opening",
+          "text": "Here begins the adventuring career of Stefan, a Human Warrior, departing from the town of Longshadow on the 1st day of Thawmarch. His career begins with a quest from a Half Giant, Faelan: \"Dungeon Training 1\". Enter the dungeon and Loot 3 Parts from the Monsters there. With a full pack, a flask of oil and a head full of stories, he set out for the dungeon.",
+          "edited": false,
+          "created_at": "2026-12-28T16:21:21.074Z",
+          "id": 1
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "find",
+          "text": "Searching the chamber, Stefan turned up something: this part of the dungeon was once a library, most of the books were missing now but a quick scan reveals a Spell Book with two spells written inside, roll twice on Table S - Spells and add the results to the Spell Book.",
+          "edited": false,
+          "created_at": "2026-12-28T16:23:17.056Z",
+          "id": 2
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "table",
+          "text": "Stefan found Spell: Skilled. Gain +20 Dex to the next d100 dice roll (might only be cast once for each dice roll). (Cost: -2 HP)",
+          "edited": false,
+          "created_at": "2026-12-28T16:23:44.504Z",
+          "id": 3
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "table",
+          "text": "Stefan found Spell: Magic Armour. A thin magical barrier cloaks Stefan whom gained +1 def until the end of the Encounter (might only be cast once per Encounter). (Cost: -2 HP)",
+          "edited": false,
+          "created_at": "2026-12-28T16:23:56.245Z",
+          "id": 4
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "area",
+          "text": "He sensed trouble before entering the next room; the hair on his neck stood on end.",
+          "edited": false,
+          "created_at": "2026-12-28T16:24:52.826Z",
+          "id": 5
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "combat",
+          "text": "Stefan cut down the {monster} and wiped his short sword clean, listening for more.",
+          "edited": false,
+          "created_at": "2026-12-28T16:27:12.978Z",
+          "id": 6
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "area",
+          "text": "Scratch marks lined the walls of the next chamber. Stefan drew his weapon and stepped inside.",
+          "edited": false,
+          "created_at": "2026-12-28T16:28:03.993Z",
+          "id": 7
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "door",
+          "text": "A door barred the way (open). When the handle is turned the door opens.",
+          "edited": false,
+          "created_at": "2026-12-28T16:28:18.670Z",
+          "id": 8
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "area",
+          "text": "The tunnel opened onto something unusual, and he proceeded carefully.",
+          "edited": false,
+          "created_at": "2026-12-28T16:28:43.328Z",
+          "id": 9
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "door",
+          "text": "Stefan tested the door (open). When the handle is turned the door opens.",
+          "edited": false,
+          "created_at": "2026-12-28T16:29:00.243Z",
+          "id": 10
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "geographic",
+          "text": "Ahead lay a Trapped Chest. A large wooden chest banded with golden trims sits proudly waiting to be opened. Stefan might try and open the chest (optional) by making a Trapped Chest test. Add 'Trapped Chest G45' to the Dungeon Sheet and mark it with a check if the chest was opened. Stefan might attempt to open the chest as many times as they wish until it was opened.",
+          "edited": false,
+          "created_at": "2026-12-28T16:29:18.067Z",
+          "id": 11
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "area",
+          "text": "The air turned foul as Stefan crept into a chamber that reeked of danger. Something lived here.",
+          "edited": false,
+          "created_at": "2026-12-28T16:35:31.535Z",
+          "id": 12
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "area",
+          "text": "The air turned foul as Stefan crept into a chamber that reeked of danger. Something lived here.",
+          "edited": false,
+          "created_at": "2026-12-28T16:36:26.514Z",
+          "id": 13
+        },
+        {
+          "adventurer_id": "1abd758d-de88-4bb8-bb3f-822618de7be2",
+          "day": 1,
+          "afternoon": false,
+          "kind": "flower",
+          "text": "The flower Stefan picked from the great tree turned black in his hand. He tucked it away regardless.",
+          "edited": false,
+          "created_at": "2026-12-28T16:53:58.489Z",
+          "id": 14
+        }
+      ],
+      "nextId": 15
+    }
+  },
+  "local_storage": {
+    "dungeon-activeMap-1abd758d-de88-4bb8-bb3f-822618de7be2": "1",
+    "dungeon-lastD100Roll-1abd758d-de88-4bb8-bb3f-822618de7be2": "47",
+    "gameplay-1abd758d-de88-4bb8-bb3f-822618de7be2-isCombatActive": "false",
+    "gameplay-1abd758d-de88-4bb8-bb3f-822618de7be2-lastD100Roll": "33",
+    "actionLog-1abd758d-de88-4bb8-bb3f-822618de7be2": "[{\"id\":\"1798476935739-lfq7fcw\",\"timestamp\":\"2026-12-28T16:55:35.739Z\",\"message\":\"Geographic: Trapped Chest (roll 47)\",\"type\":\"info\"},{\"id\":\"1798476933104-177ppyi\",\"timestamp\":\"2026-12-28T16:55:33.104Z\",\"message\":\"Rolled d100: 47 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798476912658-2eb1a2o\",\"timestamp\":\"2026-12-28T16:55:12.658Z\",\"message\":\"Door: T2 — The door is closed and trapped. (roll 52)\",\"type\":\"info\"},{\"id\":\"1798476908124-be3xnqi\",\"timestamp\":\"2026-12-28T16:55:08.124Z\",\"message\":\"Rolled d100: 52 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798476838498-cs8y5r1\",\"timestamp\":\"2026-12-28T16:53:58.498Z\",\"message\":\"🎒 Black Flower (5 gp) added to your Item Backpack.\",\"type\":\"info\"},{\"id\":\"1798476838490-lcj7ool\",\"timestamp\":\"2026-12-28T16:53:58.490Z\",\"message\":\"🌸 Tree flower (d10 3): Black Flower.\",\"type\":\"roll\"},{\"id\":\"1798476141905-wog5p1a\",\"timestamp\":\"2026-12-28T16:42:21.905Z\",\"message\":\"Geographic: Tree (roll 70)\",\"type\":\"info\"},{\"id\":\"1798476138425-45awdld\",\"timestamp\":\"2026-12-28T16:42:18.425Z\",\"message\":\"Rolled d100: 70 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798476102332-yr7i3va\",\"timestamp\":\"2026-12-28T16:41:42.332Z\",\"message\":\"🏃 Giant Rats escaped.\",\"type\":\"info\"},{\"id\":\"1798476055470-eltnxrq\",\"timestamp\":\"2026-12-28T16:40:55.470Z\",\"message\":\"⚔️ Combat started against Giant Rats (from dungeon, roll 33)\",\"type\":\"info\"},{\"id\":\"1798476048411-xkysbgu\",\"timestamp\":\"2026-12-28T16:40:48.411Z\",\"message\":\"Encounter: Giant Rats (roll 33 -40 = 1)\",\"type\":\"info\"},{\"id\":\"1798476042108-rxwj7ft\",\"timestamp\":\"2026-12-28T16:40:42.108Z\",\"message\":\"Rolled d100: 33 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798475358060-h647m0b\",\"timestamp\":\"2026-12-28T16:29:18.060Z\",\"message\":\"Geographic: Trapped Chest (roll 48)\",\"type\":\"info\"},{\"id\":\"1798475354301-mqeb7u0\",\"timestamp\":\"2026-12-28T16:29:14.301Z\",\"message\":\"Rolled d100: 48 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798475340239-v6i8k5v\",\"timestamp\":\"2026-12-28T16:29:00.239Z\",\"message\":\"Door: O — When the handle is turned the door opens. (roll 56)\",\"type\":\"info\"},{\"id\":\"1798475338134-i8s8snx\",\"timestamp\":\"2026-12-28T16:28:58.134Z\",\"message\":\"Rolled d100: 56 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798475298665-ky1m9q6\",\"timestamp\":\"2026-12-28T16:28:18.665Z\",\"message\":\"Door: O — When the handle is turned the door opens. (roll 29)\",\"type\":\"info\"},{\"id\":\"1798475296643-h8jqmbs\",\"timestamp\":\"2026-12-28T16:28:16.643Z\",\"message\":\"Rolled d100: 29 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798475246293-7rdwu31\",\"timestamp\":\"2026-12-28T16:27:26.293Z\",\"message\":\"Added Bow to Equipment Backpack (slot 1, 3 damage tracks)\",\"type\":\"info\"},{\"id\":\"1798475246293-2t9hayg\",\"timestamp\":\"2026-12-28T16:27:26.293Z\",\"message\":\"Kill loot (Weapons, roll 54): Bow\",\"type\":\"info\"},{\"id\":\"1798475246293-m542t95\",\"timestamp\":\"2026-12-28T16:27:26.293Z\",\"message\":\"🎉 Victory! Defeated Goblin Archers.\",\"type\":\"info\"},{\"id\":\"1798475123411-cn97ni8\",\"timestamp\":\"2026-12-28T16:25:23.411Z\",\"message\":\"⚔️ Combat started against Goblin Archers (from dungeon, roll 79)\",\"type\":\"info\"},{\"id\":\"1798475115303-yx1ru04\",\"timestamp\":\"2026-12-28T16:25:15.303Z\",\"message\":\"Encounter: Goblin Archers (roll 79 -40 = 39)\",\"type\":\"info\"},{\"id\":\"1798475111622-jfomu7k\",\"timestamp\":\"2026-12-28T16:25:11.622Z\",\"message\":\"Rolled d100: 79 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798475036239-rcyn12r\",\"timestamp\":\"2026-12-28T16:23:56.239Z\",\"message\":\"🎒 Spell: Magic Armour added to your Item Backpack.\",\"type\":\"info\"},{\"id\":\"1798475036239-flvrmbz\",\"timestamp\":\"2026-12-28T16:23:56.239Z\",\"message\":\"Spell: Magic Armour — cost -2 HP (roll 31)\",\"type\":\"info\"},{\"id\":\"1798475032759-7jo8084\",\"timestamp\":\"2026-12-28T16:23:52.759Z\",\"message\":\"Rolled d100: 31 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798475024497-kcnynls\",\"timestamp\":\"2026-12-28T16:23:44.497Z\",\"message\":\"🎒 Spell: Skilled added to your Item Backpack.\",\"type\":\"info\"},{\"id\":\"1798475024496-0skgbvd\",\"timestamp\":\"2026-12-28T16:23:44.497Z\",\"message\":\"Spell: Skilled — cost -2 HP (roll 52)\",\"type\":\"info\"},{\"id\":\"1798475019005-9c1wdif\",\"timestamp\":\"2026-12-28T16:23:39.005Z\",\"message\":\"Rolled d100: 52 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1798474997051-gk4hiqw\",\"timestamp\":\"2026-12-28T16:23:17.051Z\",\"message\":\"Find: This part of the dungeon was once a library, most of the books are missing now but a quick scan reveals a Spell Book with two spells written inside, roll twice on Table S - Spells and add the results to the Spell Book. (roll 85)\",\"type\":\"info\"},{\"id\":\"1798474993931-2crxd52\",\"timestamp\":\"2026-12-28T16:23:13.931Z\",\"message\":\"Rolled d100: 85 (on Dungeon Map)\",\"type\":\"roll\"}]",
+    "dungeon-rollHistory-1abd758d-de88-4bb8-bb3f-822618de7be2": "[{\"dieType\":\"d100\",\"result\":47,\"timestamp\":1798476933104,\"tensDigit\":4,\"onesDigit\":7},{\"dieType\":\"d100\",\"result\":52,\"timestamp\":1798476908125,\"tensDigit\":5,\"onesDigit\":2},{\"dieType\":\"d100\",\"result\":70,\"timestamp\":1798476138425,\"tensDigit\":7,\"onesDigit\":0},{\"dieType\":\"d100\",\"result\":33,\"timestamp\":1798476042108,\"tensDigit\":3,\"onesDigit\":3},{\"dieType\":\"d100\",\"result\":48,\"timestamp\":1798475354301,\"tensDigit\":4,\"onesDigit\":8},{\"dieType\":\"d100\",\"result\":56,\"timestamp\":1798475338134,\"tensDigit\":5,\"onesDigit\":6},{\"dieType\":\"d100\",\"result\":29,\"timestamp\":1798475296644,\"tensDigit\":2,\"onesDigit\":9},{\"dieType\":\"d100\",\"result\":79,\"timestamp\":1798475111622,\"tensDigit\":7,\"onesDigit\":9},{\"dieType\":\"d100\",\"result\":31,\"timestamp\":1798475032759,\"tensDigit\":3,\"onesDigit\":1},{\"dieType\":\"d100\",\"result\":52,\"timestamp\":1798475019006,\"tensDigit\":5,\"onesDigit\":2}]",
+    "dungeon-geographicResult-1abd758d-de88-4bb8-bb3f-822618de7be2": "{\"id\":29,\"name\":\"Trapped Chest\",\"d100_min\":45,\"d100_max\":48,\"details\":\"A large wooden chest banded with golden trims sits proudly waiting to be opened. The Adventurer may try and open the chest (optional) by making a Trapped Chest test. Add 'Trapped Chest G45' to the Dungeon Sheet and mark it with a check if the chest is opened. The Adventurer may attempt to open the chest as many times as they wish until it is opened.\",\"detail_effects\":[{\"roll_table\":null,\"surprise\":null,\"traps\":[{\"trap_type\":\"trapped_chest\",\"description\":null,\"check_required\":\"dexterity\",\"check_modifier\":-10,\"success_effect\":\"treasure_ta_10\",\"failure_effect\":\"time_track, hp_loss_3\",\"skills_affected\":[\"traps\",\"lucky\"]}],\"poison_tracks\":null,\"disease_tracks\":null,\"damage_tracks\":null,\"belt_check\":null,\"lever_track\":null,\"modifier\":null}]}"
+  }
+}

@@ -1,0 +1,895 @@
+{
+  "format": "d100-save",
+  "version": 2,
+  "saved_at": "2026-12-22T20:53:40.377Z",
+  "data": {
+    "adventurers": {
+      "rows": [
+        {
+          "id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "first_name": "Alric",
+          "last_name": "",
+          "descriptor": "",
+          "race": "Human",
+          "hero_path": "Warrior",
+          "reputation": 1,
+          "fate": 3,
+          "life": 3,
+          "lawless_points": 0,
+          "guild": false,
+          "dual_wield": false,
+          "gold": 220,
+          "rolls": [],
+          "created_at": "2026-12-22T14:36:25.440Z",
+          "use_intro_quest": true,
+          "time_track_position": 10,
+          "time_track_modifier": 0,
+          "oil_penalty_active": false,
+          "oil_count": 14,
+          "food_count": 9,
+          "picks_count": 15,
+          "keys_count": 1,
+          "levers_count": 0,
+          "poison_count": 0,
+          "disease_count": 2,
+          "strength": 60,
+          "dexterity": 35,
+          "intelligence": 25,
+          "primary_characteristic": "strength",
+          "health_points": 23,
+          "health_points_adjusted": 14,
+          "strength_experience_tracks": 3,
+          "dexterity_experience_tracks": 0,
+          "intelligence_experience_tracks": 0,
+          "mighty_blow_enabled": false,
+          "perfect_aim_enabled": false,
+          "spell_caster_enabled": false,
+          "armor_head_id": null,
+          "armor_back_id": null,
+          "armor_torso_id": "c3b63f57-6289-4456-bf5d-8e815d2766fa",
+          "armor_arms_id": null,
+          "armor_hands_id": "2ba3fb61-b013-4dd7-b7f8-5f2625f47987",
+          "armor_main_hand_id": "3ef20767-59d7-427a-af8f-f1b2b879bedb",
+          "armor_off_hand_id": "82c22a33-f290-4c6c-bd97-1d83961bfcf1",
+          "armor_waist_id": null,
+          "armor_legs_id": "4105a11b-ce79-4ec1-b874-fbef464d607c",
+          "armor_feet_id": null,
+          "active_effects": []
+        }
+      ],
+      "nextId": 1
+    },
+    "adventurer_skills": {
+      "rows": [
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Escape",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 1
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Bravery",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 2
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Dodge",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 3
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Locks",
+          "value": 5,
+          "experience_tracks": 0,
+          "id": 4
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Agility",
+          "value": 0,
+          "experience_tracks": 0,
+          "id": 5
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Aware",
+          "value": 0,
+          "experience_tracks": 0,
+          "id": 6
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Lucky",
+          "value": 0,
+          "experience_tracks": 0,
+          "id": 7
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Magic",
+          "value": 0,
+          "experience_tracks": 0,
+          "id": 8
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Strong",
+          "value": 0,
+          "experience_tracks": 0,
+          "id": 9
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "skill": "Traps",
+          "value": 0,
+          "experience_tracks": 0,
+          "id": 10
+        }
+      ],
+      "nextId": 11
+    },
+    "belt_items": {
+      "rows": [
+        {
+          "id": "c2a1f21e-0bfa-466c-a69e-1637fbf3b136",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 4,
+          "item_name": "Potion of Lesser Str",
+          "created_at": "2026-12-22T15:32:16.994Z"
+        },
+        {
+          "id": "47155f82-9a34-43df-80e9-9954ab9a80ec",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 2,
+          "item_name": "Brew of Superior Dmg",
+          "created_at": "2026-12-22T20:46:40.881Z"
+        }
+      ],
+      "nextId": 1
+    },
+    "equipped_items": {
+      "rows": [
+        {
+          "id": "c3b63f57-6289-4456-bf5d-8e815d2766fa",
+          "armor_template_id": 25,
+          "weapon_template_id": null,
+          "damage_tracks": 0,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-22T14:36:25.440Z",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": "Torso"
+        },
+        {
+          "id": "82c22a33-f290-4c6c-bd97-1d83961bfcf1",
+          "armor_template_id": 30,
+          "weapon_template_id": null,
+          "damage_tracks": 6,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-22T14:36:25.440Z",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": "Off Hand"
+        },
+        {
+          "id": "2ba3fb61-b013-4dd7-b7f8-5f2625f47987",
+          "armor_template_id": 5,
+          "weapon_template_id": null,
+          "damage_tracks": 0,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-22T14:36:25.440Z",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": "Hands"
+        },
+        {
+          "id": "3ef20767-59d7-427a-af8f-f1b2b879bedb",
+          "armor_template_id": null,
+          "weapon_template_id": 31,
+          "damage_tracks": 5,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-22T14:52:50.929Z",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": "Main Hand",
+          "mods": null
+        },
+        {
+          "id": "4105a11b-ce79-4ec1-b874-fbef464d607c",
+          "armor_template_id": 11,
+          "weapon_template_id": null,
+          "damage_tracks": 2,
+          "is_enchanted": 0,
+          "custom_name": null,
+          "created_at": "2026-12-22T20:51:54.340Z",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": "Legs",
+          "mods": null
+        }
+      ],
+      "nextId": 1
+    },
+    "equipment_backpack_items": {
+      "rows": [
+        {
+          "id": "6dc0d628-9edb-426f-b834-bf54a120d9dc",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 1,
+          "armor_template_id": null,
+          "weapon_template_id": 15,
+          "damage_tracks": 0,
+          "mods": null,
+          "created_at": "2026-12-22T14:52:46.260Z"
+        }
+      ],
+      "nextId": 1
+    },
+    "item_backpack_slots": {
+      "rows": [
+        {
+          "id": "d115c4a0-d052-4dae-9d31-b36639c3f374",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 1,
+          "item_template_id": 45,
+          "quantity": 1,
+          "created_at": "2026-12-22T17:35:26.893Z"
+        }
+      ],
+      "nextId": 1
+    },
+    "custom_item_slots": {
+      "rows": [
+        {
+          "id": "a006b9d7-d545-4df8-8ccc-8cf7660b63d7",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 1,
+          "item_name": "Saliva/Venom",
+          "source_table": "parts",
+          "gp_value": 17,
+          "quantity": 1,
+          "created_at": "2026-12-22T15:27:22.614Z"
+        },
+        {
+          "id": "80b5572e-5fa0-40a4-a209-8609c326266f",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 3,
+          "item_name": "Scroll of Skilful",
+          "source_table": "Spells",
+          "gp_value": 200,
+          "quantity": 1,
+          "created_at": "2026-12-22T17:25:41.712Z"
+        },
+        {
+          "id": "9e0b81e7-c53e-4c5a-8d25-851ea4ed418e",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 4,
+          "item_name": "Gemstones",
+          "source_table": "Treasure C",
+          "gp_value": 560,
+          "quantity": 1,
+          "created_at": "2026-12-22T17:30:51.253Z"
+        },
+        {
+          "id": "ae45b83e-5055-47e5-ab41-10bebf3e9d5a",
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "slot": 5,
+          "item_name": "Claw",
+          "source_table": "parts",
+          "gp_value": 13,
+          "quantity": 1,
+          "created_at": "2026-12-22T17:33:37.278Z"
+        }
+      ],
+      "nextId": 1
+    },
+    "combat_tracks": {
+      "rows": [
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "encounter_id": 6,
+          "encounter_name": "Goblins",
+          "attack_value": "25",
+          "defense_value": 1,
+          "damage_value": -1,
+          "health_points": "2/3/3",
+          "kill_table": "A / I / W",
+          "abilities": "Pack",
+          "reward": "+100 gp",
+          "reward_applied": true,
+          "created_at": "2026-12-22T14:50:53.515Z",
+          "id": 1
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "encounter_id": 1,
+          "encounter_name": "Giant Rats",
+          "attack_value": "25",
+          "defense_value": 0,
+          "damage_value": -2,
+          "health_points": "3/2/2",
+          "kill_table": "P2",
+          "abilities": "Disease, Pack",
+          "reward": "",
+          "reward_applied": false,
+          "created_at": "2026-12-22T15:27:16.255Z",
+          "id": 3
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "encounter_id": 4,
+          "encounter_name": "Giant Spider",
+          "attack_value": "30",
+          "defense_value": 2,
+          "damage_value": -1,
+          "health_points": "6",
+          "kill_table": "P1",
+          "abilities": "Web",
+          "reward": "",
+          "reward_applied": false,
+          "created_at": "2026-12-22T17:33:33.747Z",
+          "id": 4
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "encounter_id": 15,
+          "encounter_name": "Zombies",
+          "attack_value": "35",
+          "defense_value": 0,
+          "damage_value": 0,
+          "health_points": "4/4/4/5",
+          "kill_table": "—",
+          "abilities": "Disease, Pack",
+          "reward": "",
+          "reward_applied": false,
+          "created_at": "2026-12-22T18:02:03.094Z",
+          "id": 6
+        },
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "encounter_id": 6,
+          "encounter_name": "Goblins",
+          "attack_value": "25",
+          "defense_value": 1,
+          "damage_value": -1,
+          "health_points": "2/3/3",
+          "kill_table": "A / I / W",
+          "abilities": "Pack",
+          "reward": "",
+          "reward_applied": false,
+          "created_at": "2026-12-22T20:50:26.299Z",
+          "id": 7
+        }
+      ],
+      "nextId": 8
+    },
+    "quest_log": {
+      "rows": [
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "quest_id": 1,
+          "quest_name": "Dungeon Training 1",
+          "quest_description": "Enter the dungeon and Loot 3 Parts from the Monsters there.",
+          "encounter_modifier": -40,
+          "quest_details": [
+            {
+              "quest_type": "loot",
+              "item_type": [
+                "parts"
+              ],
+              "quantity": 3,
+              "success_gold": 50,
+              "failure_gold": "lose_half_gold"
+            }
+          ],
+          "quest_progress": [
+            2
+          ],
+          "status": "active",
+          "created_at": "2026-12-22T14:36:25.442Z",
+          "id": 1
+        }
+      ],
+      "nextId": 2
+    },
+    "dungeon_maps": {
+      "rows": [
+        {
+          "adventurer_id": "e79c959d-8a4c-4944-b751-b53cf34f8b27",
+          "name": "Quest 1",
+          "created_at": "2026-12-22T14:47:57.641Z",
+          "id": 1
+        }
+      ],
+      "nextId": 2
+    },
+    "map_areas": {
+      "rows": [
+        {
+          "map_id": 1,
+          "grid_x": 0,
+          "grid_y": 0,
+          "tile_number": 38,
+          "color_type": "red",
+          "rotation": 0,
+          "exit_north": "open",
+          "exit_south": "open",
+          "exit_east": "wall",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": true,
+          "encounter_ref": "E36 Goblins",
+          "encounter_escaped": false,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "W61 Pernach\nF17 Disease\nA41 Studded Leather Chausses",
+          "notes": "Entered the room and encountered Goblins. Defeated them and found the Penarch as treasure from the combat.",
+          "created_at": "2026-12-22T14:48:03.512Z",
+          "id": 1
+        },
+        {
+          "map_id": 1,
+          "grid_x": 0,
+          "grid_y": -1,
+          "tile_number": 93,
+          "color_type": "blue",
+          "rotation": 0,
+          "exit_north": "wall",
+          "exit_south": "open",
+          "exit_east": "wall",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": "Giant Rats",
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "P2-75 Saliva/Venom",
+          "notes": null,
+          "created_at": "2026-12-22T15:26:11.472Z",
+          "id": 2
+        },
+        {
+          "map_id": 1,
+          "grid_x": -1,
+          "grid_y": 0,
+          "tile_number": 67,
+          "color_type": "yellow",
+          "rotation": 270,
+          "exit_north": "wall",
+          "exit_south": "wall",
+          "exit_east": "open",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T15:29:00.722Z",
+          "id": 3
+        },
+        {
+          "map_id": 1,
+          "grid_x": -2,
+          "grid_y": 0,
+          "tile_number": 97,
+          "color_type": "blue",
+          "rotation": 270,
+          "exit_north": "wall",
+          "exit_south": "wall",
+          "exit_east": "open",
+          "exit_west": "door",
+          "is_current_location": false,
+          "is_searched": true,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "F53 Needed\nN82 Potion of Lesser Str",
+          "notes": "Searched the room, found a Needed item, rolled on the table and found a Potion of Lesser Str.",
+          "created_at": "2026-12-22T15:29:44.990Z",
+          "id": 4
+        },
+        {
+          "map_id": 1,
+          "grid_x": -3,
+          "grid_y": 0,
+          "tile_number": 32,
+          "color_type": "yellow",
+          "rotation": 270,
+          "exit_north": "open",
+          "exit_south": "wall",
+          "exit_east": "open",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T16:53:34.872Z",
+          "id": 5
+        },
+        {
+          "map_id": 1,
+          "grid_x": -3,
+          "grid_y": -1,
+          "tile_number": 14,
+          "color_type": "green",
+          "rotation": 0,
+          "exit_north": "open",
+          "exit_south": "open",
+          "exit_east": "wall",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": "G79 Shrine",
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T16:54:43.974Z",
+          "id": 6
+        },
+        {
+          "map_id": 1,
+          "grid_x": -3,
+          "grid_y": -2,
+          "tile_number": 78,
+          "color_type": "yellow",
+          "rotation": 0,
+          "exit_north": "open",
+          "exit_south": "open",
+          "exit_east": "wall",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T16:55:45.316Z",
+          "id": 7
+        },
+        {
+          "map_id": 1,
+          "grid_x": -3,
+          "grid_y": -3,
+          "tile_number": 31,
+          "color_type": "red",
+          "rotation": 0,
+          "exit_north": "wall",
+          "exit_south": "open",
+          "exit_east": "wall",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": "E56 Tricksters — fled",
+          "encounter_escaped": false,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "F98 Treasure C\nTC85 Elixir of Superior Health",
+          "notes": null,
+          "created_at": "2026-12-22T16:56:06.614Z",
+          "id": 8
+        },
+        {
+          "map_id": 1,
+          "grid_x": -4,
+          "grid_y": -3,
+          "tile_number": 38,
+          "color_type": "red",
+          "rotation": 270,
+          "exit_north": "wall",
+          "exit_south": "open",
+          "exit_east": "open",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": "E46 Ratmen — fled",
+          "encounter_escaped": false,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "F50 Scroll\nS38 Scroll of Skilful",
+          "notes": null,
+          "created_at": "2026-12-22T17:23:18.244Z",
+          "id": 9
+        },
+        {
+          "map_id": 1,
+          "grid_x": -5,
+          "grid_y": -3,
+          "tile_number": 21,
+          "color_type": "yellow",
+          "rotation": 270,
+          "exit_north": "door",
+          "exit_south": "wall",
+          "exit_east": "open",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T17:26:33.947Z",
+          "id": 10
+        },
+        {
+          "map_id": 1,
+          "grid_x": -6,
+          "grid_y": -3,
+          "tile_number": 46,
+          "color_type": "red",
+          "rotation": 270,
+          "exit_north": "open",
+          "exit_south": "open",
+          "exit_east": "open",
+          "exit_west": "door",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": "E25 Giant Ants — fled",
+          "encounter_escaped": false,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "F100 Treasure C\nTC76 Gemstones",
+          "notes": null,
+          "created_at": "2026-12-22T17:28:45.468Z",
+          "id": 11
+        },
+        {
+          "map_id": 1,
+          "grid_x": -6,
+          "grid_y": -2,
+          "tile_number": 92,
+          "color_type": "blue",
+          "rotation": 180,
+          "exit_north": "open",
+          "exit_south": "door",
+          "exit_east": "open",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": true,
+          "encounter_ref": "Giant Spider",
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "P1-15 Claw\nF37 Item\nI90 Golden Key",
+          "notes": null,
+          "created_at": "2026-12-22T17:31:31.285Z",
+          "id": 12
+        },
+        {
+          "map_id": 1,
+          "grid_x": -6,
+          "grid_y": -1,
+          "tile_number": 17,
+          "color_type": "yellow",
+          "rotation": 180,
+          "exit_north": "door",
+          "exit_south": "door",
+          "exit_east": "open",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T17:52:44.735Z",
+          "id": 13
+        },
+        {
+          "map_id": 1,
+          "grid_x": -5,
+          "grid_y": -1,
+          "tile_number": 53,
+          "color_type": "red",
+          "rotation": 90,
+          "exit_north": "wall",
+          "exit_south": "wall",
+          "exit_east": "wall",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": "E55 Zombies",
+          "encounter_escaped": false,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T17:56:38.886Z",
+          "id": 14
+        },
+        {
+          "map_id": 1,
+          "grid_x": -6,
+          "grid_y": 0,
+          "tile_number": 92,
+          "color_type": "blue",
+          "rotation": 180,
+          "exit_north": "open",
+          "exit_south": "door",
+          "exit_east": "open",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": true,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": "F100 Treasure C\nTC1 Brew of Superior Dmg",
+          "notes": "Defeated some Goblins from wandering monster roll. Got some studded leather chausses from them.",
+          "created_at": "2026-12-22T19:36:24.658Z",
+          "id": 15
+        },
+        {
+          "map_id": 1,
+          "grid_x": -5,
+          "grid_y": 0,
+          "tile_number": 64,
+          "color_type": "yellow",
+          "rotation": 90,
+          "exit_north": "wall",
+          "exit_south": "wall",
+          "exit_east": "wall",
+          "exit_west": "open",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T20:47:14.265Z",
+          "id": 16
+        },
+        {
+          "map_id": 1,
+          "grid_x": -6,
+          "grid_y": 1,
+          "tile_number": 51,
+          "color_type": "green",
+          "rotation": 180,
+          "exit_north": "open",
+          "exit_south": "wall",
+          "exit_east": "door",
+          "exit_west": "wall",
+          "is_current_location": false,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": "G71 Mushrooms",
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T20:47:41.014Z",
+          "id": 17
+        },
+        {
+          "map_id": 1,
+          "grid_x": -5,
+          "grid_y": -2,
+          "tile_number": 76,
+          "color_type": "yellow",
+          "rotation": 90,
+          "exit_north": "wall",
+          "exit_south": "wall",
+          "exit_east": "open",
+          "exit_west": "open",
+          "is_current_location": true,
+          "is_searched": false,
+          "encounter_ref": null,
+          "encounter_escaped": null,
+          "feature_ref": null,
+          "feature_used": false,
+          "find_ref": null,
+          "notes": null,
+          "created_at": "2026-12-22T20:53:08.860Z",
+          "id": 18
+        }
+      ],
+      "nextId": 19
+    },
+    "map_area_doors": {
+      "rows": [
+        {
+          "area_id": 4,
+          "direction": "west",
+          "door_ref": "O",
+          "is_opened": true,
+          "created_at": "2026-12-22T15:29:59.922Z",
+          "id": 1
+        },
+        {
+          "area_id": 10,
+          "direction": "north",
+          "door_ref": "O",
+          "is_opened": true,
+          "created_at": "2026-12-22T17:26:43.549Z",
+          "id": 2
+        },
+        {
+          "area_id": 11,
+          "direction": "west",
+          "door_ref": "M",
+          "is_opened": false,
+          "created_at": "2026-12-22T17:28:54.506Z",
+          "id": 3
+        },
+        {
+          "area_id": 12,
+          "direction": "south",
+          "door_ref": "O",
+          "is_opened": true,
+          "created_at": "2026-12-22T17:31:40.630Z",
+          "id": 4
+        },
+        {
+          "area_id": 13,
+          "direction": "north",
+          "door_ref": "O",
+          "is_opened": true,
+          "created_at": "2026-12-22T17:53:00.041Z",
+          "id": 5
+        },
+        {
+          "area_id": 13,
+          "direction": "south",
+          "door_ref": null,
+          "is_opened": true,
+          "created_at": "2026-12-22T17:53:03.773Z",
+          "id": 6
+        },
+        {
+          "area_id": 15,
+          "direction": "south",
+          "door_ref": "O",
+          "is_opened": true,
+          "created_at": "2026-12-22T19:37:11.419Z",
+          "id": 8
+        },
+        {
+          "area_id": 17,
+          "direction": "east",
+          "door_ref": "O",
+          "is_opened": false,
+          "created_at": "2026-12-22T20:48:42.785Z",
+          "id": 9
+        }
+      ],
+      "nextId": 10
+    },
+    "rolls": {
+      "rows": [],
+      "nextId": 1
+    }
+  },
+  "local_storage": {
+    "gameplay-e79c959d-8a4c-4944-b751-b53cf34f8b27-lastD100Roll": "77",
+    "dungeon-doorResult-e79c959d-8a4c-4944-b751-b53cf34f8b27": "{\"id\":1,\"door_type\":\"OPEN\",\"description\":\"When the handle is turned the door opens.\",\"code\":\"O\",\"d100_min\":1,\"d100_max\":29,\"check_details\":[{\"test\":\"none\",\"test_modifier\":null,\"skills\":null,\"success\":null,\"picks_lost\":null,\"time_tracks\":null,\"health_lost\":null}],\"rolled_area_id\":17,\"applied_door_id\":9}",
+    "gameplay-e79c959d-8a4c-4944-b751-b53cf34f8b27-isCombatActive": "false",
+    "actionLog-e79c959d-8a4c-4944-b751-b53cf34f8b27": "[{\"id\":\"1797972581742-l0v62uv\",\"timestamp\":\"2026-12-22T20:49:41.742Z\",\"message\":\"⚔️ Combat started against Goblins (from dungeon, roll 77)\",\"type\":\"info\"},{\"id\":\"1797972544548-lqxhoya\",\"timestamp\":\"2026-12-22T20:49:04.548Z\",\"message\":\"Door: O — When the handle is turned the door opens. (roll 2)\",\"type\":\"info\"},{\"id\":\"1797972542277-9drivxz\",\"timestamp\":\"2026-12-22T20:49:02.277Z\",\"message\":\"Rolled d100: 2 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797972478189-furydlh\",\"timestamp\":\"2026-12-22T20:47:58.189Z\",\"message\":\"Geographic: Mushrooms (roll 71)\",\"type\":\"info\"},{\"id\":\"1797972473829-zyy267m\",\"timestamp\":\"2026-12-22T20:47:53.829Z\",\"message\":\"Rolled d100: 71 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797968595173-e3ed4gw\",\"timestamp\":\"2026-12-22T19:43:15.173Z\",\"message\":\"🧪 Consumed Potion of Lesser Healing: restored 4 HP.\",\"type\":\"info\"},{\"id\":\"1797968536250-l09xul1\",\"timestamp\":\"2026-12-22T19:42:16.250Z\",\"message\":\"🎒 Brew of Superior Dmg added to your Item Backpack.\",\"type\":\"info\"},{\"id\":\"1797968536248-9xf8hns\",\"timestamp\":\"2026-12-22T19:42:16.248Z\",\"message\":\"Treasure C: Brew of Superior Dmg (roll 1)\",\"type\":\"info\"},{\"id\":\"1797968530045-dsprwb5\",\"timestamp\":\"2026-12-22T19:42:10.045Z\",\"message\":\"Rolled d100: 1 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797968510111-hy8yubq\",\"timestamp\":\"2026-12-22T19:41:50.111Z\",\"message\":\"Find: Shifting through the rubbish strewn about the floor the Adventurer is startled to find a skeleton, it has been a good source of nourishment for the small insects and rats that inhabit the dungeon, a quick search reveals the poor chap had very little at the time of his death, that is all apart from this magnificent treasure, roll on Table TC - Treasure C-15. (roll 89 + 20 = 100)\",\"type\":\"info\"},{\"id\":\"1797968504140-v0zkm4y\",\"timestamp\":\"2026-12-22T19:41:44.140Z\",\"message\":\"Rolled d100: 89 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797968224057-zy6d349\",\"timestamp\":\"2026-12-22T19:37:04.057Z\",\"message\":\"Door: O — When the handle is turned the door opens. (roll 20)\",\"type\":\"info\"},{\"id\":\"1797968220906-qqdhnu5\",\"timestamp\":\"2026-12-22T19:37:00.906Z\",\"message\":\"Rolled d100: 20 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797962498296-t79mbk4\",\"timestamp\":\"2026-12-22T18:01:38.296Z\",\"message\":\"🧪 Consumed Potion of Lesser Healing: restored 4 HP.\",\"type\":\"info\"},{\"id\":\"1797962382534-gnzmiza\",\"timestamp\":\"2026-12-22T17:59:42.534Z\",\"message\":\"🧪 Consumed Potion of Lesser Healing: restored 4 HP.\",\"type\":\"info\"},{\"id\":\"1797962225856-ngljmwz\",\"timestamp\":\"2026-12-22T17:57:05.856Z\",\"message\":\"⚔️ Combat started against Zombies (from dungeon, roll 95)\",\"type\":\"info\"},{\"id\":\"1797962219949-1d3g8jg\",\"timestamp\":\"2026-12-22T17:56:59.949Z\",\"message\":\"Encounter: Zombies (roll 95 -40 = 55)\",\"type\":\"info\"},{\"id\":\"1797962216162-cfjx833\",\"timestamp\":\"2026-12-22T17:56:56.162Z\",\"message\":\"Rolled d100: 95 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797961990088-ftym5iw\",\"timestamp\":\"2026-12-22T17:53:10.089Z\",\"message\":\"Door: O — When the handle is turned the door opens. (roll 56)\",\"type\":\"info\"},{\"id\":\"1797961987317-gwbpbjp\",\"timestamp\":\"2026-12-22T17:53:07.317Z\",\"message\":\"Rolled d100: 56 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960926893-m1qn608\",\"timestamp\":\"2026-12-22T17:35:26.893Z\",\"message\":\"🎒 Golden Key added to your Item Backpack.\",\"type\":\"info\"},{\"id\":\"1797960926884-2s7r4wk\",\"timestamp\":\"2026-12-22T17:35:26.884Z\",\"message\":\"Items: Golden Key — A solid gold key, shade in 1 pip on the Key Track and add the key to the Adventure Sheet. (roll 90)\",\"type\":\"info\"},{\"id\":\"1797960921527-w3q41ic\",\"timestamp\":\"2026-12-22T17:35:21.527Z\",\"message\":\"Rolled d100: 90 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960908068-3brctyb\",\"timestamp\":\"2026-12-22T17:35:08.068Z\",\"message\":\"Find: After a lot of digging through little more than junk, the Adventurer eventfully wipes away the dirt to reveal something of value, roll on Table I - Items. (roll 17 + 20 = 37)\",\"type\":\"info\"},{\"id\":\"1797960902546-u8rhfgu\",\"timestamp\":\"2026-12-22T17:35:02.546Z\",\"message\":\"Rolled d100: 17 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960739016-wyba88r\",\"timestamp\":\"2026-12-22T17:32:19.016Z\",\"message\":\"⚔️ Combat started against Giant Spider (from dungeon, roll 66)\",\"type\":\"info\"},{\"id\":\"1797960739016-fuejurb\",\"timestamp\":\"2026-12-22T17:32:19.016Z\",\"message\":\"⚔️ Combat started against Giant Spider (from dungeon, roll 66)\",\"type\":\"info\"},{\"id\":\"1797960724140-mpqzdq0\",\"timestamp\":\"2026-12-22T17:32:04.140Z\",\"message\":\"Door: O — When the handle is turned the door opens. (roll 4)\",\"type\":\"info\"},{\"id\":\"1797960721555-vhg2tqo\",\"timestamp\":\"2026-12-22T17:32:01.555Z\",\"message\":\"Rolled d100: 4 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960651254-o5mndd8\",\"timestamp\":\"2026-12-22T17:30:51.254Z\",\"message\":\"🎒 Gemstones added to your Item Backpack.\",\"type\":\"info\"},{\"id\":\"1797960651252-tdvpsok\",\"timestamp\":\"2026-12-22T17:30:51.252Z\",\"message\":\"Treasure C: Gemstones (roll 76)\",\"type\":\"info\"},{\"id\":\"1797960647907-k20h2xf\",\"timestamp\":\"2026-12-22T17:30:47.907Z\",\"message\":\"Rolled d100: 76 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960623822-6tthtf5\",\"timestamp\":\"2026-12-22T17:30:23.822Z\",\"message\":\"Find: Shifting through the rubbish strewn about the floor the Adventurer is startled to find a skeleton, it has been a good source of nourishment for the small insects and rats that inhabit the dungeon, a quick search reveals the poor chap had very little at the time of his death, that is all apart from this magnificent treasure, roll on Table TC - Treasure C-15. (roll 95 + 10 = 100)\",\"type\":\"info\"},{\"id\":\"1797960619144-t9rsuir\",\"timestamp\":\"2026-12-22T17:30:19.144Z\",\"message\":\"Rolled d100: 95 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960570663-vca7ous\",\"timestamp\":\"2026-12-22T17:29:30.663Z\",\"message\":\"⚔️ Combat started against Giant Ants (from dungeon, roll 65)\",\"type\":\"info\"},{\"id\":\"1797960570663-rshjft3\",\"timestamp\":\"2026-12-22T17:29:30.663Z\",\"message\":\"⚔️ Combat started against Giant Ants (from dungeon, roll 65)\",\"type\":\"info\"},{\"id\":\"1797960563522-tspt7h5\",\"timestamp\":\"2026-12-22T17:29:23.522Z\",\"message\":\"Encounter: Giant Ants (roll 65 -40 = 25)\",\"type\":\"info\"},{\"id\":\"1797960558973-npxsjrw\",\"timestamp\":\"2026-12-22T17:29:18.973Z\",\"message\":\"Rolled d100: 65 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960548562-1lpyyev\",\"timestamp\":\"2026-12-22T17:29:08.562Z\",\"message\":\"Door: M — The door is magically sealed and its spell must be broken. (roll 97)\",\"type\":\"info\"},{\"id\":\"1797960544327-4owmcdr\",\"timestamp\":\"2026-12-22T17:29:04.327Z\",\"message\":\"Rolled d100: 97 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960423876-4xvaxtd\",\"timestamp\":\"2026-12-22T17:27:03.876Z\",\"message\":\"Door: O — When the handle is turned the door opens. (roll 12)\",\"type\":\"info\"},{\"id\":\"1797960420698-aln6zs9\",\"timestamp\":\"2026-12-22T17:27:00.698Z\",\"message\":\"Rolled d100: 12 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960341712-dye3cha\",\"timestamp\":\"2026-12-22T17:25:41.712Z\",\"message\":\"🎒 Scroll of Skilful added to your Item Backpack.\",\"type\":\"info\"},{\"id\":\"1797960341709-43gawrk\",\"timestamp\":\"2026-12-22T17:25:41.709Z\",\"message\":\"Spell: Skilful — cost -1 HP (roll 28 +10 = 38)\",\"type\":\"info\"},{\"id\":\"1797960300114-j0a2hoc\",\"timestamp\":\"2026-12-22T17:25:00.114Z\",\"message\":\"Rolled d100: 28 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960277929-iznehd8\",\"timestamp\":\"2026-12-22T17:24:37.929Z\",\"message\":\"Find: Hidden and wedged in part of the dungeon wall is a Magic Scroll (200GP), roll once on Table S - Spells, add Scroll of before the Spell's name and add it to the Adventure Sheet. (roll 40 + 10 = 50)\",\"type\":\"info\"},{\"id\":\"1797960275140-qxmqmxw\",\"timestamp\":\"2026-12-22T17:24:35.140Z\",\"message\":\"Rolled d100: 40 (on Dungeon Map)\",\"type\":\"roll\"},{\"id\":\"1797960237093-un6726e\",\"timestamp\":\"2026-12-22T17:23:57.093Z\",\"message\":\"⚔️ Combat started against Ratmen (from dungeon, roll 86)\",\"type\":\"info\"},{\"id\":\"1797960237093-1ytd9gm\",\"timestamp\":\"2026-12-22T17:23:57.093Z\",\"message\":\"⚔️ Combat started against Ratmen (from dungeon, roll 86)\",\"type\":\"info\"},{\"id\":\"1797960227503-zi9kf5f\",\"timestamp\":\"2026-12-22T17:23:47.503Z\",\"message\":\"Encounter: Ratmen (roll 86 -40 = 46)\",\"type\":\"info\"}]",
+    "dungeon-geographicResult-e79c959d-8a4c-4944-b751-b53cf34f8b27": "{\"id\":42,\"name\":\"Mushrooms\",\"d100_min\":71,\"d100_max\":71,\"details\":\"The whole Area is home to some strange looking mushrooms. They are growing everywhere, and as the Adventurer moves through them their stalks twist and turn trying to get close. The Adventurer can stop and cook up a few to see how they taste (optional), add +1 to the time track and then roll 1d10 on the table. Add 'Mushrooms G71' to the Dungeon Sheet and mark with a check if any are cooked and eaten.\",\"detail_effects\":[{\"roll_table\":null,\"surprise\":null,\"traps\":[{\"trap_type\":\"mushrooms\",\"description\":null,\"check_required\":null,\"check_modifier\":null,\"success_effect\":null,\"failure_effect\":null,\"skills_affected\":null}],\"poison_tracks\":null,\"disease_tracks\":null,\"damage_tracks\":null,\"belt_check\":null,\"lever_track\":null,\"modifier\":null}]}",
+    "dungeon-lastD100Roll-e79c959d-8a4c-4944-b751-b53cf34f8b27": "2",
+    "dungeon-rollHistory-e79c959d-8a4c-4944-b751-b53cf34f8b27": "[{\"dieType\":\"d100\",\"result\":2,\"timestamp\":1797972542277,\"tensDigit\":0,\"onesDigit\":2},{\"dieType\":\"d100\",\"result\":71,\"timestamp\":1797972473829,\"tensDigit\":7,\"onesDigit\":1},{\"dieType\":\"d100\",\"result\":1,\"timestamp\":1797968530046,\"tensDigit\":1,\"onesDigit\":6},{\"dieType\":\"d100\",\"result\":89,\"timestamp\":1797968504141,\"tensDigit\":8,\"onesDigit\":9},{\"dieType\":\"d100\",\"result\":20,\"timestamp\":1797968220906,\"tensDigit\":2,\"onesDigit\":0},{\"dieType\":\"d100\",\"result\":95,\"timestamp\":1797962216163,\"tensDigit\":9,\"onesDigit\":5},{\"dieType\":\"d100\",\"result\":56,\"timestamp\":1797961987317,\"tensDigit\":5,\"onesDigit\":6},{\"dieType\":\"d100\",\"result\":90,\"timestamp\":1797960921528,\"tensDigit\":9,\"onesDigit\":0},{\"dieType\":\"d100\",\"result\":17,\"timestamp\":1797960902546,\"tensDigit\":1,\"onesDigit\":7},{\"dieType\":\"d100\",\"result\":4,\"timestamp\":1797960721556,\"tensDigit\":0,\"onesDigit\":4}]"
+  }
+}
