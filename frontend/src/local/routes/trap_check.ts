@@ -21,6 +21,37 @@ export function testableTrap(geo: Row): Row | undefined {
   return undefined;
 }
 
+/** The trap on a Trapped Chest result (optional to open; success pays out a table roll). */
+export function testableChest(geo: Row): Row | undefined {
+  for (const eff of (geo.detail_effects as Row[]) ?? []) {
+    for (const t of (eff.traps as Row[]) ?? []) {
+      if (t.trap_type === "trapped_chest" && t.check_required) return t;
+    }
+  }
+  return undefined;
+}
+
+const CHEST_TABLES: Record<string, string> = {
+  ta: "treasure_a",
+  tb: "treasure_b",
+  tc: "treasure_c",
+  w: "weapon",
+};
+const TABLE_NAMES: Record<string, string> = {
+  treasure_a: "Treasure A",
+  treasure_b: "Treasure B",
+  treasure_c: "Treasure C",
+  weapon: "Weapons",
+};
+
+/** "treasure_ta_10" -> roll on Treasure A with +10; "treasure_w" -> Weapons with no modifier. */
+function chestReward(effect: unknown): { table: string; label: string; modifier: number } | null {
+  const m = /^treasure_(ta|tb|tc|w)(?:_(\d+))?$/.exec(String(effect ?? ""));
+  if (!m) return null;
+  const table = CHEST_TABLES[m[1]];
+  return { table, label: TABLE_NAMES[table], modifier: m[2] ? Number(m[2]) : 0 };
+}
+
 const EFFECT_LABELS: Record<string, string> = {
   belt_check: "Belt Check",
   time_track: "Advance the Time Track +1",
@@ -38,7 +69,9 @@ const label = (effect: string): string => {
   return EFFECT_LABELS[effect] ?? effect.replace(/_/g, " ");
 };
 
-router("/geographic").post("{geo_id:int}/trap-check", ({ params, body }) => {
+const geoRouter = router("/geographic");
+for (const kind of ["trap", "chest"] as const) {
+  geoRouter.post(`{geo_id:int}/${kind}-check`, ({ params, body }) => {
   if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(422, "Field required");
   if (typeof body.adventurer_id !== "string") throw new HttpError(422, "adventurer_id is required");
   if (!isInt(body.d100_roll) || body.d100_roll < 1 || body.d100_roll > 100)
@@ -47,8 +80,8 @@ router("/geographic").post("{geo_id:int}/trap-check", ({ params, body }) => {
 
   const geo = ref("geographic").get(params.geo_id as number);
   if (!geo) throw new HttpError(404, "Geographic result not found");
-  const trap = testableTrap(geo);
-  if (!trap) throw new HttpError(400, `${geo.name} does not have a trap test`);
+  const trap = kind === "chest" ? testableChest(geo) : testableTrap(geo);
+  if (!trap) throw new HttpError(400, `${geo.name} does not have a ${kind === "chest" ? "chest" : "trap"} test`);
 
   const adv = table("adventurers").get(body.adventurer_id);
   if (!adv) throw new HttpError(404, "Adventurer not found");
@@ -77,18 +110,22 @@ router("/geographic").post("{geo_id:int}/trap-check", ({ params, body }) => {
     for (const eff of String(trap.failure_effect ?? "").split(",").map((e) => e.trim()).filter(Boolean)) {
       const hp = /^hp_loss_(\d+)$/.exec(eff);
       if (hp) hpLost += Number(hp[1]);
+      else if (kind === "chest" && eff === "time_track") continue; // the Dungeon page advances the clock itself
       else otherEffects.push(label(eff));
     }
     if (hpLost > 0) adv.health_points_adjusted = Math.max(0, (adv.health_points_adjusted ?? 0) - hpLost);
   }
 
-  record(adv, "trap", { name: geo.name, success, hp_lost: hpLost });
+  const reward = success && kind === "chest" ? chestReward(trap.success_effect) : null;
+  record(adv, kind, { name: geo.name, success, hp_lost: hpLost });
 
   const abbr = characteristic.slice(0, 3).toUpperCase();
   let message = `${geo.name} test: rolled ${roll} vs ${abbr} ${characteristicValue}`;
   if (modifier) message += ` ${modifier > 0 ? "+" : "−"}${Math.abs(modifier)}`;
   if (skillBonus > 0) message += ` +${skillBonus} ${skillUsed}`;
-  message += ` = ${target}. ${success ? "Avoided!" : `Failed${hpLost ? `: −${hpLost} HP` : ""}.`}`;
+  message += ` = ${target}. ${
+    success ? (kind === "chest" ? "The chest is open!" : "Avoided!") : `Failed${hpLost ? `: −${hpLost} HP` : ""}.`
+  }`;
 
   return {
     success,
@@ -102,6 +139,8 @@ router("/geographic").post("{geo_id:int}/trap-check", ({ params, body }) => {
     d100_roll: roll,
     hp_lost: hpLost,
     other_effects: otherEffects,
+    reward,
     message,
   };
-});
+  });
+}

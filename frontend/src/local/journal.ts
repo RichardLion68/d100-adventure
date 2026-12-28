@@ -294,6 +294,33 @@ const TRAP_AVOIDED = [
   "A faint click gave the {trap} away, and {name} stepped aside before it could spring.",
   "The {trap} sprang, but {name} was quicker and came through untouched.",
 ];
+const CHEST_OPENED = [
+  "{name} worked the lock on the {chest} until the lid swung open, trap undisturbed.",
+  "After a careful moment with the latch, the {chest} gave way and {name} claimed what lay inside.",
+  "A held breath, a steady hand, and the {chest} opened without a sound.",
+];
+const CHEST_FAILED = [
+  "The {chest}'s trap went off as {name} fiddled with the lock.",
+  "{name} slipped, and the {chest} bit back.",
+  "The lock on the {chest} fought {name}, and the trap won the round.",
+];
+const FLOWER_LINES: Record<string, string[]> = {
+  "Withered Flower": [
+    "{name} plucked a white flower from the great tree. Its branch browned and died, then the next, until the whole tree stood withered. {S} felt {p} luck fade with it.",
+  ],
+  "Burning Flower": [
+    "{name} reached for a flower on the great tree and snatched {p} hand back: it burned to the touch.",
+  ],
+  "Black Flower": [
+    "The flower {name} picked from the great tree turned black in {p} hand. {S} tucked it away regardless.",
+  ],
+  "Glowing White Flower": [
+    "The flower {name} picked from the great tree blazed brighter than any lantern. {S} would not need the oil for this quest.",
+  ],
+  "Crystal Flower": [
+    "As {name} plucked a flower from the great tree, its petals fell away and the bud turned to crystal. {S} had found a wizard's tree.",
+  ],
+};
 const TRAP_SPRUNG = [
   "The {trap} caught {name} off guard.",
   "{name} never saw the {trap} until it was too late.",
@@ -406,6 +433,20 @@ export function proseFor(adv: Row, type: string, d: Ev): string | null {
         return personal(adv, pick(TRAP_AVOIDED), { trap });
       const hp = Number(d.hp_lost) || 0;
       return personal(adv, pick(TRAP_SPRUNG), { trap }) + (hp ? personal(adv, ` {S} lost ${hp} health.`) : "");
+    }
+    case "flower": {
+      const lines = FLOWER_LINES[str(d.name)];
+      if (!lines) return null;
+      let t = personal(adv, pick(lines));
+      const hp = Number(d.hp_lost) || 0;
+      if (hp) t += personal(adv, ` {S} lost ${hp} health.`);
+      return t;
+    }
+    case "chest": {
+      const chest = str(d.name, "chest").toLowerCase();
+      if (d.success) return personal(adv, pick(CHEST_OPENED), { chest });
+      const hp = Number(d.hp_lost) || 0;
+      return personal(adv, pick(CHEST_FAILED), { chest }) + (hp ? personal(adv, ` {S} lost ${hp} health.`) : "");
     }
     case "door":
       return personal(adv, pick(DOOR_LINES), {

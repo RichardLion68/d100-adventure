@@ -203,12 +203,14 @@ r.post("{map_id:int}/areas", ({ params, body }) => {
   const tile = ref("map_tiles").find((t) => t.tile_number === tileNumber);
   if (!tile) throw new HttpError(404, `Tile ${tileNumber} not found`);
 
-  if (
-    areas().find(
-      (a) => a.map_id === mapId && a.grid_x === gridX && a.grid_y === gridY,
-    )
-  ) {
-    throw new HttpError(409, "A tile already exists at that position");
+  const occupant = areas().find(
+    (a) => a.map_id === mapId && a.grid_x === gridX && a.grid_y === gridY,
+  );
+  if (occupant) {
+    throw new HttpError(
+      409,
+      `A tile already exists at that position (Tile #${occupant.tile_number} at ${gridX},${gridY})`,
+    );
   }
 
   const area = areas().insert({

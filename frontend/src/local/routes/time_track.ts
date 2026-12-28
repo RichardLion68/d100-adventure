@@ -26,6 +26,7 @@ function buildState(adv: Row, events: TimeTrackEvent[] = []) {
     position: adv.time_track_position || 0,
     modifier: adv.time_track_modifier || 0,
     oil_penalty_active: adv.oil_penalty_active || false,
+    glowing_flower: adv.glowing_flower || false,
     events_triggered: events,
   };
 }

@@ -271,6 +271,19 @@ export const TimeTrackWidget: React.FC<Props> = ({
         <div className="time-event-overlay">
           {showReset && pendingEvents.length === 0 ? (
             <ResetNotice onDismiss={() => setShowReset(false)} />
+          ) : currentEvent?.type === "oil" && track?.glowing_flower ? (
+            <div className="time-event-card event-oil">
+              <div className="time-event-title">🌸 Glowing White Flower</div>
+              <p className="time-event-desc">
+                The flower lights the way, brighter than any lantern. No oil needed this time;
+                it stops glowing when the current Quest ends.
+              </p>
+              <div className="time-event-actions">
+                <button className="time-event-btn btn-spend" onClick={dismissEvent}>
+                  Continue
+                </button>
+              </div>
+            </div>
           ) : currentEvent?.type === "oil" ? (
             <OilEvent
               oilCount={undefined}

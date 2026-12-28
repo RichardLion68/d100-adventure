@@ -78,6 +78,20 @@ interface TrapTestResult {
   target_value: number;
   hp_lost: number;
   other_effects: string[];
+  /** Trapped Chest only: the table to roll on when the chest opens. */
+  reward?: { table: string; label: string; modifier: number } | null;
+  message: string;
+}
+
+/** Outcome of picking a flower from a Tree (POST /geographic/{id}/tree-flower). */
+interface FlowerResult {
+  d10_roll: number;
+  name: string;
+  text: string;
+  hp_lost: number;
+  fate_lost: number;
+  item: { name: string; gold_value: number } | null;
+  glows: boolean;
   message: string;
 }
 
@@ -88,6 +102,11 @@ interface GeographicResult {
   d100_max: number;
   details: string;
   trap_result?: TrapTestResult;
+  /** Trapped Chest: every attempt so far, and whether the chest has been opened. */
+  chest_attempts?: TrapTestResult[];
+  chest_opened?: boolean;
+  /** Tree: the single flower picked, if any. */
+  flower_result?: FlowerResult;
   detail_effects: Array<{
     traps?: Array<{
       trap_type: string;
@@ -465,6 +484,9 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       setPendingTile(null);
       setSelectedArea(newArea);
     },
+    // A refusal (e.g. the position is taken) may mean the view is out of date: refetch it
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: ["dungeon-map", activeMapId] }),
   });
   const placeError = placeAreaMutation.isError
     ? ((placeAreaMutation.error as { detail?: string; message?: string })
@@ -848,7 +870,16 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
         ?.flatMap((e) => e.traps ?? [])
         .find((t) => t.check_required && t.success_effect === "avoid")
     : undefined;
-  const trapNeedsTest = !!trapTest && !geographicResult?.trap_result;
+  // Trapped Chest: optional, repeatable until it opens
+  const chestTrap = geographicResult
+    ? geographicResult.detail_effects
+        ?.flatMap((e) => e.traps ?? [])
+        .find((t) => t.trap_type === "trapped_chest" && t.check_required)
+    : undefined;
+  const previewTrap = trapTest ?? chestTrap;
+  const trapNeedsTest =
+    (!!trapTest && !geographicResult?.trap_result) ||
+    (!!chestTrap && !geographicResult?.chest_opened);
   const { data: trapAdv } = useQuery({
     queryKey: ["trap-test-adventurer", adventurerId, geographicResult?.id],
     queryFn: () =>
@@ -860,9 +891,9 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
   });
   // Preview of the target: characteristic + modifier + the best single listed skill.
   const trapPreview = (() => {
-    if (!trapTest || !trapAdv) return null;
-    const stat = trapAdv.characteristics[trapTest.check_required ?? ""] ?? 0;
-    const listed = (trapTest.skills_affected ?? []).map((x) => x.toLowerCase());
+    if (!previewTrap || !trapAdv) return null;
+    const stat = trapAdv.characteristics[previewTrap.check_required ?? ""] ?? 0;
+    const listed = (previewTrap.skills_affected ?? []).map((x) => x.toLowerCase());
     let bonus = 0;
     let skill: string | null = null;
     for (const sk of trapAdv.skills ?? []) {
@@ -875,7 +906,7 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       stat,
       bonus,
       skill,
-      target: stat + (trapTest.check_modifier ?? 0) + bonus,
+      target: stat + (previewTrap.check_modifier ?? 0) + bonus,
     };
   })();
   const [isTestingTrap, setIsTestingTrap] = useState(false);
@@ -905,6 +936,103 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
       setGeographicError(e.detail ?? e.message ?? "Failed to test the trap");
     } finally {
       setIsTestingTrap(false);
+    }
+  };
+
+  // Open a Trapped Chest: roll vs the characteristic; success pays out a table roll,
+  // failure costs HP and a Time Track step, and the chest can be tried again.
+  const handleChestTest = async () => {
+    if (!geographicResult || !chestTrap || isTestingTrap || geographicResult.chest_opened) return;
+    setIsTestingTrap(true);
+    setGeographicError(null);
+    try {
+      const res = await post<TrapTestResult>(
+        `/geographic/${geographicResult.id}/chest-check`,
+        {
+          adventurer_id: adventurerId,
+          d100_roll: Math.floor(Math.random() * 100) + 1,
+        },
+      );
+      const attempts = [...(geographicResult.chest_attempts ?? []), res];
+      persistGeographicResult({
+        ...geographicResult,
+        chest_attempts: attempts,
+        chest_opened: res.success,
+      });
+      addDungeonRollToActionLog(
+        adventurerId,
+        `${res.success ? "🗝️" : "🔥"} ${res.message}${
+          res.other_effects.length ? ` Also: ${res.other_effects.join(", ")}.` : ""
+        }`,
+        res.success ? "roll" : "error",
+      );
+      if (!res.success) setTimeAdvanceSignal((n) => n + 1);
+      if (res.success) {
+        // Mark the Trapped Chest entry on the Dungeon Sheet with a check
+        applyToArea({ feature_used: true });
+        if (res.reward) {
+          const roll = Math.floor(Math.random() * 100) + 1;
+          const withMod = Math.min(100, roll + res.reward.modifier);
+          addDungeonRollToActionLog(
+            adventurerId,
+            `🗝️ Chest treasure: ${res.reward.label} d100 ${roll}${
+              res.reward.modifier ? ` +${res.reward.modifier} = ${withMod}` : ""
+            }.`,
+            "info",
+          );
+          await handleTableRoll(res.reward.table as TableKind, withMod);
+        }
+      }
+      onAdventurerUpdate?.();
+    } catch (err) {
+      const e = err as { detail?: string; message?: string };
+      setGeographicError(e.detail ?? e.message ?? "Failed to open the chest");
+    } finally {
+      setIsTestingTrap(false);
+    }
+  };
+
+  // Tree (G70): optionally pick a single flower and roll d10 on its table, once.
+  const isTree = !!geographicResult?.detail_effects
+    ?.flatMap((e) => e.traps ?? [])
+    .some((t) => t.trap_type === "tree");
+  const [isPickingFlower, setIsPickingFlower] = useState(false);
+  const handlePickFlower = async () => {
+    if (!geographicResult || !isTree || geographicResult.flower_result || isPickingFlower) return;
+    setIsPickingFlower(true);
+    setGeographicError(null);
+    try {
+      const res = await post<FlowerResult>(`/geographic/${geographicResult.id}/tree-flower`, {
+        adventurer_id: adventurerId,
+        d10_roll: Math.floor(Math.random() * 10) + 1,
+      });
+      persistGeographicResult({ ...geographicResult, flower_result: res });
+      const effects = [
+        res.hp_lost ? `−${res.hp_lost} HP` : "",
+        res.fate_lost ? `−${res.fate_lost} Fate` : "",
+        res.glows ? "No oil needed for the rest of this Quest" : "",
+      ].filter(Boolean);
+      addDungeonRollToActionLog(
+        adventurerId,
+        `🌸 ${res.message}${effects.length ? ` ${effects.join(". ")}.` : ""}`,
+        res.hp_lost || res.fate_lost ? "error" : "roll",
+      );
+      if (res.item) {
+        await addCustomItem(res.item.name, res.item.gold_value, "Tree G70");
+        addDungeonRollToActionLog(
+          adventurerId,
+          `🎒 ${res.item.name} (${res.item.gold_value} gp) added to your Item Backpack.`,
+          "info",
+        );
+      }
+      // Mark the Tree entry on the Dungeon Sheet with a check
+      applyToArea({ feature_used: true });
+      onAdventurerUpdate?.();
+    } catch (err) {
+      const e = err as { detail?: string; message?: string };
+      setGeographicError(e.detail ?? e.message ?? "Failed to pick a flower");
+    } finally {
+      setIsPickingFlower(false);
     }
   };
 
@@ -2196,6 +2324,66 @@ export const DungeonMapPage: React.FC<DungeonMapPageProps> = ({
                     >
                       {isTestingTrap ? "Testing..." : `🎲 Test ${geographicResult.name}`}
                     </button>
+                  </>
+                )}
+                {isTree && (
+                  <>
+                    {geographicResult.flower_result ? (
+                      <div className="door-result-desc" style={{ fontWeight: 600 }}>
+                        🌸 {geographicResult.flower_result.name} (d10{" "}
+                        {geographicResult.flower_result.d10_roll}):{" "}
+                        <span style={{ fontWeight: 400 }}>{geographicResult.flower_result.text}</span>
+                        {geographicResult.flower_result.item &&
+                          ` Added “${geographicResult.flower_result.item.name}” (${geographicResult.flower_result.item.gold_value} gp) to your Item Backpack.`}
+                      </div>
+                    ) : (
+                      <button
+                        className="game-button door-lookup-btn"
+                        onClick={handlePickFlower}
+                        disabled={isPickingFlower}
+                      >
+                        {isPickingFlower ? "Picking..." : "🌸 Pick a flower (roll d10)"}
+                      </button>
+                    )}
+                  </>
+                )}
+                {chestTrap && (
+                  <>
+                    {(geographicResult.chest_attempts ?? []).map((a, i) => (
+                      <div
+                        key={i}
+                        className="door-result-desc"
+                        style={{ fontWeight: 600, color: a.success ? "#68d391" : "#fc8181" }}
+                      >
+                        {a.success ? "✓ " : "✗ "}
+                        {a.message}
+                        {a.other_effects.length > 0 && ` Also resolve: ${a.other_effects.join(", ")}.`}
+                      </div>
+                    ))}
+                    {!geographicResult.chest_opened && (
+                      <>
+                        <div className="door-result-desc">
+                          {trapPreview
+                            ? `Optional — roll d100, target ≤ ${trapPreview.target} (${(chestTrap.check_required ?? "").slice(0, 3).toUpperCase()} ${trapPreview.stat}${
+                                chestTrap.check_modifier
+                                  ? ` ${chestTrap.check_modifier > 0 ? "+" : "−"}${Math.abs(chestTrap.check_modifier)}`
+                                  : ""
+                              }${trapPreview.bonus > 0 ? ` +${trapPreview.bonus} ${trapPreview.skill}` : ""}). Best of ${(chestTrap.skills_affected ?? []).join(" / ")} applies. Failure costs HP and a Time Track step; you may try again.`
+                            : "Loading adventurer..."}
+                        </div>
+                        <button
+                          className="game-button door-lookup-btn"
+                          onClick={handleChestTest}
+                          disabled={isTestingTrap || !trapPreview}
+                        >
+                          {isTestingTrap
+                            ? "Trying..."
+                            : (geographicResult.chest_attempts ?? []).length
+                              ? "🎲 Try the chest again"
+                              : "🎲 Try to open the chest"}
+                        </button>
+                      </>
+                    )}
                   </>
                 )}
                 {geographicResult.trap_result && (

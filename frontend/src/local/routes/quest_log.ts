@@ -143,6 +143,7 @@ r.patch("{adventurer_id}/quest-log/{entry_id:int}/status", ({ params, body }) =>
     const adventurer = table("adventurers").get(adventurerId);
     if (!adventurer) throw new HttpError(404, "Adventurer not found");
     entry.status = status;
+    adventurer.glowing_flower = false; // a Glowing White Flower only lights the current Quest
     rewardsApplied = applyRewards(adventurer, calculateRewards(entry), entry);
   }
 

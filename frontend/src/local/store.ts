@@ -131,7 +131,9 @@ function hydrate(json: string): void {
     const t = tables[name as MutableTableName];
     const d = data[name];
     t.rows = d?.rows ?? [];
-    t.nextId = d?.nextId ?? 1;
+    // Never trust a saved counter that has fallen behind the rows (would hand out duplicate ids).
+    const maxId = t.rows.reduce((m, r) => Math.max(m, typeof r.id === "number" ? r.id : 0), 0);
+    t.nextId = Math.max(d?.nextId ?? 1, maxId + 1);
   }
 }
 

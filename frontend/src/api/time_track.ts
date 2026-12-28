@@ -10,6 +10,8 @@ export interface TimeTrackState {
   position: number;
   modifier: number;
   oil_penalty_active: boolean;
+  /** A Glowing White Flower lights the way: oil checks cost nothing until the Quest ends. */
+  glowing_flower?: boolean;
   events_triggered: TimeTrackEvent[];
 }
 
